@@ -14,13 +14,14 @@ namespace VietAnExpress.Identity.VietAnStaff;
 
 /// <summary>
 /// Nhân viên Việt An đăng nhập portal bằng USER_NAME / USER_PASSWORD của dbo.USERS (như CMS). Đúng mật khẩu thì chưa cấp phiên:
-/// gửi mã OTP 6 số tới email USERS.EMAIL1, nhập đúng mã ở <see cref="VerifyVietAnOtpCommand"/> mới vào (phiên chưa gắn khách,
+/// gửi mã OTP 6 số tới email USERS.EMAIL1 (chưa có email → nhân viên tự nhập ở <see cref="SetVietAnOtpEmailCommand"/>),
+/// nhập đúng mã ở <see cref="VerifyVietAnOtpCommand"/> mới vào (phiên chưa gắn khách,
 /// chọn khách ở bước sau — <see cref="ActAsCustomerCommand"/>). Hôm nay đã nhập OTP trên trình duyệt này (<see cref="VietAnOtpDayPass"/>) thì cấp phiên luôn.
 /// </summary>
 internal sealed record VietAnLoginCommand(string UserName, string Password, bool Remember, string? OtpDayPass = null) : IRequest<Result<VietAnLoginOutcome>>;
 
 internal sealed class VietAnLoginHandler(
-    ICustomersApi customers, LoginAttemptGuard guard, VietAnOtpStore otps, IEmailSender email, EmailCompany company, IHostEnvironment env, ILogger<VietAnLoginHandler> logger,
+    ICustomersApi customers, LoginAttemptGuard guard, VietAnOtpStore otps, VietAnOtpMailer mailer, ILogger<VietAnLoginHandler> logger,
     SessionService sessions, VietAnOtpDayPass dayPass, VietAnSessionRegistry? activeSessions = null)
     : IRequestHandler<VietAnLoginCommand, Result<VietAnLoginOutcome>>
 {
@@ -40,6 +41,23 @@ internal sealed class VietAnLoginHandler(
             return AuthErrors.InvalidCredentials;
         }
 
+        // Tài khoản dùng chung (vd chi nhánh Huế): không OTP, không đá máy khác — giữ nguyên mã phiên hiện hành (13/11/2026).
+        if (VietAnSharedAccounts.IsShared(agent.UserName))
+        {
+            guard.Succeeded(key);
+            logger.LogInformation("Nhân viên Việt An {UserName} đăng nhập tài khoản dùng chung (bỏ OTP, không giới hạn 1 phiên)", agent.UserName);
+            return new VietAnLoginOutcome(null, sessions.Start(agent, null, cmd.Remember));
+        }
+
+        // Chưa có email nhận mã (USERS.EMAIL1 trống / không phải email): chưa gửi mã — nhân viên tự nhập email ở bước kế
+        // (SetVietAnOtpEmailCommand), xác nhận bằng mã gửi tới email đó thì mới lưu vào USERS (16/11/2026).
+        // Xét TRƯỚC cookie bỏ OTP trong ngày: email bị xóa thì lần đăng nhập sau vẫn phải nhập lại email.
+        if (VietAnOtp.ValidEmail(agent.Email) is not { } to)
+        {
+            var (placeholder, _) = otps.Issue(agent.Id, agent.UserName, cmd.Remember);
+            logger.LogInformation("Nhân viên Việt An {UserName} chưa có email nhận OTP — chờ tự nhập email", agent.UserName);
+            return new VietAnLoginOutcome(new VietAnOtpChallengeDto(placeholder, "", (int)VietAnOtpStore.Lifetime.TotalSeconds, NeedEmail: true));
+        }
         if (dayPass.IsValid(cmd.OtpDayPass, agent))
         {
             guard.Succeeded(key);
@@ -48,28 +66,8 @@ internal sealed class VietAnLoginHandler(
             return new VietAnLoginOutcome(null, sessions.Start(agent, null, cmd.Remember));
         }
 
-        var to = VietAnOtp.ValidEmail(agent.Email);
-        // Dev trên laptop: USERS chưa có email / chưa cấu hình SMTP → ghi mã ra log backend để thử được. Máy chủ (Production) bắt buộc gửi email.
-        var logOnly = env.IsDevelopment() && (to is null || !email.IsConfigured);
-        if (to is null && !logOnly) return VietAnStaffErrors.NoOtpEmail;
-        if (!email.IsConfigured && !logOnly) return VietAnStaffErrors.OtpEmailNotConfigured;
-
-        var (challengeId, code) = otps.Issue(agent.Id, agent.UserName, cmd.Remember);
-        if (logOnly)
-        {
-            logger.LogWarning("[Dev] Mã OTP đăng nhập của nhân viên {UserName}: {Code}", agent.UserName, code);
-            return new VietAnLoginOutcome(new VietAnOtpChallengeDto(challengeId, to is null ? "log backend (dev)" : VietAnOtp.Mask(to), (int)VietAnOtpStore.Lifetime.TotalSeconds));
-        }
-        try
-        {
-            await email.SendAsync(VietAnOtp.Email(to!, agent.FullName, code, company), ct);
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            logger.LogError(e, "Không gửi được email OTP cho nhân viên {UserName}", agent.UserName);
-            return VietAnStaffErrors.OtpEmailFailed;
-        }
-        return new VietAnLoginOutcome(new VietAnOtpChallengeDto(challengeId, VietAnOtp.Mask(to!), (int)VietAnOtpStore.Lifetime.TotalSeconds));
+        var sent = await mailer.SendAsync(agent, to, cmd.Remember, null, ct);
+        return sent.IsFailure ? sent.Error : new VietAnLoginOutcome(sent.Value);
     }
 }
 
@@ -96,6 +94,11 @@ internal static class VietAnOtp
         var first = value?.Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return first is not null && first.IndexOf('@') > 0 && first.IndexOf('@') < first.Length - 1 ? first : null;
     }
+
+    /// <summary>Email nhân viên tự nhập: đúng 1 địa chỉ (không danh sách), dạng a@b.c, tối đa 150 ký tự.</summary>
+    public static bool IsSingleEmail(string email) =>
+        email.Length is > 0 and <= 150 && ValidEmail(email) == email && email.LastIndexOf('.') > email.IndexOf('@') + 1
+        && email.IndexOf('@') == email.LastIndexOf('@') && !email.EndsWith('.');
 
     /// <summary>"thanhtan.vietan@gmail.com" → "th***@gmail.com" — báo cho người đăng nhập biết mã gửi đi đâu mà không lộ đủ địa chỉ.</summary>
     public static string Mask(string email)

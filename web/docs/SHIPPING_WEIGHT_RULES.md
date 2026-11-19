@@ -13,12 +13,13 @@ Cân thực tổng 8 kg, quy đổi 7,8 kg, cân tính cước 9 kg.
 
 | Hãng/dịch vụ | Kích thước dùng để quy đổi | Làm tròn từng kiện | Làm tròn tổng |
 |---|---|---|---|
-| UPS Express / Saver (mặc định các hub UPS không có Expedited) | cm gần nhất; 0,5 lên | lên 0,5 kg | không thêm |
-| UPS Expedited | cm gần nhất; 0,5 lên | lên 1 kg | không thêm |
-| DHL Express | giữ kích thước nhập | lên 0,5 kg | đến 30 kg lên 0,5 kg; trên 30 kg lên 1 kg |
-| FedEx IPE/IP/IE (mặc định hub Fedex không có FICP) | làm tròn lên cm | không thêm | đến 20,5 kg lên 0,5 kg; trên 20,5 kg lên 1 kg |
-| FedEx FICP | làm tròn lên cm | không thêm | đến 32,5 kg lên 0,5 kg; trên 32,5 kg lên 1 kg |
-| Các hãng/tuyến còn lại | giữ kích thước nhập | không thêm | không thêm |
+| UPS Express / Saver (mặc định các hub UPS không có Expedited) | làm tròn lên 0,5 cm | lên 0,5 kg | không thêm |
+| UPS Expedited | làm tròn lên 0,5 cm | lên 1 kg | không thêm |
+| DHL Express | làm tròn lên 0,5 cm | lên 0,5 kg | đến 30 kg lên 0,5 kg; trên 30 kg lên 1 kg |
+| FedEx IPE/IP/IE (mặc định hub Fedex không có FICP) | làm tròn lên 0,5 cm | lên 0,5 kg | đến 20,5 kg lên 0,5 kg; trên 20,5 kg lên 1 kg |
+| FedEx FICP | làm tròn lên 0,5 cm | lên 0,5 kg | đến 32,5 kg lên 0,5 kg; trên 32,5 kg lên 1 kg |
+| Ecommerce | giữ số lẻ | lên 0,01 kg (từ 11/11/2026: 0,8445 → 0,85; 0,86 giữ 0,86) | không làm tròn thêm |
+| Các hãng/tuyến còn lại | làm tròn lên 0,5 cm | lên 0,5 kg | lên 0,5 kg |
 
 Các hub đại lý chỉ có tên hãng/quốc gia nên áp dụng hồ sơ mặc định trên. Chưa có bảng
 quy tắc riêng theo hợp đồng đại lý. Người dùng đã xác nhận không có hệ số quy đổi riêng.
@@ -45,7 +46,7 @@ cân thông thường này; việc xét phụ phí/giới hạn hãng là phần
   tạo đơn gửi cân tính cước đã tính của hãng đã chọn, không gửi tổng cân thực thay thế.
   Bộ kích thước của kiện có cạnh lớn nhất vẫn dùng cho kiểm tra phụ phí hiện có;
   đây không phải báo giá đầy đủ phụ phí của mọi kiện.
-- Khi lưu vào bảng kiện cũ, lưu tổng cân thực/quy đổi/tính cước theo dòng. DTO chi tiết đơn
+- Khi lưu vào bảng kiện cũ, cân thực/quy đổi/tính cước là số của 1 kiện (đã làm tròn từng kiện, CS chốt 09/11/2026). DTO chi tiết đơn
   trả thêm `volumetricWeight`, `chargeableWeight` theo dòng và `chargeableWeight` tổng đơn.
   Xem/in ưu tiên số đã lưu vì cột kích thước database cũ chỉ nhận số nguyên.
 - Không tính lại hay cập nhật vận đơn đã cấp bill. Cân tổng đơn đã lưu được ưu tiên khi xem.

@@ -88,13 +88,13 @@ internal sealed class GeoNamesPostalCodeProvider(
 internal static class GeoNamesParser
 {
     /// <summary>Số dòng hỏi GeoNames cho 1 mã (1 mã có thể gồm nhiều khu / nhiều thành phố).</summary>
-    public const int MaxRows = 30;
+    public const int MaxRows = 100;
 
     /// <summary>Số nơi tối đa trả cho form.</summary>
-    public const int MaxPlaces = 20;
+    public const int MaxPlaces = 100;
 
     /// <summary>Số dòng gợi ý khi khách đang gõ mã.</summary>
-    public const int MaxSuggestions = 15;
+    public const int MaxSuggestions = 50;
 
     /// <summary>postalCodeSearchJSON: { postalCodes: [ { postalCode, placeName, adminName1… } ] } → gợi ý (bỏ dòng trùng, giữ thứ tự).</summary>
     public static IReadOnlyList<PostalSuggestion> Suggestions(JsonDocument doc, string countryCode)
@@ -145,11 +145,36 @@ internal static class GeoNamesParser
         return new PostalInfo(countryCode, postalCode, first.City, first.State, first.StateCode) { Places = places };
     }
 
-    private static PostalPlace? Place(JsonElement row, string countryCode)
+    /// <summary>Nơi của 1 dòng GeoNames; tên chữ không Latin (Kirin, Hangul) đổi sang Latin — tên Latin giữ nguyên (<see cref="LatinNames"/>).</summary>
+    private static PostalPlace? Place(JsonElement row, string countryCode) =>
+        RawPlace(row, countryCode) is { } p
+            ? new PostalPlace(LatinNames.ToLatin(countryCode, p.City)!, LatinNames.ToLatin(countryCode, p.State), p.StateCode,
+                LatinNames.ToLatin(countryCode, p.Area))
+            : null;
+
+    private static PostalPlace? RawPlace(JsonElement row, string countryCode)
     {
         if (Str(row, "placeName") is not { } placeName) return null;
         // Lấy nguyên các trường GeoNames, không tự đổi tên.
         var state = Str(row, "adminName1");
+        // Singapore (thành phố - quốc gia): GeoNames chỉ có tên đường (018956 "Bayfront Avenue") → thành phố "Singapore", tên đường thành khu vực.
+        if (countryCode == "SG") return new PostalPlace("Singapore", state, Str(row, "adminCode1"), placeName);
+        if (countryCode == "CN")
+        {
+            // Trung Quốc: placeName có lúc là quận / huyện (102200 "Changping District", 511600 "Fogang County") — thành phố ở adminName2
+            // (cấp địa cấp thị: "Beijing", "Qingyuan Shi", "Haidong Diqu", "Tianjin Municipality") bỏ đuôi hành chính.
+            var cnCity = ChinaCity(Str(row, "adminName2")) ?? placeName;
+            var cnArea = placeName.Contains(cnCity, StringComparison.OrdinalIgnoreCase) ? null : placeName;
+            return new PostalPlace(cnCity, state, Str(row, "adminCode1"), cnArea);
+        }
+        if (countryCode == "KR")
+        {
+            // Hàn Quốc: placeName là quận / phường (중구, 고덕면) — thành phố ở adminName2 "…시" hoặc adminName1 "…특별시 / …광역시".
+            var krCity = LatinNames.KoreanCity(state, Str(row, "adminName2"));
+            // Khu vực = placeName, trừ khi placeName chính là thành phố (dòng "평택시" của mã 17789).
+            var krArea = krCity is null || LatinNames.KoreanCity(null, placeName) == krCity ? null : placeName;
+            return new PostalPlace(krCity ?? placeName, LatinNames.KoreanState(state), Str(row, "adminCode1"), krArea);
+        }
         if (!SubCityPlaceCountries.Contains(countryCode)) return new PostalPlace(placeName, state, Str(row, "adminCode1"), null);
         // Mexico: thành phố = municipio / alcaldía (adminName2) như các hãng vận chuyển dùng; Ấn Độ: adminName3 (vd New Delhi).
         var city = countryCode == "MX"
@@ -157,6 +182,18 @@ internal static class GeoNamesParser
             : Str(row, "adminName3") ?? Str(row, "adminName2") ?? placeName;
         var area = string.Equals(city, placeName, StringComparison.OrdinalIgnoreCase) ? null : placeName;
         return new PostalPlace(city, state, Str(row, "adminCode1"), area);
+    }
+
+    private static readonly string[] ChinaCitySuffixes = [" Municipality", " Zizhizhou", " Diqu", " Shi", " Meng"];
+
+    /// <summary>adminName2 Trung Quốc bỏ đuôi hành chính: "Qingyuan Shi" → Qingyuan, "Tianjin Municipality" → Tianjin, "Haidong Diqu" → Haidong.</summary>
+    public static string? ChinaCity(string? admin2)
+    {
+        if (string.IsNullOrWhiteSpace(admin2)) return null;
+        var name = admin2.Trim();
+        foreach (var s in ChinaCitySuffixes)
+            if (name.Length > s.Length && name.EndsWith(s, StringComparison.OrdinalIgnoreCase)) return name[..^s.Length].Trim();
+        return name;
     }
 
     /// <summary>Thông báo lỗi ({ status: { message, value } }); null nếu không lỗi.</summary>

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using VietAnExpress.Shipments.Shared;
@@ -80,25 +80,6 @@ internal static class ServiceHubRules
                     .Select(r => new ServiceHubDto(r.Hub!.Trim(), string.IsNullOrWhiteSpace(r.Code) ? null : r.Code.Trim()))]))
             .OrderBy(c => c.Sort).ThenBy(c => c.Id)
             .Select(c => new ServiceCarrierDto(c.Carrier, c.Hubs))];
-
-    /// <summary>
-    /// Mã dịch vụ in dưới số bill (bill A4, nhãn A6) đúng như proc in bill cũ p_MVD_Print_Bill: Dich_Vu "Hãng|Hub" khớp danh mục
-    /// (không phân biệt hoa thường) → TBaseCode.Option2 (vd "Chuyên tuyến|AU_Toll (T.Phẩm/M.Phẩm)" → "CT-Au_Toll (Tp/Mp)",
-    /// "DHL|Singapore" → "DHL-SIN"); không có trong danh mục / không có mã → "Hãng - Hub" (REPLACE '|' bằng ' - ' như proc cũ).
-    /// Hàm thuần — có test.
-    /// </summary>
-    public static string PrintCode(IReadOnlyList<ServiceCarrierDto> catalog, string? serviceName)
-    {
-        var text = serviceName?.Trim() ?? "";
-        var parts = text.Split('|', 2, StringSplitOptions.TrimEntries);
-        if (parts.Length == 2)
-        {
-            var code = catalog.FirstOrDefault(c => string.Equals(c.Carrier, parts[0], StringComparison.OrdinalIgnoreCase))?
-                .Hubs.FirstOrDefault(h => string.Equals(h.Name, parts[1], StringComparison.OrdinalIgnoreCase))?.Code;
-            if (!string.IsNullOrWhiteSpace(code)) return code;
-        }
-        return text.Replace("|", " - ");
-    }
 
     /// <summary>TBaseCode.SortOrder là nchar(10): "2" &lt; "10" theo số; chữ / trống xếp sau.</summary>
     private static long SortKey(string? sort) => long.TryParse(sort?.Trim(), out var n) ? n : long.MaxValue;

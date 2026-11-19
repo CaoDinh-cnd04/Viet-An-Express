@@ -22,7 +22,6 @@ describe('draftDetail', () => {
     expect(d.packages[0]).toEqual({ qty: '2', packaging: 'Thùng carton', category: 'Quần áo, giày dép', size: '50 × 40 × 30', weight: '5 kg' });
     expect(d.packageTotals?.chargeableWeight).toBe(24); // max(2×5, 2×50×40×30/5000)
     expect(d.shipment).toContainEqual(['Nội dung hàng', 'Clothes']);
-    expect(d.shipment).toContainEqual(['Chịu thuế', 'DDP — người gửi chịu thuế']);
     expect(d.items[0]).toMatchObject({ descEn: 'Dress', descVi: 'Đầm', qty: '5 PCS', amount: 40 });
     expect(d.invoice).toContainEqual(['Hình thức xuất khẩu', 'gift (no commercial value)']);
     expect(d.invoiceTotal).toBe(43);

@@ -11,7 +11,7 @@ import { SiteFooter } from '../components/SiteFooter';
 import { SiteHeader } from '../components/SiteHeader';
 import { TrackingDetail } from '../components/TrackingDetail';
 import { COMPANY, CONTACTS, TRACK_STATUS } from '../constants';
-import { MAX_TRACK_BILLS, parseBills } from '../lib/tracking';
+import { billsFromQuery, MAX_TRACK_BILLS, parseBills } from '../lib/tracking';
 import { billsFromPath, trackingPath } from '../lib/tracking-detail';
 import type { TrackResult } from '../types';
 import styles from './TrackingPage.module.css';
@@ -32,6 +32,12 @@ export default function TrackingPage() {
   const tracking = useTracking(bills);
   const results = tracking.data;
   const current = results?.find(r => r.bill === active);
+
+  // Dạng cũ /tracking?id=MA (ô tra cứu nhúng trên web khách, link TrackingResult.aspx?id=) → /tracking/MA.
+  const legacyId = billsParam ? '' : billsFromQuery(params.get('id')).join(',');
+  useEffect(() => {
+    if (legacyId) void navigate(trackingPath(legacyId.split(',')), { replace: true });
+  }, [legacyId, navigate]);
 
   useEffect(() => {
     const page = active ? t('Tra cứu {bill}', { bill: active }) : t('Tra cứu vận đơn');
@@ -66,20 +72,6 @@ export default function TrackingPage() {
           </div>
         ) : (
           <>
-            <div className={styles.toolbar}>
-              <p className={styles.summary}>
-                {bills.length > 1 ? t('{n} vận đơn', { n: bills.length }) : t('Kết quả tra cứu')}
-              </p>
-              <div className={styles.tools}>
-                <Button size="sm" onClick={() => void copy(window.location.href, t('Đã sao chép link tra cứu'))}>
-                  {t('Chia sẻ link')}
-                </Button>
-                <Button size="sm" onClick={() => window.print()} disabled={!current?.found}>
-                  {t('In')}
-                </Button>
-              </div>
-            </div>
-
             <div className={cx(styles.layout, bills.length > 1 && styles.withList)}>
               {bills.length > 1 && (
                 <BillList bills={bills} results={results} active={active} loading={tracking.isPending} onSelect={select} />
@@ -91,7 +83,9 @@ export default function TrackingPage() {
                 ) : tracking.isPending ? (
                   <div className={styles.skeleton} aria-busy="true" aria-label={t('Đang tra cứu')} />
                 ) : current?.found ? (
-                  <TrackingDetail key={current.bill} result={current} />
+                  <TrackingDetail key={current.bill} result={current} actions={
+                    <Button size="sm" onClick={() => void copy(window.location.href, t('Đã sao chép link tra cứu'))}>{t('Chia sẻ link')}</Button>
+                  } />
                 ) : (
                   <NotFound bill={active ?? ''} />
                 )}

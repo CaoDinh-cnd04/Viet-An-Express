@@ -78,7 +78,9 @@ public class GeoNamesParserTests
     public void Singapore_khong_co_bang_van_doc_duoc()
     {
         var info = GeoNamesParser.Postal(JsonDocument.Parse("""{ "postalcodes": [ { "countryCode": "SG", "postalcode": "238859", "placeName": "Orchard Road" } ] }"""), "SG", "238859")!;
-        Assert.Equal(("Orchard Road", (string?)null, (string?)null), (info.City, info.State, info.StateCode));
+        // 18/11/2026: thành phố "Singapore", tên đường thành khu vực (trước điền tên đường vào ô Thành phố).
+        Assert.Equal(("Singapore", (string?)null, (string?)null), (info.City, info.State, info.StateCode));
+        Assert.Equal("Orchard Road", info.Places.Single().Area);
     }
 
     [Fact]
@@ -187,7 +189,7 @@ public class GeoNamesPostalCodeProviderTests
     {
         var handler = new FakeHandler(req =>
         {
-            Assert.Equal("https://secure.geonames.org/postalCodeLookupJSON?postalcode=SW1A%201AA&country=GB&maxRows=30&username=vietanexpress",
+            Assert.Equal("https://secure.geonames.org/postalCodeLookupJSON?postalcode=SW1A%201AA&country=GB&maxRows=100&username=vietanexpress",
                 req.RequestUri!.AbsoluteUri);
             return FakeHandler.Json("""{ "postalcodes": [ { "placeName": "London", "adminName1": "England", "adminCode1": "ENG" } ] }""");
         });
@@ -258,10 +260,72 @@ public class GeoLookupServiceTests
         }
     }
 
-    private static GeoLookupService Service(IPostalCodeProvider provider, IAddressSuggestionProvider? addresses = null) =>
+    /// <summary>Nguồn thành phố giả (Geoapify): trả theo hàm, ghi lại các mã đã hỏi.</summary>
+    private sealed class FakeCityProvider(Func<string, PostalCityResult> respond) : IPostalCityProvider
+    {
+        public List<string> Asked { get; } = [];
+
+        public Task<PostalCityResult> CityAsync(string countryCode, string postalCode, CancellationToken cancellationToken)
+        {
+            lock (Asked) Asked.Add($"{countryCode}/{postalCode}");
+            return Task.FromResult(respond(postalCode));
+        }
+    }
+
+    private static GeoLookupService Service(IPostalCodeProvider provider, IAddressSuggestionProvider? addresses = null, IPostalCityProvider? cities = null) =>
         new(new HttpClient(new FakeHandler(_ => throw new HttpRequestException("mất mạng"))), provider,
             addresses ?? new FakeAddressProvider(_ => AddressSuggestionResult.Unavailable),
+            cities ?? new FakeCityProvider(_ => PostalCityResult.Unavailable),
             new MemoryCache(new MemoryCacheOptions()), NullLogger<GeoLookupService>.Instance);
+
+    private static PostalCityResult City(string code, string city, string? state = null) => new(true, new PostalCity(city, state, null, code));
+
+    [Fact]
+    public async Task Indonesia_goi_y_giu_dong_GeoNames_them_dong_thanh_pho_Geoapify_len_dau_moi_ma()
+    {
+        var provider = new FakeProvider(_ => PostalLookupResult.NotFound, _ => new PostalSearchResult(true,
+        [
+            new PostalSuggestion("40111", "Braga", null, null, null),
+            new PostalSuggestion("40111", "Merdeka", null, null, null),
+            new PostalSuggestion("40112", "Citarum", null, null, null)
+        ]));
+        var cities = new FakeCityProvider(code => City(code, "Bandung City", "West Java"));
+
+        var geo = Service(provider, cities: cities);
+        var items = await geo.SearchPostalAsync("ID", "4011", Ct);
+        await geo.SearchPostalAsync("ID", "4011", Ct);
+
+        Assert.Equal(["40111 Bandung", "40111 Braga", "40111 Merdeka", "40112 Bandung", "40112 Citarum"], items.Select(i => $"{i.PostalCode} {i.City}"));
+        Assert.Equal("West Java", items[0].State);
+        Assert.Equal(2, cities.Asked.Count); // mỗi mã hỏi 1 lần, lần sau lấy cache
+    }
+
+    [Fact]
+    public async Task GeoNames_khong_co_ma_thi_them_dong_Geoapify_dung_ma()
+    {
+        var cities = new FakeCityProvider(code => City(code, "Shanghai", "Shanghai"));
+        var items = await Service(new FakeProvider(_ => PostalLookupResult.NotFound), cities: cities).SearchPostalAsync("CN", "200040", Ct);
+        Assert.Equal([new PostalSuggestion("200040", "Shanghai", "Shanghai", null, null)], items);
+    }
+
+    [Fact]
+    public async Task Geoapify_tra_ma_khac_hoac_loi_thi_chi_GeoNames()
+    {
+        var provider = new FakeProvider(_ => PostalLookupResult.NotFound, _ => new PostalSearchResult(true, [new PostalSuggestion("40111", "Braga", null, null, null)]));
+        var wrongCode = Service(provider, cities: new FakeCityProvider(_ => City("40999", "Bandung City")));
+        Assert.Equal(["Braga"], (await wrongCode.SearchPostalAsync("ID", "40111", Ct)).Select(i => i.City));
+        var down = Service(provider, cities: new FakeCityProvider(_ => PostalCityResult.Unavailable));
+        Assert.Equal(["Braga"], (await down.SearchPostalAsync("ID", "40111", Ct)).Select(i => i.City));
+    }
+
+    [Fact]
+    public async Task Nuoc_GeoNames_dung_khong_hoi_Geoapify()
+    {
+        var provider = new FakeProvider(_ => PostalLookupResult.NotFound, _ => new PostalSearchResult(true, [new PostalSuggestion("10001", "New York", "New York", "NY", null)]));
+        var cities = new FakeCityProvider(_ => throw new InvalidOperationException("không được gọi"));
+        Assert.Equal(["New York"], (await Service(provider, cities: cities).SearchPostalAsync("US", "10001", Ct)).Select(i => i.City));
+        Assert.Empty(cities.Asked);
+    }
 
     [Fact]
     public async Task Goi_y_ma_buu_chinh_chuan_hoa_va_cache()
@@ -471,4 +535,148 @@ public class GeoapifyParserTests
     [InlineData("""{ "results": {} }""")]
     [InlineData("[]")]
     public void Du_lieu_la_thi_tra_rong(string json) => Assert.Empty(GeoapifyParser.Suggestions(JsonDocument.Parse(json), "US"));
+}
+
+/// <summary>Tên GeoNames chữ không Latin → Latin; tên Latin giữ nguyên (18/11/2026).</summary>
+public class LatinNamesTests
+{
+    [Theory]
+    [InlineData("RU", "Москва", "Moskva")]
+    [InlineData("RU", "Екатеринбург", "Ekaterinburg")]
+    [InlineData("RU", "Ростов-На-Дону", "Rostov-Na-Donu")]
+    [InlineData("UA", "Київ", "Kyiv")]
+    [InlineData("UA", "Харків", "Kharkiv")]
+    [InlineData("UA", "Запоріжжя", "Zaporizhzhia")]
+    [InlineData("BY", "Малое Бабино", "Maloe Babino")]
+    [InlineData("BG", "София / Sofija", "Sofija")]
+    [InlineData("BG", "Пловдив", "Plovdiv")]
+    [InlineData("KR", "서울", "Seoul")]
+    [InlineData("KR", "부산", "Busan")]
+    [InlineData("KR", "평택", "Pyeongtaek")]
+    [InlineData("KR", "경기", "Gyeonggi")]
+    [InlineData("KR", "고덕면", "Godeokmyeon")]
+    [InlineData("DE", "München", "München")]
+    [InlineData("CZ", "Nové Město", "Nové Město")]
+    public void Doi_sang_chu_Latin_ten_Latin_giu_nguyen(string cc, string text, string expected) =>
+        Assert.Equal(expected, LatinNames.ToLatin(cc, text));
+
+    [Theory]
+    [InlineData("서울특별시", "중구", "서울")]
+    [InlineData("부산광역시", "해운대구", "부산")]
+    [InlineData("경기도", "평택시", "평택")]
+    [InlineData("경기도", "수원시 장안구", "수원")]
+    [InlineData("경기도", "가평군", null)]
+    public void Han_Quoc_chon_cap_thanh_pho(string admin1, string admin2, string? expected) =>
+        Assert.Equal(expected, LatinNames.KoreanCity(admin1, admin2));
+
+    [Fact]
+    public void Trung_Quoc_thanh_pho_lay_adminName2_bo_duoi_quan_huyen_thanh_khu_vuc()
+    {
+        using var doc = JsonDocument.Parse("""
+            { "postalcodes": [
+              { "placeName": "Changping District", "adminName1": "Beijing", "adminCode1": "22", "adminName2": "Beijing", "adminName3": "Changping" },
+              { "placeName": "Fogang County", "adminName1": "Guangdong", "adminCode1": "30", "adminName2": "Qingyuan Shi", "adminName3": "Fogang Xian" },
+              { "placeName": "Minhe Hui and Tu Autonomous County", "adminName1": "Qinghai", "adminCode1": "06", "adminName2": "Haidong Diqu" },
+              { "placeName": "Tianjin Urban", "adminName1": "Tianjin", "adminCode1": "28", "adminName2": "Tianjin Municipality" },
+              { "placeName": "Chengdu", "adminName1": "Sichuan", "adminCode1": "32", "adminName2": "Chengdu Shi" },
+              { "placeName": "Shenzhen", "adminName1": "Guangdong", "adminCode1": "30" }
+            ] }
+            """);
+        var places = GeoNamesParser.Postal(doc, "CN", "X")!.Places;
+        Assert.Equal(
+        [
+            new PostalPlace("Beijing", "Beijing", "22", "Changping District"),
+            new PostalPlace("Qingyuan", "Guangdong", "30", "Fogang County"),
+            new PostalPlace("Haidong", "Qinghai", "06", "Minhe Hui and Tu Autonomous County"),
+            new PostalPlace("Tianjin", "Tianjin", "28", null),
+            new PostalPlace("Chengdu", "Sichuan", "32", null),
+            new PostalPlace("Shenzhen", "Guangdong", "30", null)
+        ], places);
+    }
+
+    [Fact]
+    public void Singapore_thanh_pho_la_Singapore_ten_duong_thanh_khu_vuc()
+    {
+        using var sg = JsonDocument.Parse("""{ "postalcodes": [ { "placeName": "Bayfront Avenue", "countryCode": "SG", "postalcode": "018956" } ] }""");
+        var info = GeoNamesParser.Postal(sg, "SG", "018956")!;
+        Assert.Equal("Singapore", info.City);
+        Assert.Equal(new PostalPlace("Singapore", null, null, "Bayfront Avenue"), info.Places.Single());
+    }
+
+    [Fact]
+    public void Doc_GeoNames_Han_Quoc_va_Nga_ra_chu_Latin()
+    {
+        using var kr = JsonDocument.Parse("""
+            { "postalcodes": [ { "placeName": "고덕면", "adminName1": "경기도", "adminCode1": "41", "adminName2": "평택시", "adminName3": "고덕면" },
+                               { "placeName": "평택시", "adminName1": "경기도", "adminCode1": "41", "adminName2": "평택시" } ] }
+            """);
+        var info = GeoNamesParser.Postal(kr, "KR", "17789")!;
+        Assert.Equal([new PostalPlace("Pyeongtaek", "Gyeonggi", "41", "Godeokmyeon"), new PostalPlace("Pyeongtaek", "Gyeonggi", "41", null)], info.Places);
+
+        using var seoul = JsonDocument.Parse("""
+            { "postalcodes": [ { "placeName": "중구", "adminName1": "서울특별시", "adminCode1": "11", "adminName2": "중구" } ] }
+            """);
+        Assert.Equal(new PostalPlace("Seoul", "Seoul", "11", "Junggu"), GeoNamesParser.Postal(seoul, "KR", "04524")!.Places.Single());
+
+        using var ru = JsonDocument.Parse("""{ "postalcodes": [ { "placeName": "Москва", "adminName1": "Москва" } ] }""");
+        Assert.Equal(("Moskva", "Moskva"), (GeoNamesParser.Postal(ru, "RU", "101000")!.City, GeoNamesParser.Postal(ru, "RU", "101000")!.State));
+    }
+}
+
+/// <summary>Dòng thành phố Geoapify thêm vào gợi ý mã bưu chính (18/11/2026).</summary>
+public class PostalExtraRulesTests
+{
+    [Theory]
+    [InlineData("ID", "City of Medan", "Medan")]
+    [InlineData("ID", "Bandung City", "Bandung")]
+    [InlineData("ID", "Central Jakarta", "Central Jakarta")]
+    [InlineData("PH", "Cebu City", "Cebu City")]
+    [InlineData("CO", "Perímetro Urbano Barranquilla", "Barranquilla")]
+    [InlineData("EE", "Pärnu linn", "Pärnu")]
+    [InlineData("UA", "Odesa Urban Hromada", "Odesa")]
+    [InlineData("PK", "Bhimber Tehsil", "Bhimber")]
+    [InlineData("JP", "Osaka", "Osaka")]
+    public void Cat_chu_thua_ten_thanh_pho(string cc, string name, string expected) => Assert.Equal(expected, PostalExtraRules.CityName(cc, name));
+
+    [Theory]
+    [InlineData("PH", "Tugbok District")]
+    [InlineData("TH", "Nong Hoi Subdistrict Municipality")]
+    [InlineData("KR", "서남동")]
+    [InlineData("BD", "Dhaka Division")]
+    [InlineData("ID", null)]
+    public void Ten_khong_dung_duoc_thi_khong_them(string cc, string? name) => Assert.Null(PostalExtraRules.CityName(cc, name));
+
+    [Fact]
+    public void Trung_Quoc_quan_cua_thanh_pho_truc_thuoc_thi_them_ten_thanh_pho()
+    {
+        Assert.Equal(new PostalSuggestion("200040", "Shanghai", "Shanghai", null, null),
+            PostalExtraRules.Extra("CN", "200040", new PostalCity("Jing'an District", "Shanghai", null, "200040"), []));
+        Assert.Null(PostalExtraRules.Extra("CN", "510630", new PostalCity("Tianhe District", "Guangdong", null, "510630"), []));
+    }
+
+    [Fact]
+    public void Trung_voi_dong_GeoNames_cung_ma_thi_khong_them()
+    {
+        IReadOnlyList<PostalSuggestion> same = [new PostalSuggestion("530-0001", "Osaka", "Osaka Fu", "32", null)];
+        Assert.Null(PostalExtraRules.Extra("JP", "530-0001", new PostalCity("Osaka", null, null, "530-0001"), same));
+    }
+
+    [Fact]
+    public void Tinh_Geoapify_khong_Latin_hoac_trong_thi_lay_tinh_GeoNames()
+    {
+        IReadOnlyList<PostalSuggestion> same = [new PostalSuggestion("530-0001", "Umeda", "Osaka Fu", "32", null)];
+        Assert.Equal(new PostalSuggestion("530-0001", "Osaka", "Osaka Fu", "32", null),
+            PostalExtraRules.Extra("JP", "530-0001", new PostalCity("Osaka", null, null, "5300001"), same));
+    }
+
+    [Fact]
+    public void Doc_thanh_pho_Geoapify_theo_ma()
+    {
+        using var doc = JsonDocument.Parse("""
+            {"results":[{"country_code":"id","postcode":"40111","city":"Bandung City","state":"West Java","suburb":"Braga"}]}
+            """);
+        Assert.Equal(new PostalCity("Bandung City", "West Java", null, "40111"), VietAnExpress.Shipments.Geo.Geoapify.GeoapifyParser.PostalCity(doc, "ID"));
+        using var none = JsonDocument.Parse("""{"results":[]}""");
+        Assert.Null(VietAnExpress.Shipments.Geo.Geoapify.GeoapifyParser.PostalCity(none, "ID"));
+    }
 }

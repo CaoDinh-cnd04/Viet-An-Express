@@ -7,12 +7,20 @@ export type Branch = (typeof BRANCHES)[number];
 
 export type CargoType = 'DOC' | 'PACK';
 
-export const TRACKING_URL = 'https://vietanexpress.com.vn/track';
-/** Trang tra cứu vận đơn của Việt An (nút VA Track). */
-export const VA_TRACKING_URL = 'https://vietanexpress.com.vn/TrackingResult.aspx';
-export const vaTrackingLink = (bill: string) => `${VA_TRACKING_URL}?id=${encodeURIComponent(bill)}`;
-export const trackingLink = (bill: string, agentBrand = false) =>
-  `${TRACKING_URL}?id=${encodeURIComponent(bill)}${agentBrand ? '&brand=1' : ''}`;
+/**
+ * Tên miền portal (đặt lúc build bằng VITE_PORTAL_URL; mặc định chính trang đang chạy) — bỏ "/" cuối.
+ * Tra cứu vận đơn (VA Track) dùng trang /tracking của portal, không còn trỏ về trang cũ vietanexpress.com.vn/TrackingResult.aspx.
+ */
+export const PORTAL_URL: string = (
+  import.meta.env.VITE_PORTAL_URL ?? (typeof window !== 'undefined' ? window.location.origin : '')
+).replace(/\/+$/, '');
+
+/** Trang tra cứu công khai của portal; nhận cả dạng cũ ?id=MA (ô tra cứu nhúng trên web khách). */
+export const TRACKING_URL = `${PORTAL_URL}/tracking`;
+
+/** Link VA Track của 1 vận đơn: {portal}/tracking/{số bill}. Hàm thuần — có test. */
+export const vaTrackingLink = (bill: string, base: string = PORTAL_URL) =>
+  `${base}/tracking/${encodeURIComponent(bill.trim())}`;
 
 /** Danh sách nước đến gợi ý (datalist). Backend sẽ trả danh mục đầy đủ qua GET /addresses/countries. */
 export const COUNTRIES = [
@@ -31,7 +39,7 @@ const HUB_NAMES: Record<string, readonly string[]> = {
   Fedex: ['SIN 1', 'SIN 2', 'SIN 3 (FICP)', 'Singapore', 'UK', 'VN'],
   UPS: ['Dubai', 'Singapore', 'UK', 'VN Saver', 'TaiWan', 'VN Expedited'],
   'Chuyên tuyến': [
-    'Sin (Đông Lạnh)', 'Singapore', 'UK', 'AU_AuPost', 'AU_Toll (T.Phẩm/M.Phẩm)', 'AU_Toll Vip (Hàng thường)', 'Canada', 'Dubai',
+    'Sin (Đông Lạnh)', 'Singapore', 'Singapore (Tiết Kiệm)', 'UK', 'AU_AuPost', 'AU_Toll (T.Phẩm/M.Phẩm)', 'AU_Toll Vip (Hàng thường)', 'Canada', 'Dubai',
     'Indonesia', 'Korea', 'Laos', 'Saudi', 'USA', 'USA - Sea', 'EU', 'Japan', 'Malaysia', 'China', 'India',
     'Russia', 'Taiwan', 'Hong Kong', 'Thailand - AIR', 'Thailand - Truck', 'Cambodia', 'Philippines', 'VA'
   ],
@@ -64,9 +72,26 @@ export function hubLabel(hub: string, catalog: ServiceCatalog = CARRIER_HUBS): s
   return carrier ? hub.slice(carrier.length + 3) : hub;
 }
 
+/** "Singapore (Tiết Kiệm)" → "singapore": bỏ phần trong ngoặc, khoảng trắng thừa, không phân biệt hoa thường. */
+const hubBaseName = (hub: string) => hub.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+
 /**
- * Hub của hãng đi được tới nước đến (mã ISO-2) theo bảng CS điền (HUB_COUNTRIES) và danh sách nước hãng không / ngưng phục vụ
- * (CARRIER_EXCLUDED). Chưa biết mã nước → mọi hub của hãng; hub chưa có trong bảng → coi như đi mọi nước. Hàm thuần — có test.
+ * Nước đến của 1 hub theo bảng HUB_COUNTRIES. Hub mới CS thêm ở phần mềm cũ mà chưa khai (12/11/2026): bỏ phần trong ngoặc rồi lấy
+ * theo hub cùng tên gốc của hãng đó — "Singapore (Tiết Kiệm)" → như "Singapore" (SG). Không khớp hub nào → '*' (đi mọi nước). Hàm thuần — có test.
+ */
+export function hubCountries(carrier: string, hub: string): readonly string[] | '*' {
+  const exact = HUB_COUNTRIES[`${carrier}|${hub}`];
+  if (exact) return exact;
+  const base = hubBaseName(hub);
+  if (!base) return '*';
+  const prefix = `${carrier}|`;
+  const match = Object.entries(HUB_COUNTRIES).find(([key]) => key.startsWith(prefix) && hubBaseName(key.slice(prefix.length)) === base);
+  return match?.[1] ?? '*';
+}
+
+/**
+ * Hub của hãng đi được tới nước đến (mã ISO-2) theo bảng CS điền (HUB_COUNTRIES, xem hubCountries) và danh sách nước hãng không / ngưng
+ * phục vụ (CARRIER_EXCLUDED). Chưa biết mã nước → mọi hub của hãng; hub chưa khai, không khớp tên gốc → coi như đi mọi nước. Hàm thuần — có test.
  */
 export function hubsFor(carrier: string, countryCode?: string, catalog: ServiceCatalog = CARRIER_HUBS): readonly string[] {
   const hubs = catalog[carrier] ?? [];
@@ -74,7 +99,7 @@ export function hubsFor(carrier: string, countryCode?: string, catalog: ServiceC
   if (!code || code.length !== 2) return hubs;
   if (CARRIER_EXCLUDED[carrier]?.includes(code)) return [];
   return hubs.filter(hub => {
-    const countries = HUB_COUNTRIES[`${carrier}|${hubLabel(hub, catalog)}`] ?? '*';
+    const countries = hubCountries(carrier, hubLabel(hub, catalog));
     return countries === '*' || countries.includes(code);
   });
 }

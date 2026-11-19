@@ -35,3 +35,49 @@ describe('createOrderSchema — tỉnh / bang', () => {
   });
 });
 
+
+describe('createOrderSchema — người liên hệ', () => {
+  it('quá 100 ký tự thì báo vượt quá, không nêu con số; đúng 100 ký tự thì được', () => {
+    const v = defaultValues();
+    v.shipper.contact = 'A'.repeat(101);
+    v.receiver.contact = 'B'.repeat(101);
+    expect(issueAt('shipper.contact', v)).toBe('Vượt quá số ký tự cho phép');
+    expect(issueAt('receiver.contact', v)).toBe('Vượt quá số ký tự cho phép');
+    v.shipper.contact = 'A'.repeat(100);
+    v.receiver.contact = 'B'.repeat(100);
+    expect(issueAt('shipper.contact', v)).toBeUndefined();
+    expect(issueAt('receiver.contact', v)).toBeUndefined();
+  });
+});
+
+describe('createOrderSchema — AU Post chỉ giao mã trong danh sách (19/11/2026)', () => {
+  const MSG = 'AU Post không phục vụ mã bưu chính này — chọn hub Úc khác';
+  const au = (hub: string, postal: string) => {
+    const v = defaultValues();
+    v.service = { carrier: hub.split(' - ')[0]!, hub, reference: '' };
+    v.receiver = { ...v.receiver, country: 'Australia', countryCode: 'AU', state: 'NT', postal };
+    return v;
+  };
+
+  it('mã ngoài danh sách → lỗi ở ô Mã bưu chính, chặn lưu / in', () => {
+    expect(issueAt('receiver.postal', au('Chuyên tuyến - AU_AuPost', '0802'))).toBe(MSG);
+  });
+
+  it('mã trong danh sách → không lỗi', () => {
+    expect(issueAt('receiver.postal', au('Chuyên tuyến - AU_AuPost', '0800'))).toBeUndefined();
+  });
+
+  it('cùng mã đó nhưng chọn hub Toll → không lỗi (đổi hub là đi được)', () => {
+    expect(issueAt('receiver.postal', au('Chuyên tuyến - AU_Toll (T.Phẩm/M.Phẩm)', '0802'))).toBeUndefined();
+  });
+
+  it('chưa nhập mã bưu chính → không báo lỗi AU Post', () => {
+    expect(issueAt('receiver.postal', au('Chuyên tuyến - AU_AuPost', ''))).toBeUndefined();
+  });
+
+  it('đơn chứng từ (DOC) cũng bị kiểm tra', () => {
+    const v = au('Chuyên tuyến - AU_AuPost', '0802');
+    v.shipment.type = 'DOC';
+    expect(issueAt('receiver.postal', v)).toBe(MSG);
+  });
+});

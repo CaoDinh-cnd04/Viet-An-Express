@@ -19,7 +19,7 @@ public class ExcelImportTests
     ];
 
     private static readonly ImportContext Ctx = new(
-        new LegacyCustomerRef(42, "SCS CO., LTD", "MR A", "0909000000", "a@scs.vn"), "", "", "TP.HCM",
+        new LegacyCustomerRef(42, "SCS CO., LTD", "MR A", "0909000000", "a@scs.vn", Address: "698/1/44b Trường Chinh, P15, Tân Bình, TP.HCM", TaxCode: "0312345678"), "", "", "TP.HCM",
         new Dictionary<string, ImportCountry>(StringComparer.OrdinalIgnoreCase)
         {
             ["US"] = new("US", "United States", "+1"),
@@ -65,7 +65,7 @@ public class ExcelImportTests
     [Theory]
     [InlineData("UPS", "UPS - VN Saver", 4.5)]
     [InlineData("UPS", "UPS - VN Expedited", 6)]
-    [InlineData("Fedex", "Fedex - VN", 3.5)]
+    [InlineData("Fedex", "Fedex - VN", 4.5)]
     public void Preview_Excel_GW_la_can_ca_dong_lam_tron_dung_theo_hub(string carrier, string hub, double expected)
     {
         var r = Parse(c => { c["qty_pack_1"] = "3"; c["gw_1"] = "3.3"; c["l_1"] = "1"; c["w_1"] = "1"; c["h_1"] = "1"; }, Ctx with { Service = carrier, Hub = hub });
@@ -237,6 +237,16 @@ public class ExcelImportTests
     }
 
     [Fact]
+    public void Nguoi_lien_he_qua_100_ky_tu_bao_loi_khong_cat_bot()
+    {
+        var r = Parse(c => { c["shipper_att"] = new string('A', 101); c["cnee_contact_name"] = new string('B', 101); });
+        Assert.Contains(r.Errors, e => e.StartsWith("Shipper_att dài 101 ký tự"));
+        Assert.Contains(r.Errors, e => e.Contains("dài 101 ký tự, tối đa 100") && !e.StartsWith("Shipper_att"));
+        var ok = Parse(c => { c["shipper_att"] = new string('A', 100); c["cnee_contact_name"] = new string('B', 100); });
+        Assert.DoesNotContain(ok.Errors, e => e.Contains("tối đa 100"));
+    }
+
+    [Fact]
     public void Chung_tu_tren_2kg_tu_chuyen_sang_hang_hoa()
     {
         var r = Parse(c => c["type"] = "D");  // GW 5 kg
@@ -296,5 +306,50 @@ public class ExcelImportTests
         var countries = ImportCountries.Build([]);
         Assert.Equal("Singapore", countries["SG"].Name);
         Assert.Equal("United States", countries["us"].Name);
+    }
+
+    [Fact]
+    public void Mau_moi_nguoi_gui_dia_chi_MST_email_trong_thi_theo_ho_so()
+    {
+        // 11/11/2026: trước đây đơn import không có địa chỉ người gửi.
+        var r = Parse();
+        Assert.True(r.IsValid, string.Join("; ", r.Errors));
+        Assert.Equal(("698/1/44b Trường Chinh, P15, Tân Bình, TP.HCM", "0312345678", "a@scs.vn"),
+            (r.Payload.Shipper.Address, r.Payload.Shipper.TaxId, r.Payload.Shipper.Email));
+
+        var own = Parse(c => { c["shipper_address"] = "12 Lê Lợi, Q1"; c["shipper_tax"] = "999"; c["shipper_email"] = "kho@scs.vn"; });
+        Assert.Equal(("12 Lê Lợi, Q1", "999", "kho@scs.vn"), (own.Payload.Shipper.Address, own.Payload.Shipper.TaxId, own.Payload.Shipper.Email));
+
+        var noProfile = Ctx with { Customer = Ctx.Customer with { Address = null } };
+        Assert.Contains(Parse(ctx: noProfile).Errors, e => e.StartsWith("Thiếu Shipper_Address"));
+        Assert.Contains(Parse(c => c["shipper_address"] = new string('x', 61)).Errors, e => e.StartsWith("Shipper_Address dài 61"));
+        Assert.Contains(Parse(c => c["shipper_email"] = "abc").Errors, e => e.StartsWith("Shipper_Email"));
+    }
+
+    [Theory]
+    [InlineData("gift", "GIFT")]
+    [InlineData("GIFT (no commercial value)", "GIFT")]
+    [InlineData("Sample", "SAMPLE")]
+    [InlineData("khác", "OTHER")]
+    [InlineData("OTHER", "OTHER")]
+    public void Export_Type_nhan_GIFT_SAMPLE_OTHER(string text, string expected)
+    {
+        var r = Parse(c => c["export_type"] = text);
+        Assert.True(r.IsValid, string.Join("; ", r.Errors));
+        Assert.Equal(expected, r.Payload.Invoice.ExportType);
+    }
+
+    [Fact]
+    public void Export_Type_la_bao_loi_mo_ta_toi_da_150_IOSS_EORI_theo_form()
+    {
+        Assert.Contains(Parse(c => c["export_type"] = "COMMERCIAL").Errors, e => e.StartsWith("Export_Type"));
+        Assert.True(Parse(c => c["description"] = new string('A', 150)).IsValid);
+        Assert.Contains(Parse(c => c["description"] = new string('A', 151)).Errors, e => e.StartsWith("Description dài 151"));
+
+        var eu = Ctx with { Countries = new Dictionary<string, ImportCountry>(Ctx.Countries, StringComparer.OrdinalIgnoreCase) { ["DE"] = new("DE", "Germany", "+49") } };
+        var ok = Parse(c => { c["cnee_country_code"] = "DE"; c["cnee_state"] = ""; c["cnee_ioss"] = "im1234567890"; c["cnee_eori"] = "DE12345"; }, eu);
+        Assert.True(ok.IsValid, string.Join("; ", ok.Errors));
+        Assert.Equal(("IM1234567890", "DE12345"), (ok.Payload.Receiver.IossNo, ok.Payload.Receiver.EoriNo));
+        Assert.Contains(Parse(c => { c["cnee_country_code"] = "DE"; c["cnee_ioss"] = "123"; }, eu).Errors, e => e.StartsWith("Cnee_IOSS"));
     }
 }

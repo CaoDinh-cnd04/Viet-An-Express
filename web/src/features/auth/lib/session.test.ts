@@ -37,6 +37,7 @@ describe('safeNextPath', () => {
   it('không quay lại trang ngoài', () => {
     expect(safeNextPath('/')).toBe(PORTAL_HOME);
     expect(safeNextPath('/login?next=/orders')).toBe(PORTAL_HOME);
+    expect(safeNextPath('/noi_bo?idle=1')).toBe(PORTAL_HOME);
   });
 });
 

@@ -6,6 +6,7 @@
 export const HUB_COUNTRIES: Readonly<Record<string, readonly string[] | '*'>> = {
   'Chuyên tuyến|Sin (Đông Lạnh)': ['SG'],
   'Chuyên tuyến|Singapore': ['SG'],
+  'Chuyên tuyến|Singapore (Tiết Kiệm)': ['SG'], // hub mới ở TBaseCode, người dùng chốt 12/11/2026
   'Chuyên tuyến|UK': ['GB'],
   'Chuyên tuyến|AU_AuPost': ['AU'],
   'Chuyên tuyến|AU_Toll (T.Phẩm/M.Phẩm)': ['AU'],

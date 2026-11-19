@@ -55,7 +55,7 @@ backend/
 │       ├── Shipments/  VietAnExpress.Shipments (+ .Contracts)   dbo.MaVanDon (+ 2 bảng chi tiết; đơn chưa in Status = 0)
 │       └── Ecommerce/  VietAnExpress.Ecommerce (+ .Contracts)   kênh bán, shop đã kết nối, đơn e-com: dbo.KenhTMDT, dbo.KetNoiTMDT, dbo.DonTMDT
 ├── tests/  Identity.Tests, Shipments.Tests, Ecommerce.Tests, Architecture.Tests
-└── scripts/ add-migration.ps1, update-database.ps1, publish-ftp.ps1, iis/, legacy-tables.sql, setup-portal-current.sql…
+└── scripts/ add-migration.ps1, update-database.ps1, publish-ftp.ps1, iis/, legacy-tables.sql, update-2026-11-06-*.sql (SQL cũ đã chạy: backup/scripts-cu-20261110/)
 ```
 
 ### Trong module: mỗi thư mục = 1 chức năng / nhóm bảng
@@ -170,7 +170,7 @@ Giao diện và API chạy chung một tên miền: site IIS trỏ vào thư m�
 1. Build: `powershell -File backend/scripts/publish-ftp.ps1` → `publish/frontend`, `publish/backend`, `publish/app_offline.htm`.
 2. Đẩy qua FTP: chép đè `frontend`; với `backend` chép `app_offline.htm` vào trước, chép đè file, xong thì xóa `app_offline.htm`. Không xóa `appsettings.Production.json` và `logs` trên máy chủ.
 3. Cấu hình máy chủ (1 lần, người quản trị): [scripts/iis/HUONG_DAN_IIS.md](scripts/iis/HUONG_DAN_IIS.md) — .NET 10 Hosting Bundle, URL Rewrite, SSL, `appsettings.Production.json` (connection string `vietanexpress`, `Jwt:Secret`).
-4. Database mới: nạp bảng hệ thống cũ, chạy `scripts/legacy-tables.sql` rồi `scripts/setup-portal-current.sql` ([cách chạy](docs/PORTAL_SETUP_SQL.md)).
+4. Database mới: nạp bảng hệ thống cũ, chạy `scripts/legacy-tables.sql` rồi `setup-portal-current.sql` (ở `backup/scripts-cu-20261110/`) ([cách chạy](docs/PORTAL_SETUP_SQL.md)).
 
 Không commit connection string hoặc JWT secret.
 

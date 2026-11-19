@@ -15,6 +15,13 @@ internal sealed record RecentReceiverDto(
 internal static class RecentReceivers
 {
     /// <summary>
+    /// Ghép người nhận đơn portal (dbo.MaVanDon) với bill hệ thống cũ (dbo.Orders), mới nhất trước theo ngày gửi; cùng ngày giữ thứ tự
+    /// đầu vào, đơn portal trước. Không có ngày thì xuống cuối.
+    /// </summary>
+    public static IEnumerable<RecentReceiverDto> Newest(IEnumerable<RecentReceiverDto> portal, IEnumerable<RecentReceiverDto> legacy) =>
+        portal.Concat(legacy).OrderByDescending(r => r.LastUsed ?? DateOnly.MinValue);
+
+    /// <summary>
     /// Gộp dòng trùng (cùng tên công ty + số điện thoại + địa chỉ 1, không phân biệt hoa thường / khoảng trắng) thành 1 dòng
     /// theo đơn mới nhất (đầu vào đã xếp mới nhất trước); ô nào đơn mới nhất để trống (vd mã bưu chính, tỉnh, email)
     /// thì lấy từ lần gửi gần nhất có giá trị. Địa chỉ 2 / 3 giữ theo đơn mới nhất.

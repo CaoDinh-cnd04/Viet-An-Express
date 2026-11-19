@@ -23,6 +23,16 @@ internal sealed class LegacyOrder
     /// <summary>Status = 1: đã cấp bill (đơn của hệ thống cũ và đơn portal đã in).</summary>
     public const int IssuedStatus = 1;
 
+    /// <summary>
+    /// Status = 2: đơn đã xóa (12/11/2026) — nhân viên Việt An xóa đơn chưa đi tạo sai; dòng vẫn nằm trong dbo.MaVanDon (không xóa khỏi
+    /// database), chỉ hiện ở mục "Đơn đã xóa", khôi phục thì về Status 1. Hệ thống cũ vẫn hiện đơn này — người dùng chấp nhận.
+    /// </summary>
+    public const int DeletedStatus = 2;
+
+    /// <summary>Đơn đã xóa (đã có số bill, Status 2) — đọc bằng IgnoreQueryFilters.</summary>
+    public static readonly System.Linq.Expressions.Expression<Func<LegacyOrder, bool>> IsDeleted =
+        o => o.Status == DeletedStatus && o.OrderNumber != null;
+
     public long Id { get; set; }
     /// <summary>CustomerID của dbo.TCustomer (mã khách hệ thống cũ).</summary>
     public long? CustomerId { get; set; }
@@ -111,9 +121,9 @@ internal sealed class LegacyOrderConfiguration : IEntityTypeConfiguration<Legacy
     {
         b.ToTable("MaVanDon", "dbo", t => t.LegacyTable());
         b.HasKey(x => x.Id);
-        // Đơn chưa in (Status = 0 hoặc chưa có OrderNumber — xem IsUnprinted) chỉ hiện ở "Đơn nháp & chưa in" — mọi truy vấn đơn khác bỏ qua;
-        // xử lý nháp dùng IgnoreQueryFilters.
-        b.HasQueryFilter(x => (x.Status == null || x.Status != LegacyOrder.DraftStatus) && x.OrderNumber != null);
+        // Đơn chưa in (Status = 0 hoặc chưa có OrderNumber — xem IsUnprinted) chỉ hiện ở "Đơn nháp & chưa in", đơn đã xóa (Status 2) chỉ ở
+        // "Đơn đã xóa" — mọi truy vấn đơn khác (danh sách, tracking, bảng kê, sổ địa chỉ…) bỏ qua; 2 mục đó dùng IgnoreQueryFilters.
+        b.HasQueryFilter(x => (x.Status == null || (x.Status != LegacyOrder.DraftStatus && x.Status != LegacyOrder.DeletedStatus)) && x.OrderNumber != null);
         b.Property(x => x.Id).HasColumnName("ID").ValueGeneratedOnAdd();
         b.Property(x => x.CustomerId).HasColumnName("CustomerID");
         b.Property(x => x.Awb).HasColumnName("AWB").HasMaxLength(20);

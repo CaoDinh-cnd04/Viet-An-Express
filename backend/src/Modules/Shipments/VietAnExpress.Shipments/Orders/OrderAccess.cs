@@ -11,10 +11,10 @@ internal static class OrderErrors
 {
     public static Error NotFound(string bill) => Error.NotFound("ORDER_NOT_FOUND", $"Không tìm thấy đơn {bill}");
     public static readonly Error DraftNotFound = Error.NotFound("DRAFT_NOT_FOUND", "Không tìm thấy đơn nháp");
+    public static readonly Error SalesNotAssigned = Error.BusinessRule("SALES_NOT_ASSIGNED",
+        "Khách mới chưa gán nhân viên kinh doanh — bấm \"Gán nhân viên\" ở khung Thông tin người gửi, chọn sale rồi in lại");
     public static readonly Error DraftChanged = Error.Conflict("DRAFT_CHANGED",
         "Đơn này vừa được in hoặc xóa ở nơi khác — vui lòng tải lại danh sách");
-    public static readonly Error DraftNotReady =
-        Error.BusinessRule("DRAFT_NOT_READY", "Đơn chưa khai đủ thông tin — mở đơn, hoàn tất rồi bấm In");
     public static readonly Error TermsNotAccepted =
         Error.BusinessRule("TERMS_NOT_ACCEPTED", "Vui lòng đọc và đồng ý Điều khoản dịch vụ trước khi in bill");
     public static readonly Error InvalidPayload =
@@ -32,7 +32,7 @@ internal static class OrderErrors
 /// </summary>
 internal sealed record OrderScope(long CustomerId, long? StaffId, IReadOnlyList<long>? CustomerIds = null, bool AllCustomers = false)
 {
-    /// <summary>Đơn của nhiều khách (trang "Đơn khách phụ trách") — dòng cần kèm mã / tên khách.</summary>
+    /// <summary>Đơn của nhiều khách (trang "Đơn các khách hàng") — dòng cần kèm mã / tên khách.</summary>
     public bool IsManaged => AllCustomers || CustomerIds is not null;
 }
 
@@ -92,7 +92,7 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers)
     }
 
     /// <summary>
-    /// Tên đăng nhập người tạo đơn (cột "Người tạo" của trang Đơn khách phụ trách). Ưu tiên: nhân viên Việt An tạo giúp (CreateUser &gt; 0) →
+    /// Tên đăng nhập người tạo đơn (cột "Người tạo" của trang Đơn các khách hàng). Ưu tiên: nhân viên Việt An tạo giúp (CreateUser &gt; 0) →
     /// tài khoản con (Customer_Staff_ID &gt; 0) → tài khoản chính của khách. Không tra được → null. Hàm thuần — có test.
     /// </summary>
     internal static string? CreatorOf(LegacyOrder o, IReadOnlyDictionary<int, string> agents, IReadOnlyDictionary<long, string> subs,
@@ -123,14 +123,17 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers)
     private const int CustomerMatchLimit = 200;
 
     /// <summary>
-    /// Thẻ tìm "kh" / "Tất cả" (trang đơn khách phụ trách): từ khóa → CustomerID khớp mã / tên / tên hóa đơn / người liên hệ / SĐT / tên đăng nhập
+    /// Thẻ tìm "kh" / "Tất cả" (trang Đơn các khách hàng): từ khóa → CustomerID khớp mã / tên / tên hóa đơn / người liên hệ / SĐT / tên đăng nhập
     /// (dbo.TCustomer qua module Customers). Phạm vi 1 khách ("Đơn hàng của tôi") → rỗng (không truy vấn).
     /// </summary>
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>> CustomerMatchesAsync(OrderScope scope, GetOrdersQuery q, CancellationToken ct)
     {
         var result = new Dictionary<string, IReadOnlyList<long>>();
         if (!scope.IsManaged) return result;
-        foreach (var term in OrderListFilter.SearchTags(q.Q, q.SearchField).Where(t => t.Field is OrderListFilter.CustomerField or "all").Select(t => t.Value).Distinct())
+        var tags = OrderListFilter.SearchTags(q.Q, q.SearchField);
+        // Dán nhiều mã bill ở "Tất cả" chỉ tra đúng mã, không cần dò bảng khách cho từng mã.
+        var exactBills = OrderListFilter.UsesExactBills("all", [.. tags.Where(t => t.Field == "all").Select(t => t.Value)]);
+        foreach (var term in tags.Where(t => t.Field == OrderListFilter.CustomerField || (t.Field == "all" && !exactBills)).Select(t => t.Value).Distinct())
             result[term] = [.. (await customers.SearchCustomersAsync(term, null, CustomerMatchLimit, ct)).Select(c => c.Id)];
         return result;
     }
@@ -170,7 +173,8 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers)
         if (user.CustomerId is not { } customerId) return Result.Failure<LegacyCustomerRef>(OrderErrors.CustomerRequired);
         var customer = await customers.GetByIdAsync(customerId, ct);
         if (customer is null) return Result.Failure<LegacyCustomerRef>(OrderErrors.CustomerNotFound);
-        return new LegacyCustomerRef(customer.Id, customer.CompanyName, customer.ContactName, customer.Phone, customer.Email, customer.IsNew);
+        return new LegacyCustomerRef(customer.Id, customer.CompanyName, customer.ContactName, customer.Phone, customer.Email, customer.IsNew,
+            customer.Address, customer.TaxCode);
     }
 
     /// <summary>

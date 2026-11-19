@@ -1,6 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLoadedContacts, copyOrderValues } from './copy-order';
+import { cleanLoadedContacts, copyOrderValues, loadedByVietAn, withFreshPackages } from './copy-order';
 import { defaultValues, emptyPackage, emptyInvoiceItem } from '@/features/order-form';
+
+describe('chép đơn cũ để trống chi tiết kiện hàng', () => {
+  it('bảng kiện về 1 dòng trống như đơn mới, số kiện 1, không cân; giữ người nhận và invoice', () => {
+    const v = defaultValues();
+    v.shipment = { type: 'PACK', pieces: '3', grossWeight: '1.5' };
+    v.receiver.company = 'PHAM KIM THOA';
+    v.invoice.items = [{ ...emptyInvoiceItem(), descEn: 'Dress' }];
+    v.packages = [
+      { ...emptyPackage(), qty: '2', packaging: 'Kiện gỗ', length: '12', width: '21', height: '2', weight: '0.8', category: 'Quần áo', description: 'Dress' },
+      { ...emptyPackage(), qty: '1', category: 'Đồ chơi', weight: '1' }
+    ];
+    const out = withFreshPackages(v);
+    expect(out.packages).toEqual([emptyPackage()]);
+    expect(out.shipment).toEqual({ type: 'PACK', pieces: '1', grossWeight: '' });
+    expect(out.receiver.company).toBe('PHAM KIM THOA');
+    expect(out.invoice.items[0]!.descEn).toBe('Dress');
+    expect(v.packages).toHaveLength(2); // không sửa đơn gốc
+  });
+});
+
+describe('ô "nhân viên Việt An khai hộ invoice" khi mở lại đơn', () => {
+  it('đơn hàng hóa không có dòng invoice nào thì tự tích; có dòng hoặc chứng từ thì không; bản lưu tạm giữ đúng giá trị', () => {
+    const base = defaultValues();
+    expect(loadedByVietAn({ ...base, invoice: { ...base.invoice, byVietAn: undefined, items: [] } })).toBe(true);
+    expect(loadedByVietAn({ ...base, invoice: { ...base.invoice, byVietAn: undefined } })).toBe(false);
+    expect(loadedByVietAn({ ...base, shipment: { ...base.shipment, type: 'DOC' }, invoice: { ...base.invoice, byVietAn: undefined, items: [] } })).toBe(false);
+    expect(loadedByVietAn({ ...base, invoice: { ...base.invoice, byVietAn: false, items: [] } })).toBe(false);
+    const loaded = copyOrderValues({ ...base, invoice: { ...base.invoice, byVietAn: undefined, items: [] } });
+    expect(loaded.invoice.byVietAn).toBe(true);
+    expect(loaded.invoice.items).toHaveLength(1); // bỏ tích thì có sẵn 1 dòng trống để khai
+  });
+});
 
 describe('copy entire order form', () => {
   it('preserves every group, references, quantities, original decimals, invoice and addons', () => {

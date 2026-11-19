@@ -3,11 +3,8 @@ import type { StepSection } from '../components/StepIndicator';
 /** Id phần tử của từng khung trong form — mục lục bấm để cuộn tới, theo dõi khung đang xem khi cuộn. */
 export const secId = (key: string) => `order-sec-${key}`;
 
-/** Bước "Kiện hàng & tùy chọn" (wizard) — quay về đây khi có kiện vượt giới hạn hãng. */
-export const PACKAGES_STEP = 1;
-
 /**
- * Các khung con của từng bước, theo thứ tự đọc trên trang (bước đầu: cột trái người gửi → dịch vụ → thông tin đơn hàng,
+ * Các khung con của từng phần trên mục lục, theo thứ tự đọc trên trang (bước đầu: cột trái người gửi → dịch vụ → thông tin đơn hàng,
  * rồi cột phải người nhận). Chứng từ (DOC) không có bảng kiện và Invoice. Hàm thuần — có test.
  */
 export function stepSections(isPack: boolean): StepSection[][] {

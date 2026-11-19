@@ -1,5 +1,5 @@
 /** Không thao tác (chuột, phím, chạm, cuộn) quá lâu thì tự đăng xuất — tính chung mọi tab đang mở portal. */
-export const IDLE_TIMEOUT_MS = 30 * 60_000;
+export const IDLE_TIMEOUT_MS = 120 * 60_000; // 2 tiếng (19/11/2026, trước 30 phút)
 /** Khóa localStorage lưu lần thao tác cuối — tab khác có thao tác thì tab này cũng không bị đăng xuất. */
 export const LAST_ACTIVITY_KEY = 'va.lastActivity';
 /** Chờ tối đa việc cần làm trước khi tự đăng xuất (vd lưu đơn đang tạo vào nháp) — quá thì vẫn đăng xuất. */

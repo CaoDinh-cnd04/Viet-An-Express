@@ -23,3 +23,10 @@ public static class IdentityPermissions
     /// <summary>Chỉ tài khoản chính có: quản lý tài khoản con, MyTracking, tự đổi mật khẩu.</summary>
     public static readonly IReadOnlySet<string> AdminOnly = new HashSet<string>(StringComparer.Ordinal) { ManageStaff, MyTracking, ChangePassword };
 }
+
+/// <summary>Logo riêng của khách trên shipping mark (TCustomer.Logo_ShippingMark → TCommonFile).</summary>
+public interface IShippingMarkLogos
+{
+    /// <summary>CustomerID → ảnh dạng data URL. Khách không có logo hoặc không tải được ảnh thì không có trong kết quả.</summary>
+    Task<IReadOnlyDictionary<long, string>> GetDataUrisAsync(IReadOnlyCollection<long> customerIds, CancellationToken cancellationToken = default);
+}

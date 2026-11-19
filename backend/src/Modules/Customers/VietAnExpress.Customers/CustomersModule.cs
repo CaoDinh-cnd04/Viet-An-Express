@@ -16,6 +16,7 @@ public static class CustomersModule
     {
         services.AddLegacyDbContext<CustomersDbContext>(configuration, "customers");
         services.AddScoped<NewCustomers.NewCustomerStore>();
+        services.AddSingleton<NewCustomers.NewCustomerAssignments>();
         services.AddScoped<ICustomersApi, CustomersApi>();
         return services;
     }

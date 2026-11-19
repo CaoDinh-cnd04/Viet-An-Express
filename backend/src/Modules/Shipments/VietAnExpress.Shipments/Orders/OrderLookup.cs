@@ -8,11 +8,12 @@ namespace VietAnExpress.Shipments.Orders;
 internal static class OrderLookup
 {
     /// <summary>Tìm theo số VA hoặc mã hãng, trong phạm vi khách của người dùng.</summary>
-    public static async Task<LegacyOrder?> FindByBillAsync(ShipmentsDbContext db, OrderAccess access, string bill, CancellationToken ct, bool eventsOnly = false, bool managed = false)
+    /// <param name="deleted">true = tìm trong đơn đã xóa (mục "Đơn đã xóa").</param>
+    public static async Task<LegacyOrder?> FindByBillAsync(ShipmentsDbContext db, OrderAccess access, string bill, CancellationToken ct, bool eventsOnly = false, bool managed = false, bool deleted = false)
     {
         var code = bill.Trim();
         var number = VaBillCode.Number(code);
-        var query = access.Apply(db.LegacyOrders.AsNoTracking(), await access.ScopeAsync(managed, ct));
+        var query = access.Apply(OrderSource.Of(db, deleted).AsNoTracking(), await access.ScopeAsync(managed, ct));
         // Mã hãng không phải số không được khớp nhầm tất cả dòng OrderNumber NULL.
         query = number is { } parsed
             ? query.Where(o => o.OrderNumber == parsed || o.BillConnect == code)

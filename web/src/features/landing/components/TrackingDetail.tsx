@@ -1,24 +1,31 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { useCopyToClipboard } from '@/shared/lib/useCopyToClipboard';
-import { Button, Icon, StatusPill } from '@/shared/ui';
+import { Button, Icon, type IconName } from '@/shared/ui';
 import { TRACK_STATUS } from '../constants';
-import { groupEventsByDay, TRACK_STEPS, trackStep } from '../lib/tracking-detail';
+import { groupEventsByDay, TRACK_STEPS, trackStep, UNKNOWN_DAY } from '../lib/tracking-detail';
 import type { FoundTrackResult } from '../types';
 import styles from './TrackingDetail.module.css';
 
 /** Số mốc hành trình hiện sẵn; còn lại bấm "Xem thêm". */
 const COLLAPSED_LINES = 8;
 const PENDING = 'Đang cập nhật';
+/** Icon từng bước: tạo vận đơn · rời kho · đang bay · giao tới nhà. */
+const STEP_ICONS: ReadonlyArray<IconName> = ['filePlus', 'warehouse', 'plane', 'home'];
 
-/** Chi tiết 1 vận đơn: trạng thái, tiến trình, thông tin gửi – nhận và hành trình theo ngày. */
-export function TrackingDetail({ result: r }: { result: FoundTrackResult }) {
+/**
+ * Chi tiết 1 vận đơn: khung tiêu đề (nút `actions` bên phải), số bill + trạng thái | dự kiến giao, thanh 4 bước
+ * có nơi gửi / nơi đến ở 2 đầu và hành trình theo ngày. Không hiện dịch vụ, số kiện / cân (16/11/2026).
+ */
+export function TrackingDetail({ result: r, actions }: { result: FoundTrackResult; actions?: ReactNode }) {
   const { t } = useI18n();
   const copy = useCopyToClipboard();
   const [expanded, setExpanded] = useState(false);
   const status = TRACK_STATUS[r.status];
   const step = trackStep(r.status);
+  /** Đã giao: dừng ping và đường chạy. */
+  const delivered = step.current === TRACK_STEPS.length - 1 && !step.problem;
   const latest = r.events[0];
 
   const days = groupEventsByDay(r.events);
@@ -30,9 +37,14 @@ export function TrackingDetail({ result: r }: { result: FoundTrackResult }) {
 
   return (
     <article className={styles.detail} aria-labelledby={`awb-${r.bill}`}>
-      <header className={styles.head}>
-        <div>
-          <p className={styles.eyebrow}>{t('Mã vận đơn Việt An')}</p>
+      <header className={styles.boxHead}>
+        <span>{t('Chi tiết vận đơn')}</span>
+        {actions && <div className={styles.tools}>{actions}</div>}
+      </header>
+
+      {/* Kiểu FedEx (16/11/2026): số bill + trạng thái bên trái, dự kiến giao bên phải. */}
+      <div className={styles.status}>
+        <div className={styles.statusMain}>
           <h2 id={`awb-${r.bill}`} className={styles.awb}>
             {r.bill}
             <Button iconOnly size="sm" variant="ghost" aria-label={t('Sao chép mã vận đơn')} title={t('Sao chép')}
@@ -43,45 +55,50 @@ export function TrackingDetail({ result: r }: { result: FoundTrackResult }) {
           {r.carrierBill && r.carrierBill !== r.bill && (
             <p className={styles.carrierBill}>{t('Mã hãng:')} <span>{r.carrierBill}</span></p>
           )}
-        </div>
-        <StatusPill tone={status.tone}>{status.label}</StatusPill>
-      </header>
-
-      <div className={cx(styles.banner, styles[`banner_${status.tone}`])}>
-        <span className={styles.bannerIcon}><Icon name={status.icon} size={22} /></span>
-        <div>
-          <p className={styles.bannerTitle}>{t(latest?.title ?? status.label)}</p>
-          <p className={styles.bannerMeta}>
-            {[latest?.time, latest?.location].filter(Boolean).join(' · ') || t('Chưa có cập nhật hành trình')}
+          <p className={cx(styles.state, styles[`state_${status.tone}`])}>{t(status.label)}</p>
+          <p className={styles.when}>
+            {[latest?.time, latest?.location].filter(Boolean).join(' · ') || (total === 0 ? t('Chưa có cập nhật hành trình') : '')}
           </p>
+        </div>
+        <div className={styles.eta}>
+          <span className={styles.endLabel}>{t('Dự kiến giao')}</span>
+          <span className={cx(styles.etaValue, !r.estimatedDate && styles.pending)}>{r.estimatedDate || t(PENDING)}</span>
         </div>
       </div>
 
-      <ol className={styles.steps} aria-label={t('Tiến trình vận chuyển')}>
-        {TRACK_STEPS.map((label, i) => {
-          const done = i < step.current || (i === step.current && !step.problem);
-          const current = i === step.current;
-          return (
-            <li key={label} className={cx(styles.step, done && styles.stepDone, current && styles.stepCurrent,
-              current && step.problem && styles.stepProblem)} aria-current={current ? 'step' : undefined}>
-              <span className={styles.stepDot}>
-                {current && step.problem ? <Icon name="alert" size={14} /> : done ? <Icon name="check" size={14} /> : i + 1}
-              </span>
-              <span className={styles.stepLabel}>{t(label)}</span>
-            </li>
-          );
-        })}
-      </ol>
-
-      <dl className={styles.info}>
-        <InfoItem icon="mapPin" label="Gửi từ" value={r.origin} />
-        <InfoItem icon="globe" label="Gửi đến" value={r.destination} />
-        <InfoItem icon="clock" label="Ngày gửi" value={r.shipDate} />
-        <InfoItem icon="target" label="Dự kiến giao" value={r.estimatedDate} />
-        <InfoItem icon="plane" label="Dịch vụ" value={r.service} />
-        <InfoItem icon="box" label="Số kiện / cân"
-          value={r.pieces || r.weightKg ? [r.pieces && t('{n} kiện', { n: r.pieces }), r.weightKg && `${r.weightKg} kg`].filter(Boolean).join(' · ') : undefined} />
-      </dl>
+      {/* Thanh bước mẫu A + C 1 (16/11/2026), tên bước dưới icon, không ngày giờ; bước đầu / cuối sát 2 góc; đường xanh liền giữa các icon chạy nhẹ tới khi đã giao;
+          bước đang ở có vòng ping. Giao chưa thành công vẫn màu xanh (người dùng chốt). */}
+      <div className={styles.progress}>
+        <ol className={cx(styles.steps, !delivered && styles.stepsMoving)} aria-label={t('Tiến trình vận chuyển')}>
+          {TRACK_STEPS.map((label, i) => {
+            const current = i === step.current;
+            const passed = i < step.current || (current && delivered);
+            return (
+              <Fragment key={label}>
+                {i > 0 && <li aria-hidden="true" className={cx(styles.stepLine, i <= step.current && styles.stepLineDone)} />}
+                <li className={cx(styles.step, passed && styles.stepPassed, current && styles.stepCurrent)} aria-current={current ? 'step' : undefined}>
+                  <span className={cx(styles.stepDot, current && !delivered && styles.stepPing)}>
+                    <Icon name={STEP_ICONS[i]!} size={21} />
+                    {passed && !current && <span className={styles.stepTick}><Icon name="check" size={11} /></span>}
+                  </span>
+                  <span className={styles.stepTitle}>{t(label)}</span>
+                </li>
+              </Fragment>
+            );
+          })}
+        </ol>
+        <div className={styles.ends}>
+          <div>
+            <span className={styles.endLabel}>{t('Gửi từ')}</span>
+            <b className={cx(!r.origin && styles.pending)}>{r.origin || t(PENDING)}</b>
+            {r.shipDate && <span className={styles.endSub}>{t('Ngày gửi')} {r.shipDate}</span>}
+          </div>
+          <div className={styles.endRight}>
+            <span className={styles.endLabel}>{t('Gửi đến')}</span>
+            <b className={cx(!r.destination && styles.pending)}>{r.destination || t(PENDING)}</b>
+          </div>
+        </div>
+      </div>
 
       <section className={styles.history} aria-label={t('Hành trình vận đơn')}>
         <h3 className={styles.historyTitle}>
@@ -94,7 +111,7 @@ export function TrackingDetail({ result: r }: { result: FoundTrackResult }) {
           <div className={styles.timeline}>
             {numberedDays.map((d, di) => (
               <div key={`${d.day}-${di}`} className={cx(styles.day, d.items.every(e => hidden(e.index)) && styles.extra)}>
-                <p className={styles.dayLabel}>{t(d.day)}</p>
+                {d.day !== UNKNOWN_DAY && <p className={styles.dayLabel}>{d.day}</p>}
                 <ul className={styles.lines}>
                   {d.items.map((e, i) => (
                     <li key={i} className={cx(styles.line, e.index === 0 && styles.lineLatest, hidden(e.index) && styles.extra)}>
@@ -119,15 +136,5 @@ export function TrackingDetail({ result: r }: { result: FoundTrackResult }) {
         )}
       </section>
     </article>
-  );
-}
-
-function InfoItem({ icon, label, value }: { icon: Parameters<typeof Icon>[0]['name']; label: string; value?: string | false }) {
-  const { t } = useI18n();
-  return (
-    <div className={styles.infoItem}>
-      <dt><Icon name={icon} size={15} /> {t(label)}</dt>
-      <dd className={cx(!value && styles.pending)}>{value || t(PENDING)}</dd>
-    </div>
   );
 }

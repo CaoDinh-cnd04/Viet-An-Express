@@ -8,17 +8,19 @@ import { SUPPORT_STATUS, SupportTicketDialog, ticketsOfBill, useSupportTickets }
 import { useOrder, useOrderEvents } from '../api';
 import { ORDER_STATUS, PRINT_DOCUMENTS } from '../constants';
 import { invoiceTotal, lineVolume, receiverAddress, summarizePackages } from '../lib/order-detail';
-import { estimatePodDate } from '../lib/order-utils';
+import { canDeleteOrder, estimatePodDate } from '../lib/order-utils';
 import { usePrintDocuments } from '../mutations';
-import { useOrdersSource } from '../source';
+import { useOrdersDeleted, useOrdersSource } from '../source';
+import { PERMISSIONS, useCan } from '@/features/auth';
 import type { Order, OrderActions, OrderDetail } from '../types';
+import { CopyForCustomerDialog } from './CopyForCustomerDialog';
 import { TrackingLinks } from './TrackingLinks';
 import styles from './OrderDrawer.module.css';
 
 interface OrderDrawerProps {
   order: Order | null;
   onClose: () => void;
-  actions: Pick<OrderActions, 'onPhotos' | 'onReportIssue'>;
+  actions: Pick<OrderActions, 'onReportIssue' | 'onDelete' | 'onRestore'>;
 }
 
 /** Hình thức xuất khẩu (MaVanDon.Ly_Do_Xuat_Hang). */
@@ -36,8 +38,13 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
   const events = useOrderEvents(order?.bill ?? null);
   const detail = useOrder(order?.bill ?? null);
   const managed = useOrdersSource() === 'managed';
+  // Mục "Đơn đã xóa" (12/11/2026): không in; nhân viên Việt An khôi phục, khách gửi hỗ trợ.
+  const deleted = useOrdersDeleted();
+  const staff = useCan()(PERMISSIONS.managedOrders);
   const ticketList = useSupportTickets(!managed);
   const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+  // Trang "Tất cả đơn hàng": copy hỏi tiếp tục khách của đơn hay tạo khách mới (19/11/2026).
+  const [copying, setCopying] = useState(false);
 
   useEffect(() => {
     if (!order) return;
@@ -63,6 +70,7 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
   const money = (n: number) => `${formatNumber(n)}${cur ? ` ${cur}` : ''}`;
   const tickets = ticketsOfBill(ticketList.data ?? [], o.bill);
   const openTicket = tickets.find(x => x.id === openTicketId) ?? null;
+  const startCopy = () => (managed ? setCopying(true) : navigate(`/orders/new?from=${encodeURIComponent(o.bill)}`, { state: { freshCopy: true } }));
   let no = 0;
 
   return (
@@ -79,7 +87,8 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
               </button>
             </h2>
             <p className={styles.headMeta}>
-              {t('Trạng thái')}: <strong>{t(status.label)}</strong>
+              {t('Trạng thái')}: <strong>{o.deleted ? t('Đã xóa') : t(status.label)}</strong>
+              {o.deleted && <> · {o.deleted.at}{o.deleted.by ? ` · ${o.deleted.by}` : ''}{o.deleted.reason ? ` — ${o.deleted.reason}` : ''}</>}
               {o.ref && <> · Ref: {o.ref}</>}
               {o.customer && <> · {t('Khách')}: {o.customer.code} — {o.customer.name}</>}
             </p>
@@ -90,6 +99,14 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
         </header>
 
         <div className={styles.toolbar}>
+          {deleted ? (
+            <>
+              <Button size="sm" onClick={startCopy}>{t('Copy đơn — tạo đơn mới')}</Button>
+              {staff
+                ? <Button size="sm" variant="primary" onClick={() => actions.onRestore(o)}>{t('Khôi phục đơn')}</Button>
+                : <Button size="sm" onClick={() => actions.onReportIssue(o)}>{t('Hỗ trợ')}</Button>}
+            </>
+          ) : (<>
           <DropdownMenu
             items={PRINT_DOCUMENTS.map(d => ({ label: d.label, onSelect: () => void print([o.bill], d.key) }))}
             trigger={({ open, toggle }) => (
@@ -98,9 +115,13 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
               </Button>
             )}
           />
-          {!managed && <Button size="sm" onClick={() => navigate(`/orders/new?from=${encodeURIComponent(o.bill)}`)}>{t('Copy đơn')}</Button>}
-          <Button size="sm" onClick={() => actions.onPhotos(o)}>{o.photos ? t('Ảnh kiện ({n})', { n: o.photos }) : t('Ảnh kiện')}</Button>
+          <Button size="sm" onClick={startCopy}>{t('Copy đơn')}</Button>
           {!managed && <Button size="sm" onClick={() => actions.onReportIssue(o)}>{t('Báo sự cố')}</Button>}
+          {canDeleteOrder(o) && (staff || !managed) && (
+            <Button size="sm" variant="danger" onClick={() => actions.onDelete(o)}>{t(staff ? 'Xóa đơn' : 'Yêu cầu xóa đơn')}</Button>
+          )}
+          </>)}
+          {copying && <CopyForCustomerDialog order={o} onClose={() => setCopying(false)} />}
         </div>
 
         <div className={styles.body}>

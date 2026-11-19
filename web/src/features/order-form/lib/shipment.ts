@@ -1,5 +1,6 @@
 import { fill } from '@/shared/i18n';
 import { MULTI_CATEGORY, RULES } from '../constants';
+import { exportTypeToSave } from './export-type';
 import type { CreateOrderValues, InvoiceItemValues, PackageValues } from '../schema';
 import { packageWeights, roundWeight, shipmentWeight, weightRule, type WeightService } from '@/shared/lib/shipping-weight';
 
@@ -99,6 +100,14 @@ export function buildDraftPayload(v: CreateOrderValues, status: 'draft' | 'ready
     ref: v.service.reference,
     pcs: fill('{pcs} kiện · {kg} kg', { pcs: (isPack ? summarizePackages(v.packages).pieces : toNumber(v.shipment.pieces)) || 1, kg: weight }),
     content: isPack ? goodsName(v) || 'Hàng hóa' : v.goods.docContent || 'Document',
-    payload: v as unknown as Record<string, unknown>
+    // Hình thức xuất khẩu "khác": gửi nội dung khách nhập thay cho "OTHER" (MaVanDon.Ly_Do_Xuat_Hang, in lên invoice).
+    payload: {
+      ...v,
+      invoice: {
+        ...v.invoice,
+        exportType: exportTypeToSave(v.invoice.exportType, v.invoice.exportOther),
+        ...(isPack && v.invoice.byVietAn ? { items: [] } : {})
+      }
+    } as unknown as Record<string, unknown>
   };
 }

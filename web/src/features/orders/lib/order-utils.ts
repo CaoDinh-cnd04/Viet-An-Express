@@ -21,3 +21,9 @@ export function estimatePodDate(order: Pick<Order, 'pod' | 'sent' | 'route'>): s
 
 /** Tách ngày khỏi chuỗi 'dd/mm/yyyy hh:mm'. */
 export const datePart = (value: string): string => value.split(' ')[0] ?? value;
+
+/**
+ * Đơn được xóa (12/11/2026): chỉ đơn chưa đi — trạng thái "wait" (chưa có ngày gửi, chưa POD). Backend kiểm tra lại và chặn thêm
+ * đơn kho đã nhận khai thác. Hàm thuần — có test.
+ */
+export const canDeleteOrder = (order: Pick<Order, 'st' | 'sent' | 'pod'>): boolean => order.st === 'wait' && !order.sent && !order.pod;

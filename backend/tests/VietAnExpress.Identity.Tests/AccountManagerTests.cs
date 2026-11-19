@@ -22,6 +22,21 @@ public class AccountManagerTests
     }
 
     [Fact]
+    public void Ten_ngan_sale_tren_shipping_mark_uu_tien_LAST_NAME_trong_thi_FIRST_NAME()
+    {
+        Assert.Equal("Thúy Kiều (Sale)", CustomersApi.SalesShortName("Thúy Kiều Lê", " Thúy Kiều (Sale) "));
+        // 19/11/2026: 23 nhân viên trên máy chủ để trống LAST_NAME (son.hieu: FIRST_NAME "S.Hiếu") → nhãn vẫn có tên.
+        Assert.Equal("S.Hiếu", CustomersApi.SalesShortName("S.Hiếu", null));
+        Assert.Equal("Huyền Mai (Sale HCM)", CustomersApi.SalesShortName(" Huyền Mai (Sale HCM) ", "  "));
+        Assert.Null(CustomersApi.SalesShortName(" ", null));
+        // LAST_NAME chỉ là phần trong ngoặc ghép sau họ tên → in cả FIRST_NAME (không còn nhãn chỉ có "[(sale HCM)]").
+        Assert.Equal("An Lê (sale HCM)", CustomersApi.SalesShortName("An Lê", "(sale HCM)"));
+        Assert.Equal("Quanh Nguyễn (Hồng Quanh)", CustomersApi.SalesShortName("Quanh Nguyễn", " (Hồng Quanh) "));
+        Assert.Equal("(Sale HN)", CustomersApi.SalesShortName(null, "(Sale HN)"));
+        Assert.Equal("M.Hạnh", CustomersApi.SalesShortName("Hạnh Võ (Boss)", "M.Hạnh"));
+    }
+
+    [Fact]
     public void Thieu_ten_thi_dung_ten_dang_nhap_nhan_vien_da_xoa_coi_nhu_chua_phan_cong()
     {
         var noName = CustomersApi.ToAccountManager(new VietAnUser { Id = 7, UserName = "son.hieu", Status = "INACTIVE" })!;
@@ -56,11 +71,15 @@ public class AccountManagerTests
         Assert.Equal(expected, VietAnExpress.Customers.Profiles.CustomerScope.Matches(staffId, subTer, agent, cs));
 
     [Fact]
-    public void CS_co_vai_tro_ALL_xem_moi_khach_sale_co_ALL_thi_khong()
+    public void Chi_sale_bi_gioi_han_khach_vai_tro_khac_xem_het()
     {
-        Assert.True(VietAnRoles.SeesAllCustomers(["CS", " all "]));
-        Assert.False(VietAnRoles.SeesAllCustomers(["CS"]));
+        Assert.True(VietAnRoles.SeesAllCustomers(["CS"]));
+        Assert.True(VietAnRoles.SeesAllCustomers(["cs", "Sale"]));
+        Assert.True(VietAnRoles.SeesAllCustomers(["Accounting"]));
+        Assert.False(VietAnRoles.SeesAllCustomers(["Sale"]));
+        Assert.False(VietAnRoles.SeesAllCustomers([" sales "]));
         Assert.False(VietAnRoles.SeesAllCustomers(["Sale", "ALL"]));
+        Assert.False(VietAnRoles.SeesAllCustomers([null, " "]));
         Assert.True(VietAnRoles.UsesSubTer(["cs"]));
         Assert.False(VietAnRoles.UsesSubTer(["Sale", "ALL"]));
     }

@@ -58,5 +58,5 @@ internal sealed class DraftsController : ApiControllerBase
 }
 
 /// <param name="AcceptTerms">Khách đã tick đồng ý Điều khoản dịch vụ.</param>
-/// <param name="TermsVersion">Phiên bản điều khoản khách đã đọc, vd "ĐKDV-2026.11".</param>
+/// <param name="TermsVersion">Phiên bản điều khoản khách đã đọc, vd "ĐKDV-2026.09".</param>
 internal sealed record PrintDraftRequest(bool AcceptTerms, string? TermsVersion);

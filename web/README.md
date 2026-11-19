@@ -14,7 +14,7 @@ npm test           # unit test (vitest), gồm test kiến trúc và test từ �
 npm run build      # xuất ra web/dist
 ```
 
-Biến môi trường: `VITE_API_BASE_URL` (mặc định `/api/v1`).
+Biến môi trường: `VITE_API_BASE_URL` (mặc định `/api/v1`), `VITE_PORTAL_URL` (tên miền portal trong link VA Track / mã nhúng tra cứu — mặc định chính trang đang chạy).
 
 ## Công nghệ
 
@@ -53,7 +53,7 @@ src/
 | landing | Trang ngoài: giới thiệu, tra cứu vận đơn, liên hệ (không cần phiên) | `/`, `/login?next=`, `/?track=MA1,MA2` |
 | auth | Đăng nhập, phiên, chặn trang portal; `/home` chuyển tới Tạo đơn (không có quyền tạo đơn → Đơn hàng của tôi) | `/home` |
 | order-form | *(feature nền, không có trang)* mô hình form đơn hàng: schema, hằng số, tính cân / invoice / thuế EU — create-order, drafts dùng chung | — |
-| create-order | Tạo đơn từng bước / 1 trang | `/orders/new`, `/orders/new/quick` |
+| create-order | Tạo đơn (1 trang; bỏ "Từng bước" 11/11/2026 — `/orders/new/quick` cũ tự chuyển về) | `/orders/new` |
 | order-import | Tạo đơn từ Excel | `/orders/import` |
 | orders | Đơn hàng của tôi | `/orders` |
 | drafts | Đơn nháp & chưa in | `/drafts` |

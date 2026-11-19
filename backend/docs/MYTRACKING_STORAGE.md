@@ -97,7 +97,7 @@ rồi xóa `Hinh_Nen` và `Da_Xuat_Ban`.
 
 Migration tiếp theo `20261023095956_RestoreOriginalMyTrackingSchema` trả mọi cột `nvarchar` về đúng độ dài gốc,
 kể cả `Str1`, và bỏ hai index portal thêm. Dừng và rollback nếu có dữ liệu quá dài; không cắt hoặc xóa dữ liệu.
-SQL tương đương để chạy trên hosting: `scripts/restore-mytracking-original.sql` (có trong thư mục publish).
+SQL tương đương để chạy trên hosting: `restore-mytracking-original.sql` (đã chạy; 10/11/2026 chuyển sang `backup/scripts-cu-20261110/`, bản publish cũ vẫn còn).
 
 Ảnh hệ thống cũ lưu đường dẫn tương đối (`/Upload/…`, `/upload/Logo_ShippingMark/…`): frontend ghép với `VITE_MYTRACKING_ASSET_URL`
 (mặc định `https://mytracking.top`). Khi tên miền mytracking.top chuyển sang portal mới phải chép thư mục `Upload` của trang cũ sang

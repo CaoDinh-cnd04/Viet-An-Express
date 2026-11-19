@@ -41,12 +41,19 @@ internal static class PrintReadiness
         }
 
         Need(p.Goods.Description, "Mô tả hàng hóa");
-        if (p.Packages.Count == 0) missing.Add("Chi tiết kiện hàng");
-        else if (p.Packages.Any(k => Number(k.Qty) < 1 || Number(k.Weight) <= 0)) missing.Add("Số lượng / cân nặng kiện");
+        // Nháp lưu trước 13/11/2026 với kiện không cân / kích thước không có dòng PCS_DIM — đủ số kiện (MaVanDon.So_Kien) thì vẫn in,
+        // bill in số kiện, phần kiện để trống (như đơn hệ thống cũ không có chi tiết kiện).
+        if (p.Packages.Count == 0) { if (Number(p.Shipment.Pieces) < 1) missing.Add("Chi tiết kiện hàng"); }
+        // Cân/kiện không bắt buộc (12/11/2026) — chỉ cần số lượng kiện.
+        else if (p.Packages.Any(k => Number(k.Qty) < 1)) missing.Add("Số lượng kiện");
+        // Invoice không bắt buộc khi cấp bill (như phần mềm cũ: sale bấm Update khi chưa khai invoice vẫn in & cấp bill,
+        // bill không có invoice — 11/11/2026). Đã khai dòng nào thì dòng đó phải đủ.
+        var items = p.Invoice.Items.Where(i => !(string.IsNullOrWhiteSpace(i.DescEn) && string.IsNullOrWhiteSpace(i.DescVi)
+            && string.IsNullOrWhiteSpace(i.Qty) && string.IsNullOrWhiteSpace(i.Price))).ToList();
+        if (items.Count == 0) return missing;
         Need(p.Invoice.ExportType, "Hình thức xuất khẩu");
-        if (p.Invoice.Items.Count == 0) missing.Add("Mặt hàng invoice");
-        else if (p.Invoice.Items.Any(i => string.IsNullOrWhiteSpace(i.DescEn) || string.IsNullOrWhiteSpace(i.DescVi)
-                     || string.IsNullOrWhiteSpace(i.Unit) || Number(i.Qty) <= 0 || Number(i.Price) < 0))
+        if (items.Any(i => string.IsNullOrWhiteSpace(i.DescEn) || string.IsNullOrWhiteSpace(i.DescVi)
+                || string.IsNullOrWhiteSpace(i.Unit) || Number(i.Qty) <= 0 || Number(i.Price) < 0))
             missing.Add("Dòng hàng invoice (tên EN / VN, số lượng, đơn vị, đơn giá)");
         return missing;
     }

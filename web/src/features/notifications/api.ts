@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { NOTIFICATIONS_ENABLED } from '@/shared/config/features';
 import { apiUrl, http } from '@/shared/api/http';
 
 /**
@@ -46,6 +47,8 @@ export function useNotifications() {
   return useQuery({
     queryKey: notificationKeys.all,
     queryFn: () => http.get<NotificationListResponse>('/notifications'),
+    // Tạm ẩn thông báo (shared/config/features.ts): không gọi API — chuông, trang, popup quan trọng, số trên menu đều im.
+    enabled: NOTIFICATIONS_ENABLED,
     refetchInterval: 5 * 60_000
   });
 }

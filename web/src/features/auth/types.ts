@@ -33,6 +33,11 @@ export interface SessionUser {
   canAssignManager?: boolean;
   /** Khách mới chưa được gán người phụ trách (Staff_ID còn là người tạo). */
   managerPending?: boolean;
+  /** Khách mới chưa gán và người tạo không phải sale (CS / quản trị tạo) → phải gán NV kinh doanh trước khi in bill. */
+  salesPending?: boolean;
+  /** Khách mới đã gán: người phụ trách (= NV kinh doanh in trên bill). */
+  managerId?: number | null;
+  managerName?: string | null;
   /** dbo.TCustomer.CustomerID của khách đang đăng nhập / làm thay (0 = nhân viên Việt An chưa chọn khách). */
   customerId?: number;
 }
@@ -75,7 +80,7 @@ export interface OtpChallenge {
   email: string;
   expiresInSeconds: number;
   otpRequired?: true;
-  /** Lần đầu (khách): chưa gửi mã — nhập email nhận mã + đồng ý điều khoản ở /auth/otp-email. */
+  /** Lần đầu: chưa gửi mã — nhập email nhận mã (khách: kèm đồng ý điều khoản, /auth/otp-email; nhân viên chưa có email: /auth/vietan/otp-email). */
   needEmail?: boolean;
   /** Email hồ sơ hiện có — điền sẵn ô email. */
   suggestedEmail?: string | null;

@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using VietAnExpress.Identity.Contracts;
 using VietAnExpress.Identity.Staff;
 using VietAnExpress.Identity.Support;
@@ -63,6 +64,7 @@ internal sealed class NotificationsController : ApiControllerBase
 internal sealed class PublicNotificationsController : ApiControllerBase
 {
     [HttpGet("images/{name}")]
+    [EnableRateLimiting(RateLimitPolicies.PublicImages)]
     public IActionResult Image(string name, [FromServices] NotificationImageStore images)
     {
         if (images.Find(name) is not { } image) return NotFound();

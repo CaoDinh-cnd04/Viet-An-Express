@@ -39,8 +39,17 @@ export interface Order {
   receiver?: OrderReceiver | null;
   /** Nhân viên Việt An tạo giúp khách (MaVanDon.CreateUser > 0). */
   createdByVietAn?: boolean;
-  /** Khách của đơn — chỉ có ở trang "Đơn khách phụ trách" của nhân viên Việt An (GET /vietan/orders). */
+  /** Khách của đơn — chỉ có ở trang "Đơn các khách hàng" của nhân viên Việt An (GET /vietan/orders). */
   customer?: OrderCustomer | null;
+  /** Thông tin xóa — chỉ có ở mục "Đơn đã xóa" (GET /orders/deleted, 12/11/2026). */
+  deleted?: OrderDeleted | null;
+}
+
+/** Lần xóa đơn: `at` 'dd/MM/yyyy HH:mm' (hoặc chỉ ngày), `by` tên đăng nhập nhân viên Việt An, `reason` lý do. */
+export interface OrderDeleted {
+  at: string;
+  by?: string | null;
+  reason?: string | null;
 }
 
 /** Khách của đơn: `id` = TCustomer.CustomerID, `code` = mã khách, `name` = tên công ty. */
@@ -48,13 +57,13 @@ export interface OrderCustomer {
   id: string;
   code: string;
   name: string;
-  /** Tên đăng nhập tài khoản đã tạo đơn (nhân viên Việt An / tài khoản con / tài khoản chính) — chỉ có ở trang Đơn khách phụ trách. */
+  /** Tên đăng nhập tài khoản đã tạo đơn (nhân viên Việt An / tài khoản con / tài khoản chính) — chỉ có ở trang Đơn các khách hàng. */
   createdBy?: string | null;
-  /** Tên người gửi ghi trên vận đơn (MaVanDon.SenderName) — cột "Người gửi" ở trang Đơn khách phụ trách. */
+  /** Tên người gửi ghi trên vận đơn (MaVanDon.SenderName) — cột "Người gửi" ở trang Đơn các khách hàng. */
   senderName?: string | null;
 }
 
-/** `kh` = khách của đơn — chỉ trang "Đơn khách phụ trách" của nhân viên Việt An. */
+/** `kh` = khách của đơn — chỉ trang "Đơn các khách hàng" của nhân viên Việt An. */
 export type OrderSearchField = 'all' | 'cnee' | 'bill' | 'ref' | 'ct' | 'svc' | 'kh';
 export type SortDir = 'asc' | 'desc';
 export type OrderSortField = 'seq' | 'ref' | 'bill' | 'cnee' | 'ct' | 'sent' | 'pod' | 'created';
@@ -91,18 +100,15 @@ export interface OrderListResponse {
   };
 }
 
-/** Ảnh kiện chụp trên cân tại kho. */
-export interface OrderPhoto {
-  url: string;
-  caption?: string;
-  takenAt?: string;
-}
-
 /** Thao tác trên 1 dòng đơn — trang Đơn hàng cung cấp, bảng & menu chỉ gọi. */
 export interface OrderActions {
   onOpen: (order: Order) => void;
-  onPhotos: (order: Order) => void;
+  /** Báo sự cố / hỗ trợ (mục đã xóa: nút "Hỗ trợ" của khách). */
   onReportIssue: (order: Order) => void;
+  /** Đơn chưa đi: nhân viên Việt An xóa (hỏi lý do); khách gửi yêu cầu xóa đơn cho CS. */
+  onDelete: (order: Order) => void;
+  /** Mục đã xóa: nhân viên Việt An khôi phục. */
+  onRestore: (order: Order) => void;
 }
 
 /** Người gửi đầy đủ — GET /orders/:bill. */

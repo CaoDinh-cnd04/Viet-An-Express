@@ -1,4 +1,5 @@
 import { PERMISSIONS } from '@/features/auth';
+import { NOTIFICATIONS_ENABLED } from '@/shared/config/features';
 import type { IconName } from '@/shared/ui';
 
 /** Khóa badge số đếm trên menu — giá trị lấy từ useNavBadges. */
@@ -35,8 +36,7 @@ export const NAV: ReadonlyArray<NavEntry> = [
     short: 'Tạo đơn',
     icon: 'filePlus',
     children: [
-      { to: '/orders/new', label: 'Tạo đơn từng bước', permission: PERMISSIONS.shipmentsCreate },
-      { to: '/orders/new/quick', label: 'Tạo đơn 1 trang', permission: PERMISSIONS.shipmentsCreate },
+      { to: '/orders/new', label: 'Tạo đơn mới', permission: PERMISSIONS.shipmentsCreate },
       { to: '/orders/import', label: 'Tạo đơn từ Excel', permission: PERMISSIONS.shipmentsCreate }
     ]
   },
@@ -49,7 +49,10 @@ export const NAV: ReadonlyArray<NavEntry> = [
     children: [
       { to: '/drafts', label: 'Đơn nháp & chưa in', badge: 'drafts', permission: PERMISSIONS.shipmentsView },
       { to: '/orders', label: 'Đơn hàng của tôi', permission: PERMISSIONS.shipmentsView },
-      { to: '/orders/managed', label: 'Đơn khách phụ trách', permission: PERMISSIONS.managedOrders }
+      { to: '/orders/managed', label: 'Tất cả đơn hàng', permission: PERMISSIONS.managedOrders },
+      // 1 mục cho cả khách và nhân viên Việt An (nhân viên: đơn đã xóa của mọi khách phụ trách) — 12/11/2026.
+      // Không gắn quyền: khách (shipments.view) và nhân viên Việt An (vietan.orders) đều vào được, API backend kiểm tra quyền.
+      { to: '/orders/deleted', label: 'Đơn đã xóa' }
     ]
   },
   // Tạm ẩn nhóm "Dịch vụ & Bán hàng" khỏi menu (route /pricing, /ecommerce vẫn giữ) — bỏ comment để hiện lại.
@@ -73,7 +76,8 @@ export const NAV: ReadonlyArray<NavEntry> = [
     icon: 'help',
     children: [
       { to: '/troubles', label: 'Hỗ trợ & góp ý', badge: 'support' },
-      { to: '/notifications', label: 'Thông báo', badge: 'notifications' }
+      // Thông báo tạm ẩn (12/11/2026, NOTIFICATIONS_ENABLED trong shared/config/features.ts).
+      ...(NOTIFICATIONS_ENABLED ? [{ to: '/notifications', label: 'Thông báo', badge: 'notifications' as const }] : [])
     ]
   },
   {

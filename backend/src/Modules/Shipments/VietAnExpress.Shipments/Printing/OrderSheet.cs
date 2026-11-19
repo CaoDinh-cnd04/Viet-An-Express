@@ -26,7 +26,7 @@ internal static class OrderSheet
     ];
 
     /// <param name="customerLabels">
-    /// Bảng kê nhiều khách (trang "Đơn khách phụ trách" của nhân viên Việt An): CustomerID → "mã — tên", thêm cột "Khách hàng" ở cuối
+    /// Bảng kê nhiều khách (trang "Đơn các khách hàng" của nhân viên Việt An): CustomerID → "mã — tên", thêm cột "Khách hàng" ở cuối
     /// (cuối để không xô lệch các cột tổng). Null = bảng kê của 1 khách.
     /// </param>
     public static byte[] Build(

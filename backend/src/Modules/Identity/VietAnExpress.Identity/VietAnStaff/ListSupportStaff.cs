@@ -16,6 +16,8 @@ internal sealed class ListSupportStaffHandler(ICustomersApi customers, ICurrentU
         if (user.VietAnUserId is not { } agentId || await customers.GetVietAnUserAsync(agentId, ct) is not { } agent) return VietAnStaffErrors.VietAnOnly;
         if (!agent.CanAssignManager) return VietAnStaffErrors.CannotAssignManager;
         var staff = await customers.GetSupportStaffAsync(ct);
-        return staff.Select(s => new SupportStaffDto(s.Id, s.UserName, s.FullName)).ToList();
+        // Chính người đang gán luôn ở đầu (kể cả quản trị không có vai trò Sale / CS) — khách của mình thì tự chọn mình (19/11/2026).
+        return staff.Where(s => s.Id != agent.Id).Select(s => new SupportStaffDto(s.Id, s.UserName, s.FullName))
+            .Prepend(new SupportStaffDto(agent.Id, agent.UserName, agent.FullName)).ToList();
     }
 }

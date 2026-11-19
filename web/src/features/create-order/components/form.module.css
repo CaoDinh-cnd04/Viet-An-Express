@@ -72,7 +72,9 @@
 }
 
 /* ---------- Bảng nhập (kiện, invoice) ---------- */
+/* position: relative: chữ ẩn (.visually-hidden) trong ô bảng không thoát khung cuộn — trước đây kéo trang 1 trang rộng 854px trên điện thoại */
 .tableScroll {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -644,29 +646,86 @@
 /* Khung người gửi thu gọn: tóm tắt 3 dòng, bấm để mở ra sửa */
 .shipperBranch {
   display: grid;
-  /* Ô gọn, chữ gợi ý ngắn "Chọn" (chi nhánh không còn mặc định) */
+  /* Ô gọn, chữ gợi ý "Chi nhánh" (chi nhánh không còn mặc định; khung hẹp thì nhãn bên trái ẩn đi) */
   grid-template-columns: auto 104px;
   align-items: center;
   column-gap: var(--space-2);
 }
 
-/* Invoice: xuất khẩu · chịu thuế (rộng) · tiền tệ (hẹp) trên 1 hàng, nhãn phía trên */
+/* Invoice: xuất khẩu · (chịu thuế) · tiền tệ trên 1 hàng, nhãn phía trên; ô rộng vừa nội dung, canh trái — không kéo hết khung */
 .invoiceHead {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 320px) minmax(0, 160px);
+  justify-content: start;
   gap: var(--form-col-gap, var(--space-4));
 }
 
+/* Có ô Hình thức chịu thuế (DUTY_TERMS_ENABLED) */
+.invoiceHeadDuty {
+  grid-template-columns: minmax(0, 320px) minmax(0, 280px) minmax(0, 160px);
+}
+
+/* Chọn "khác": ô nhập nội dung ngay cạnh ô Hình thức xuất khẩu — các cột thu hẹp cho vừa 1 hàng (~910px) */
+.invoiceHeadOther {
+  grid-template-columns: minmax(0, 240px) minmax(0, 240px) minmax(0, 140px);
+}
+
+.invoiceHeadDuty.invoiceHeadOther {
+  grid-template-columns: minmax(0, 240px) minmax(0, 240px) minmax(0, 240px) minmax(0, 140px);
+}
+
 @media (max-width: 720px) {
-  .invoiceHead {
+  .invoiceHead,
+  .invoiceHeadDuty,
+  .invoiceHeadDuty.invoiceHeadOther,
+  .invoiceHeadOther {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* Khung người gửi (cột hẹp): tiêu đề, chi nhánh và nút mũi tên luôn cùng 1 hàng */
+/* Khung người gửi (cột hẹp): tiêu đề, chi nhánh và nút mũi tên cùng 1 hàng khi đủ chỗ */
+.shipperCard {
+  container: shipper-card / inline-size;
+}
+
 .shipperCard > header,
 .shipperCard > header > div {
   flex-wrap: nowrap;
+}
+
+/*
+ * Khung hẹp (màn ~1100–1500px, cột người gửi chỉ ~400px): vẫn 1 hàng — ẩn nhãn "Chi nhánh *" bên trái ô
+ * (trình đọc màn hình vẫn đọc; ô hiện chữ gợi ý "Chi nhánh"), thu khoảng cách; tiêu đề co lại (…) nếu vẫn thiếu chỗ.
+ */
+@container shipper-card (max-width: 480px) {
+  .shipperCard > header {
+    gap: var(--space-2);
+  }
+
+  .shipperCard > header > div {
+    gap: var(--space-1);
+  }
+
+  .shipperCard > header > :first-child {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .shipperCard .sectionTitle {
+    gap: var(--space-2);
+  }
+
+  .shipperBranch {
+    grid-template-columns: 100px;
+  }
+
+  .shipperBranch > :first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* Nhãn "Chi nhánh *" không tách dòng; ô chọn và nút mũi tên cùng chiều cao nút nhỏ, thẳng hàng với tiêu đề */
@@ -774,11 +833,19 @@
 
 /*
  * Bảng kiện: cột cố định gọn (SL, bao bì, số đo), 2 cột nhóm hàng & mô tả mặt hàng chia phần còn lại
- * (mô tả chỉ nhập khi "Nhiều loại hàng"). Vừa khung 1000px không phải cuộn ngang; màn hình hẹp thì cuộn.
+ * (mô tả chỉ nhập khi "Nhiều loại hàng"). Màn hình hẹp thì cuộn ngang.
+ * min-width 13/11/2026: cột cố định + đệm ô ≈ 980px, trước để 860px nên khung hẹp (mở thêm khung AI, laptop nhỏ) cột nhóm hàng
+ * bị bóp về 0, tiêu đề đè sang cột Dài — giờ bảng giữ tối thiểu ~160px cho nhóm hàng rồi mới cuộn ngang. Giao diện khung rộng giữ nguyên.
  */
 .pkgTable {
   table-layout: fixed;
-  min-width: 860px;
+  min-width: 1140px;
+}
+
+/* Cột nhóm hàng đang ẩn (PACKAGE_CATEGORY, 16/11/2026): còn toàn cột cố định (~880px) → bảng vừa khung, không cuộn ngang
+   trên màn hình thường; chỉ khung hẹp hơn tổng cột mới cuộn. */
+.pkgTable.pkgNoCategory {
+  min-width: 0;
 }
 
 .pkgTable .colQty {
@@ -1245,6 +1312,10 @@
 }
 
 /* Hàng & dịch vụ: Nước đến | Dịch vụ | Hub trên 1 hàng (mẫu B 04/11/2026), Số tham chiếu cả hàng; màn hẹp xếp dọc */
+.serviceWrap {
+  container: service-grid / inline-size;
+}
+
 .serviceGrid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -1253,6 +1324,17 @@
 
 .serviceRef {
   grid-column: 1 / -1;
+}
+
+/* Khung hẹp (3 ô chỉ còn ~110px, chữ "Chọn dịch vụ" bị cắt): Nước đến 1 hàng riêng, Dịch vụ | Hub hàng dưới */
+@container service-grid (max-width: 500px) {
+  .serviceGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .serviceGrid > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1356,4 +1438,109 @@
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+/*
+ * Điện thoại (≤ 640px): bảng kiện & bảng invoice thành thẻ từng dòng — bỏ hàng tiêu đề, nhãn cột hiện trên mỗi ô
+ * (data-label), lưới 6 cột: ô thường 2 cột, .span4 4 cột, .spanAll cả hàng; số thứ tự + nút xóa ở hàng đầu.
+ * Không phải vuốt ngang bảng rộng 760–860px nữa.
+ */
+@media (max-width: 640px) {
+  .table.cardRows {
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  .cardRows thead {
+    display: none;
+  }
+
+  .cardRows,
+  .cardRows tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .cardRows tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-2);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .cardRows tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table.cardRows td {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    grid-column: span 2;
+    min-width: 0;
+    padding: 0 !important;
+    border: 0;
+    text-align: left;
+  }
+
+  .cardRows td[data-label]::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .table.cardRows .span4 {
+    grid-column: span 4;
+  }
+
+  .table.cardRows .spanAll,
+  .table.cardRows td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  /* Hàng đầu thẻ: "Kiện 01" / "Mặt hàng 1" bên trái, nút xóa bên phải */
+  .table.cardRows .rowHead {
+    grid-column: 1 / span 5;
+    grid-row: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-brand-strong);
+    font-weight: 700;
+  }
+
+  .table.cardRows .rowHead::before {
+    color: inherit;
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .table.cardRows .rowDel {
+    grid-column: 6;
+    grid-row: 1;
+    align-items: flex-end;
+  }
+
+  /* Ô nhập cao hơn cho dễ chạm */
+  .cardRows input.cell,
+  .cardRows select.cell {
+    height: var(--control-h);
+    line-height: var(--control-h);
+  }
+}
+
+/* Ô "Bỏ qua invoice — nhân viên Việt An sẽ khai hộ" (12/11/2026) */
+.skipInvoice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
 }

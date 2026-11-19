@@ -4,7 +4,7 @@ import { cx } from '@/shared/lib/cx';
 import { useCellSelection } from '@/shared/lib/useCellSelection';
 import { Button, Icon, StatusPill, useToast } from '@/shared/ui';
 import { useOrder } from '../api';
-import { useOrdersSource } from '../source';
+import { useOrdersDeleted, useOrdersSource } from '../source';
 import { ORDER_STATUS } from '../constants';
 import { vaTrackingLink } from '@/shared/config/domain';
 import { datePart } from '../lib/order-utils';
@@ -43,7 +43,7 @@ const COPY_VALUES: ReadonlyArray<CopyValue> = [
 /** Tên người gửi trên vận đơn; đơn cũ để trống thì lấy tên khách. */
 const senderOf = (o: Order) => o.customer?.senderName || o.customer?.name || '';
 
-/** Trang Đơn khách phụ trách: cột "Người gửi" (khách của đơn) đứng đầu, cột "Người tạo" sau cột Nhãn. */
+/** Trang Đơn các khách hàng: cột "Người gửi" (khách của đơn) đứng đầu, cột "Người tạo" sau cột Nhãn. */
 const MANAGED_COPY_VALUES: ReadonlyArray<CopyValue> = [
   o => senderOf(o),
   ...COPY_VALUES,
@@ -72,12 +72,17 @@ const COLUMNS: ReadonlyArray<Column> = [
 ];
 
 /**
- * Trang Đơn khách phụ trách (chỉ nhân viên Việt An): cột "Người gửi" (tên người gửi trên vận đơn, 1 dòng) ngoài cùng trước Ref No.,
+ * Trang Đơn các khách hàng (chỉ nhân viên Việt An): cột "Người gửi" (tên người gửi trên vận đơn, 1 dòng) ngoài cùng trước Ref No.,
  * cột "Người tạo" (tên đăng nhập tài khoản tạo đơn) sau cột Nhãn.
  */
 const SENDER_COLUMN: Column = { label: 'Người gửi', className: styles.colSender };
 const CREATOR_COLUMN: Column = { label: 'Người tạo', className: styles.colCreator };
 const MANAGED_COLUMNS: ReadonlyArray<Column> = [SENDER_COLUMN, ...COLUMNS.slice(0, -1), CREATOR_COLUMN, COLUMNS.at(-1)!];
+
+/** Mục "Đơn đã xóa" (12/11/2026): không in chứng từ / nhãn — bỏ 2 cột in; cột trạng thái ghi lần xóa. */
+const PRINT_COLUMN_CLASSES = new Set([styles.colPrint, styles.colLabel]);
+const withoutPrint = (cols: ReadonlyArray<Column>) =>
+  cols.filter(c => !PRINT_COLUMN_CLASSES.has(c.className)).map(c => (c.sort === 'pod' ? { ...c, label: 'Trạng thái / lần xóa', sort: undefined } : c));
 
 export function OrdersTable(props: OrdersTableProps) {
   const { orders, offset, sortBy, sortDir, onSort, selected, onToggle, onToggleAll, actions, loading } = props;
@@ -88,7 +93,8 @@ export function OrdersTable(props: OrdersTableProps) {
   const copyValues = managed ? MANAGED_COPY_VALUES : COPY_VALUES;
   const value = useCallback((row: number, col: number) => (orders[row] ? (copyValues[col]?.(orders[row], t) ?? '') : ''), [orders, t, copyValues]);
   const cells = useCellSelection(value, n => toast.show(t('Đã sao chép {n} ô — dán được vào Excel', { n }), 'success'));
-  const columns = managed ? MANAGED_COLUMNS : COLUMNS;
+  const deleted = useOrdersDeleted();
+  const columns = deleted ? withoutPrint(managed ? MANAGED_COLUMNS : COLUMNS) : managed ? MANAGED_COLUMNS : COLUMNS;
 
   return (
     <div className={styles.scroll}>
@@ -104,7 +110,7 @@ export function OrdersTable(props: OrdersTableProps) {
       <table ref={cells.tableRef} className={cx(styles.table, loading && styles.loading, cells.selecting && styles.selecting)}>
         <thead>
           <tr>
-            <th className={styles.colCheck}>
+            <th className={styles.colCheck} data-mobile-label={t('Chọn tất cả')}>
               <input type="checkbox" aria-label={t('Chọn tất cả đơn trên trang')} checked={allChecked} onChange={e => onToggleAll(e.target.checked)} />
             </th>
             {columns.map((col, ci) => (
@@ -180,6 +186,7 @@ function OrderRow({ order: o, index, checked, onToggle, actions, cell: cellAt }:
   const addressLines = r ? [r.addr1, r.addr2, r.addr3].filter(Boolean) : [];
   // Sự cố chưa xong của đơn (danh sách sự cố tải 1 lần, dùng chung mọi dòng).
   const managed = useOrdersSource() === 'managed';
+  const deleted = useOrdersDeleted();
   const tickets = useSupportTickets(!managed);
   const ticket = openTicketOf(tickets.data ?? [], o.bill);
   // Trang phụ trách có thêm cột Người gửi đứng đầu → các cột dữ liệu sau lùi 1.
@@ -193,15 +200,15 @@ function OrderRow({ order: o, index, checked, onToggle, actions, cell: cellAt }:
         <input type="checkbox" aria-label={t('Chọn đơn {bill}', { bill: o.bill })} checked={checked} onChange={() => onToggle(o.bill)} />
       </td>
       {managed && (
-        <td className={styles.colSender} {...cellAt(0)}>
+        <td className={styles.colSender} data-label={t('Người gửi')} {...cellAt(0)}>
           {senderOf(o) ? <span className={styles.sender} title={o.customer ? `${o.customer.code} — ${o.customer.name}` : undefined}>{senderOf(o)}</span> : <Nil />}
         </td>
       )}
-      <td className={styles.colRef} {...cell(0)}>{o.ref ? <span className="tabular">{o.ref}</span> : null}</td>
+      <td className={cx(styles.colRef, !o.ref && styles.blank)} data-label={t('Ref No.')} {...cell(0)}>{o.ref ? <span className="tabular">{o.ref}</span> : null}</td>
       <td className={styles.colBill} {...cell(1)}>
         <div className={styles.bill}>{o.bill}</div>
       </td>
-      <td className={styles.colCarrier} {...cell(2)} title={o.connect ? t('Mã tracking hãng / last-mile') : undefined}>
+      <td className={cx(styles.colCarrier, !o.connect && styles.blank)} data-label={t('Mã hãng')} {...cell(2)} title={o.connect ? t('Mã tracking hãng / last-mile') : undefined}>
         {o.connect && <span className={styles.connect}>{o.connect}</span>}
       </td>
       <td className={styles.colCnee} {...cell(3)}>
@@ -225,13 +232,21 @@ function OrderRow({ order: o, index, checked, onToggle, actions, cell: cellAt }:
           </div>
         )}
       </td>
-      <td className={styles.colDate} {...cell(4)}>
+      <td className={styles.colDate} data-label={t('Ngày gửi')} {...cell(4)}>
         {/* Dịch vụ - hub trên (xuống dòng trong ô hẹp), ngày gửi dưới */}
         {o.route && <div className={styles.route}>{t(o.route)}</div>}
         {o.sent ? <div className="tabular">{o.sent}</div> : <Nil>{'Chưa gửi'}</Nil>}
       </td>
       <td className={styles.colPod} {...cell(5)}>
-        <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        {o.deleted ? (
+          <>
+            <StatusPill tone="danger">{t('Đã xóa')}</StatusPill>
+            <div className="tabular">{o.deleted.at}{o.deleted.by ? ` · ${o.deleted.by}` : ''}</div>
+            {o.deleted.reason && <div className={styles.deletedReason} title={o.deleted.reason}>{o.deleted.reason}</div>}
+          </>
+        ) : (
+          <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        )}
         {ticket && (
           <div>
             <span className={styles.ticketTag} title={t('Sự cố {id}: {type} — bấm biểu tượng con mắt để xem', { id: ticket.id, type: t(ticket.type) })}>
@@ -250,17 +265,21 @@ function OrderRow({ order: o, index, checked, onToggle, actions, cell: cellAt }:
         ) : null}
       </td>
       <td className={styles.colTracking} {...cell(6)} data-tour="orders-tracking"><TrackingLinks bill={o.bill} refNo={o.ref} /></td>
-      <td className={styles.colCreated} {...cell(7)}>
+      <td className={styles.colCreated} data-label={t('Ngày tạo')} {...cell(7)}>
         {/* 3 dòng: ngày tạo · kiện, cân · tên hàng */}
         <div className="tabular">{datePart(o.created)}</div>
         <div className={styles.pcs}>{t(o.pcs)}</div>
         {o.content && <div className={styles.content}>{o.content}</div>}
       </td>
       {/* Mốc hướng dẫn trùng ở mọi dòng — hướng dẫn chỉ vào dòng đầu tiên */}
-      <td className={styles.colPrint} data-tour="orders-print"><PrintButtons order={o} /></td>
-      <td className={styles.colLabel} data-tour="orders-label"><LabelButton order={o} /></td>
+      {!deleted && (
+        <>
+          <td className={styles.colPrint} data-tour="orders-print"><PrintButtons order={o} /></td>
+          <td className={styles.colLabel} data-tour="orders-label"><LabelButton order={o} /></td>
+        </>
+      )}
       {managed && (
-        <td className={styles.colCreator} {...cell(8)}>
+        <td className={styles.colCreator} data-label={t('Người tạo')} {...cell(8)}>
           {o.customer?.createdBy ? <span className={styles.creator}>{o.customer.createdBy}</span> : <Nil />}
         </td>
       )}

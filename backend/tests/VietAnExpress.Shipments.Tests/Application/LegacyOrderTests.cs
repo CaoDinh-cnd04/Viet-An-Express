@@ -248,6 +248,18 @@ public class LegacyOrderViewTests
         Assert.Equal(signer, LegacyOrderView.ParsePod(pod)!.Signer);
 
     [Theory]
+    [InlineData("2026-10-19 16:31 Delivered", "19/10/2026", "16:31")]
+    [InlineData("06/11/2026 9:05, DELIVERED", "06/11/2026", "09:05")]
+    [InlineData("2026-11-03 08:15:22 Delivered", "03/11/2026", "08:15")]
+    [InlineData("06/11/2026 DELIVERED", "06/11/2026", "")]
+    [InlineData("DELIVERED", "", "")]
+    public void Doc_ngay_giao_moi_dang_POD(string pod, string date, string time)
+    {
+        var parsed = LegacyOrderView.ParsePod(pod)!;
+        Assert.Equal((date, time, ""), (parsed.Date, parsed.Time, parsed.Signer));
+    }
+
+    [Theory]
     [InlineData("DOCUMENTS", true)]
     [InlineData("Documents", true)]
     [InlineData("Document", true)]

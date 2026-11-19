@@ -64,14 +64,12 @@ export const support: Record<string, string> = {
   // Trang khách
   'Gửi yêu cầu mới': 'New request',
   'Không tải được danh sách yêu cầu': 'Could not load requests',
-  'Không có yêu cầu nào.': 'No requests.',
   'Đính kèm': 'Attachment',
 
   // Hộp gửi yêu cầu
   'Yêu cầu hỗ trợ': 'Support request',
 
   // Trang quản trị
-  'Hỗ trợ & sự cố của khách và thông báo gửi khách': 'Customer support & issues and notices to customers',
   'Mọi loại': 'All types',
   'Loại yêu cầu': 'Request type',
 
@@ -119,9 +117,7 @@ export const support: Record<string, string> = {
   'Mở lại': 'Reopen',
   'Chưa phân công': 'Unassigned',
   'Nhân viên phụ trách': 'Account manager',
-  'Nhân viên: tất cả': 'Staff: all',
   'Tất cả khách': 'All customers',
-  '{n} yêu cầu · bấm vào dòng để xem và trả lời': '{n} requests · click a row to view and reply',
   'Liên hệ trang chủ': 'Homepage contact',
   'Khách vãng lai (chưa đăng nhập)': 'Visitor (not signed in)',
   'Khách chưa có tài khoản portal — gọi điện hoặc email để trả lời, xong thì đổi trạng thái.': 'The visitor has no portal account — reply by phone or email, then change the status.',
@@ -152,8 +148,6 @@ export const support: Record<string, string> = {
   'Bạn trả lời': 'You replied',
   'Khách trả lời': 'Customer replied',
   'Trao đổi': 'Conversation',
-  'Chỉ gửi trả lời': 'Send reply only',
-  'Trả lời khách (không bắt buộc)': 'Reply to the customer (optional)',
   'Tạo yêu cầu': 'New request',
   'Xem nhanh câu trả lời cho các thắc mắc hay gặp về tạo đơn, cước, giao hàng, tài khoản trước khi gửi yêu cầu.': 'Quick answers to common questions about creating orders, rates, delivery and accounts before you send a request.',
   'Yêu cầu của bạn': 'Your requests',
@@ -175,7 +169,6 @@ export const support: Record<string, string> = {
   'Nhắn CS Việt An': 'Message Viet An CS',
   'Yêu cầu đã xử lý — nhắn tiếp sẽ mở lại': 'Resolved — sending a message reopens it',
   'Nhắn CS…': 'Message CS…',
-  'Lưu vào yêu cầu, khách xem và nhắn lại ở trang Hỗ trợ & góp ý.': 'Saved to the request — the customer reads and replies on the Support & feedback page.',
   'Ctrl + Enter để gửi': 'Ctrl + Enter to send',
   'Bạn: ': 'You: ',
   'B': 'Y',

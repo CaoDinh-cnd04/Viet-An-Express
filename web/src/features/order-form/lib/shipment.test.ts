@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createOrderSchema, defaultValues, emptyInvoiceItem, emptyPackage } from '../schema';
-import { MULTI_CATEGORY, PACKAGE_ITEM_DESCRIPTION } from '../constants';
+import { DUTY_TERMS_ENABLED, MULTI_CATEGORY, PACKAGE_CATEGORY, PACKAGE_ITEM_DESCRIPTION } from '../constants';
 import { applyDocWeightRule, buildDraftPayload, goodsName, invoiceTotal, isDocOverweight, summarizePackages, volumetricWeight } from './shipment';
 
 const pkg = (over: Partial<ReturnType<typeof emptyPackage>>) => ({ ...emptyPackage(), ...over });
@@ -94,10 +94,11 @@ describe('createOrderSchema', () => {
     expect(paths).toEqual(expect.arrayContaining(['shipper.tel', 'receiver.tel']));
   });
 
-  it('mỗi dòng kiện bắt buộc nhóm hàng; mô tả mặt hàng chỉ bắt buộc khi dòng đó chọn nhiều loại', () => {
+  it('nhóm hàng chỉ bắt buộc khi bật cột (PACKAGE_CATEGORY, đang ẩn 16/11/2026); mô tả mặt hàng chỉ bắt buộc khi dòng đó chọn nhiều loại', () => {
     const none = valid();
     none.packages = [pkg({ category: '', weight: '1' })];
-    expect(createOrderSchema.safeParse(none).error?.issues.map(i => i.path.join('.'))).toContain('packages.0.category');
+    const paths = createOrderSchema.safeParse(none).error?.issues.map(i => i.path.join('.')) ?? [];
+    expect(paths.includes('packages.0.category')).toBe(PACKAGE_CATEGORY);
 
     const multi = valid();
     multi.shipment.pieces = '2';
@@ -108,15 +109,41 @@ describe('createOrderSchema', () => {
     expect(createOrderSchema.safeParse(multi).success).toBe(true);
   });
 
-  it('hàng hóa: bắt buộc mô tả tổng quan, cân từng kiện và số kiện dự kiến; cân cấp đơn tự tính', () => {
+  it('hàng hóa: bắt buộc mô tả tổng quan và số kiện dự kiến; cân/kiện không bắt buộc (12/11/2026); cân cấp đơn tự tính', () => {
     const v = valid();
     v.goods.description = '';
     v.packages[0]!.weight = '';
     v.shipment.pieces = '';
     v.shipment.grossWeight = '';
     const paths = createOrderSchema.safeParse(v).error?.issues.map(i => i.path.join('.'));
-    expect(paths).toEqual(expect.arrayContaining(['goods.description', 'packages.0.weight', 'shipment.pieces']));
+    expect(paths).toEqual(expect.arrayContaining(['goods.description', 'shipment.pieces']));
+    expect(paths).not.toContain('packages.0.weight');
     expect(paths).not.toContain('shipment.grossWeight');
+  });
+
+  it('bỏ qua invoice (nhân viên Việt An khai hộ): không bắt khai mặt hàng, gửi đơn không kèm dòng invoice', () => {
+    const v = valid();
+    v.invoice.items = [{ ...emptyInvoiceItem(), descEn: 'Dress' }]; // dòng khai dở
+    expect(createOrderSchema.safeParse(v).success).toBe(false);
+    v.invoice.byVietAn = true;
+    expect(createOrderSchema.safeParse(v).success).toBe(true);
+    const payload = buildDraftPayload(v, 'ready').payload as { invoice: { items: unknown[]; byVietAn: boolean } };
+    expect(payload.invoice.items).toEqual([]);
+    expect(payload.invoice.byVietAn).toBe(true);
+    expect(v.invoice.items).toHaveLength(1); // form vẫn giữ dòng đã khai, bỏ tích là hiện lại
+  });
+
+  it('cân/kiện bỏ trống hoặc 0 được; đã nhập thì phải là số ≥ 0', () => {
+    const v = valid();
+    for (const weight of ['', '0', '1.5']) {
+      v.packages[0]!.weight = weight;
+      expect(createOrderSchema.safeParse(v).success).toBe(true);
+    }
+    for (const weight of ['-1', 'abc']) {
+      v.packages[0]!.weight = weight;
+      const paths = createOrderSchema.safeParse(v).error?.issues.map(i => i.path.join('.'));
+      expect(paths).toContain('packages.0.weight');
+    }
   });
 
   it('tổng SL các dòng kiện phải bằng số kiện dự kiến', () => {
@@ -140,13 +167,18 @@ describe('createOrderSchema', () => {
     expect(buildDraftPayload(doc, 'ready').content).toBe('Document');
   });
 
-  it('invoice: bắt buộc tên tiếng Việt và hình thức chịu thuế', () => {
+  it('invoice: bắt buộc tên tiếng Việt và hình thức chịu thuế (DUTY_TERMS_ENABLED)', () => {
     const v = valid();
     v.invoice.items[0]!.descVi = '';
     v.invoice.dutyTerms = '';
     const paths = createOrderSchema.safeParse(v).error?.issues.map(i => i.path.join('.'));
-    expect(paths).toEqual(expect.arrayContaining(['invoice.items.0.descVi', 'invoice.dutyTerms']));
-    expect(defaultValues().invoice.dutyTerms).toBe('DDU');
+    expect(paths).toContain('invoice.items.0.descVi');
+    if (DUTY_TERMS_ENABLED) {
+      expect(paths).toContain('invoice.dutyTerms');
+      expect(defaultValues().invoice.dutyTerms).toBe('DDU');
+    } else {
+      expect(paths).not.toContain('invoice.dutyTerms');
+    }
   });
 
   it('PACK bắt buộc invoice; DOC thì không', () => {

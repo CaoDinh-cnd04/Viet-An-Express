@@ -1,5 +1,6 @@
 /** Trang quản trị Việt An (/admin): đăng nhập, thông báo gửi khách, xử lý hỗ trợ & góp ý. */
 export const admin: Record<string, string> = {
+  'Soạn và quản lý thông báo gửi khách': 'Compose and manage notifications for customers',
   'Góp ý': 'Feedback',
   'Nội dung góp ý': 'Your feedback',
   'Đã gửi': 'Sent',
@@ -12,7 +13,6 @@ export const admin: Record<string, string> = {
   '{n} ảnh': '{n} images',
   'Xem chi tiết': 'View details',
   'Khách hàng': 'Customer',
-  'Gửi lúc': 'Sent at',
   'Liên hệ lại': 'Follow-up contact',
   'Chưa chọn': 'Not rated',
   'Sự cố': 'Issues',
@@ -31,7 +31,6 @@ export const admin: Record<string, string> = {
   'Đăng thông báo': 'Post notice',
   '{n} tài khoản đã đọc': '{n} accounts read',
   '{sent}/{total} địa chỉ': '{sent}/{total} addresses',
-  'Chức năng quản trị': 'Admin sections',
   'Đã đăng thông báo': 'Notice posted',
   'Đã đăng thông báo — đang gửi email cho khách': 'Notice posted — emailing customers',
   'Xem {n} ghi chú': 'View {n} notes',

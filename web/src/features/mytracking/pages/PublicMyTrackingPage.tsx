@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { parseBills } from '@/features/landing';
 import { getErrorMessage } from '@/shared/api/http';
@@ -16,7 +16,11 @@ import styles from './PublicMyTrackingPage.module.css';
  * /tracking/{mã khách}/{số bill}?ref={mã REF}: chỉ tra đơn của khách đó; không có số bill thì tra theo mã REF.
  * Trên tên miền MyTracking, /tracking/{mã khách} (chưa có số bill) cũng vào đây — `customerCode` truyền từ route.
  */
-export default function PublicMyTrackingPage({ customerCode }: { customerCode?: string }) {
+export default function PublicMyTrackingPage({ customerCode, fallback }: {
+  customerCode?: string;
+  /** Hiện thay cho "Không tìm thấy trang tra cứu" khi mã trên đường dẫn không phải mã khách (vd /tracking/{số bill} → tra cứu Việt An). */
+  fallback?: ReactNode;
+}) {
   const { t } = useI18n();
   const { code = customerCode ?? '', bill } = useParams();
   const [params] = useSearchParams();
@@ -32,6 +36,7 @@ export default function PublicMyTrackingPage({ customerCode }: { customerCode?: 
 
   if (page.isPending) return <p className={styles.center}>{t('Đang tải…')}</p>;
   if (!config) {
+    if (fallback) return fallback;
     return (
       <div className={styles.center}>
         <div className={styles.missing}>

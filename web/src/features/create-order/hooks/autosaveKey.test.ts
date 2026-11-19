@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { autosaveKey, copyAutosaveKey, draftAutosaveKey } from './useOrderPrefill';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { autosaveKey, copyAutosaveKey, draftAutosaveKey, lastWorkKey, resumeTarget } from './useOrderPrefill';
 
 describe('autosaveKey', () => {
   it('copy mỗi bill có khóa riêng và tách khỏi đơn mới/đơn nháp', () => {
@@ -30,5 +30,34 @@ describe('autosaveKey', () => {
     const base = autosaveKey({ customerCode: 'SGB', userName: 'admin' });
     expect(draftAutosaveKey(base, 'a1')).toBe('va.createOrder.autosave:SGB:admin:draft:a1');
     expect(draftAutosaveKey(base, 'a1')).not.toBe(draftAutosaveKey(base, 'b2'));
+  });
+});
+
+describe('resumeTarget', () => {
+  const store = new Map<string, string>();
+  const base = autosaveKey({ customerCode: 'SGB', userName: 'admin' });
+  vi.stubGlobal('window', {
+    sessionStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k)
+    }
+  });
+  afterEach(() => store.clear());
+
+  it('vào Tạo đơn không tham số → mở lại đơn copy / nháp đang làm dở trong phiên', () => {
+    store.set(lastWorkKey(base), 'from=VA 100');
+    store.set(copyAutosaveKey(base, 'VA 100'), '{}');
+    expect(resumeTarget(base)).toBe('from=VA%20100');
+    store.set(lastWorkKey(base), 'draft=42');
+    store.set(draftAutosaveKey(base, '42'), '{}');
+    expect(resumeTarget(base)).toBe('draft=42');
+  });
+
+  it('bản tự lưu đã mất (đơn đã tạo / nháp đã xóa) thì không mở lại và xóa dấu nhớ', () => {
+    store.set(lastWorkKey(base), 'draft=7');
+    expect(resumeTarget(base)).toBeNull();
+    expect(store.has(lastWorkKey(base))).toBe(false);
+    expect(resumeTarget(base)).toBeNull();
   });
 });

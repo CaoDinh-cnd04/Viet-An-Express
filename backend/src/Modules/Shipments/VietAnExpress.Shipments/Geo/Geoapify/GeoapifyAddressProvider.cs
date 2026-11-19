@@ -115,6 +115,22 @@ internal static class GeoapifyParser
         return Str(r, "address_line1") ?? street ?? "";
     }
 
+    /// <summary>
+    /// Tra mã bưu chính (type=postcode): kết quả đầu đúng nước → thành phố (chỉ trường city — county / suburb là quận / phường) + tỉnh + mã.
+    /// Không có kết quả → null. Vd ID 40111 → Bandung City / West Java / 40111.
+    /// </summary>
+    public static PostalCity? PostalCity(JsonDocument doc, string countryCode)
+    {
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("results", out var results)
+            || results.ValueKind != JsonValueKind.Array) return null;
+        foreach (var r in results.EnumerateArray())
+        {
+            if (r.ValueKind != JsonValueKind.Object || !string.Equals(Str(r, "country_code"), countryCode, StringComparison.OrdinalIgnoreCase)) continue;
+            return new PostalCity(Str(r, "city"), Str(r, "state"), Str(r, "state_code"), Str(r, "postcode"));
+        }
+        return null;
+    }
+
     private static bool SameText(string a, string? b) => b is not null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private static string? Str(JsonElement e, string name) =>

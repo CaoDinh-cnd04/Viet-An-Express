@@ -26,16 +26,19 @@ internal sealed record GetOrdersQuery(
     int? PageSize,
     string? SortBy,
     string? SortDir,
-    bool Managed = false) : IRequest<OrderListResponse>;
+    bool Managed = false,
+    bool Deleted = false) : IRequest<OrderListResponse>;
 
-internal sealed class GetOrdersHandler(ShipmentsDbContext db, OrderAccess access, TimeProvider clock)
+internal sealed class GetOrdersHandler(ShipmentsDbContext db, OrderAccess access, TimeProvider clock, DeletedOrders.DeletedOrderInfo? deletedInfo = null)
     : IRequestHandler<GetOrdersQuery, OrderListResponse>
 {
     public async Task<OrderListResponse> Handle(GetOrdersQuery q, CancellationToken ct)
     {
         var today = VietnamTime.ToVietnam(clock.GetUtcNow()).Date;
         var scope = await access.ScopeAsync(q.Managed, ct);
-        var query = access.Apply(db.LegacyOrders.AsNoTracking(), scope);
+        // Deleted = mục "Đơn đã xóa" (Status 2, 12/11/2026): cùng bộ lọc / phân trang, dòng kèm ngày / người / lý do xóa.
+        var source = OrderSource.Of(db, q.Deleted);
+        var query = access.Apply(source.AsNoTracking(), scope);
         query = OrderListFilter.Apply(query, q, await access.CustomerMatchesAsync(scope, q, ct));
 
         var statuses = OrderListFilter.Statuses(q.Status);
@@ -60,7 +63,7 @@ internal sealed class GetOrdersHandler(ShipmentsDbContext db, OrderAccess access
                 .Skip((int)Math.Min(offset, int.MaxValue)).Take(size).Select(r => r.Id).ToList();
             var byId = ids.Count == 0
                 ? []
-                : await db.LegacyOrders.AsNoTracking().Where(o => ids.Contains(o.Id)).Select(LegacyOrderProjections.List).ToDictionaryAsync(o => o.Id, ct);
+                : await source.AsNoTracking().Where(o => ids.Contains(o.Id)).Select(LegacyOrderProjections.List).ToDictionaryAsync(o => o.Id, ct);
             items = [.. ids.Where(byId.ContainsKey).Select(id => byId[id])];
         }
         else
@@ -75,6 +78,7 @@ internal sealed class GetOrdersHandler(ShipmentsDbContext db, OrderAccess access
         }
         var total = totals.Total;
         var rows = await access.WithCustomersAsync(scope, [.. items.Select(o => (o, LegacyOrderView.ToListDto(o, today)))], ct);
+        if (q.Deleted && deletedInfo is not null) rows = await deletedInfo.AttachAsync([.. items.Zip(rows)], ct);
         return new OrderListResponse(
             rows,
             total, page, size, (int)Math.Ceiling(total / (double)size),

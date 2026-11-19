@@ -9,6 +9,19 @@ export const MULTI_CATEGORY = 'Nhiều loại hàng';
  */
 export const PACKAGE_ITEM_DESCRIPTION = false;
 
+/**
+ * Cột "Nhóm hàng hóa" của bảng kiện (dbo.NhomHangHoa) — tạm ẩn (16/11/2026, người dùng: hiện chưa cần):
+ * ẩn cột và không bắt buộc chọn; dòng kiện gửi nhóm trống (nháp / đơn cũ có nhóm vẫn giữ). Bật lại: đổi thành true.
+ */
+export const PACKAGE_CATEGORY = false;
+
+/**
+ * Hình thức chịu thuế DDU / DDP (ô ở Invoice + dịch vụ thêm "Đóng thuế hộ (DDP)") — MaVanDon không có cột lưu,
+ * chỉ gửi kèm lệnh in lúc tạo đơn để in lên invoice. 17/11/2026 tạm ẩn, 18/11/2026 người dùng cho hiện lại.
+ * Ẩn: đổi thành false (ẩn ô, ẩn dịch vụ, không bắt chọn, không in lên invoice).
+ */
+export const DUTY_TERMS_ENABLED = true;
+
 /** Hình thức xuất khẩu — lưu mã vào MaVanDon.Ly_Do_Xuat_Hang (dữ liệu cũ: GIFT, SAMPLE). */
 export const EXPORT_TYPES = [
   { value: 'GIFT', label: 'gift (no commercial value)' },
@@ -29,6 +42,8 @@ export const RULES = {
   contentMax: 150,
   /** Tên shipper gốc (FWD) — độ dài cột dbo.MaVanDon.Ten_Khach_Cua_FWD. */
   originalShipperMax: 150,
+  /** Người liên hệ (gửi / nhận) — độ dài cột dbo.MaVanDon.SenderContactName / ConsigneeContactName (nvarchar 100). */
+  contactMax: 100,
   /** Tên nhóm hàng — độ dài cột dbo.NhomHangHoa.Ten_Nhom. */
   categoryNameMax: 150,
   receiverAddressMax: 30,

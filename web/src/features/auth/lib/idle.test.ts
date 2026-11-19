@@ -4,11 +4,11 @@ import { IDLE_TIMEOUT_MS, isIdleExpired, onBeforeIdleLogout, runBeforeIdleLogout
 describe('isIdleExpired', () => {
   const start = 1_000_000;
 
-  it('chưa đủ 30 phút không thao tác thì chưa đăng xuất', () => {
+  it('chưa đủ 2 tiếng không thao tác thì chưa đăng xuất', () => {
     expect(isIdleExpired(start, start + IDLE_TIMEOUT_MS - 1)).toBe(false);
   });
 
-  it('đủ 30 phút thì đăng xuất', () => {
+  it('đủ 2 tiếng thì đăng xuất', () => {
     expect(isIdleExpired(start, start + IDLE_TIMEOUT_MS)).toBe(true);
   });
 });

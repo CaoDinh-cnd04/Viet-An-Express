@@ -1,6 +1,7 @@
 using System.Globalization;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using VietAnExpress.Customers.Contracts;
 using VietAnExpress.SharedKernel.Application;
 using VietAnExpress.SharedKernel.Results;
 using VietAnExpress.Shipments.Geo;
@@ -15,13 +16,16 @@ internal sealed record PrintDraftCommand(long Id) : IRequest<Result<PrintDraftRe
 
 internal sealed class PrintDraftHandler(
     ShipmentsDbContext db, OrderAccess access, ILegacyOrderNumberAllocator numbers, IRemoteAreaLookup remoteAreas,
-    IGeoLookup geo, TimeProvider clock)
+    IGeoLookup geo, TimeProvider clock, ICustomersApi customers)
     : IRequestHandler<PrintDraftCommand, Result<PrintDraftResponse>>
 {
     public async Task<Result<PrintDraftResponse>> Handle(PrintDraftCommand cmd, CancellationToken ct)
     {
         var scope = await access.ScopeAsync(ct);
-        if (!await access.Apply(db.Drafts(), scope).AnyAsync(o => o.Id == cmd.Id, ct)) return OrderErrors.DraftNotFound;
+        var customerId = await access.Apply(db.Drafts(), scope).Where(o => o.Id == cmd.Id).Select(o => new { o.CustomerId }).FirstOrDefaultAsync(ct);
+        if (customerId is null) return OrderErrors.DraftNotFound;
+        // Khách mới CS / quản trị tạo, chưa gán NV kinh doanh → bill sẽ in tên CS ở mục NV kinh doanh: bắt gán trước (19/11/2026).
+        if (customerId.CustomerId is { } cid && (await customers.GetByIdAsync(cid, ct))?.SalesPending == true) return OrderErrors.SalesNotAssigned;
         var countries = await geo.GetCountriesAsync(ct);
         var today = VietnamTime.ToVietnam(clock.GetUtcNow()).Date;
 
@@ -41,11 +45,8 @@ internal sealed class PrintDraftHandler(
                 return;
             }
             var order = await db.Drafts().FirstAsync(o => o.Id == cmd.Id, ct);
-            if (!DraftOrders.IsReady(order))
-            {
-                failure = OrderErrors.DraftNotReady;
-                return;
-            }
+            // 13/11/2026 bỏ kiểm tra DraftOrders.IsReady ở đây (còn bắt cân > 0 dù cân không bắt buộc từ 12/11, và chỉ báo câu chung
+            // "chưa khai đủ thông tin"): PrintReadiness bên dưới kiểm tra đủ các ô đó và nêu đúng tên ô còn thiếu.
 
             var (packages, items) = await DraftStore.LinesAsync(db, [order.Id], ct);
             var payload = OrderCopy.FromLegacy(order, packages[(int)order.Id].ToList(), items[(int)order.Id].ToList());

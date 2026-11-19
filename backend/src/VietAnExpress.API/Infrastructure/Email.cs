@@ -62,6 +62,9 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options, ILogger<Sm
             SubjectEncoding = Encoding.UTF8,
             BodyEncoding = Encoding.UTF8
         };
+        // SmtpClient không tự thêm Message-ID: máy chủ trung gian của nhà mạng thêm sau khi ký DKIM → Gmail báo DKIM FAIL
+        // và bộ lọc spam trừ điểm "thiếu Message-ID" (đo header thư OTP 19/11/2026). Tự gắn trước khi gửi để chữ ký đúng.
+        mail.Headers.Add("Message-ID", MessageId(O.UserName));
         var to = message.To is { Count: > 0 } ? message.To : O.InboxAddresses();
         foreach (var address in to) mail.To.Add(address.Trim());
         foreach (var address in message.Bcc ?? []) mail.Bcc.Add(address.Trim());
@@ -89,6 +92,14 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options, ILogger<Sm
         await smtp.SendMailAsync(mail, cancellationToken);
         logger.LogInformation("Đã gửi email \"{Subject}\" tới {To} người nhận, {Bcc} BCC", message.Subject, mail.To.Count, mail.Bcc.Count);
         return true;
+    }
+
+    /// <summary>Message-ID duy nhất theo tên miền hộp thư gửi (vd &lt;guid@vietanexpress.com&gt;). Hàm thuần — có test.</summary>
+    internal static string MessageId(string sender)
+    {
+        var at = sender.Trim().LastIndexOf('@');
+        var domain = at >= 0 && at < sender.Trim().Length - 1 ? sender.Trim()[(at + 1)..] : "vietanexpress.com";
+        return $"<{Guid.NewGuid():N}@{domain}>";
     }
 }
 

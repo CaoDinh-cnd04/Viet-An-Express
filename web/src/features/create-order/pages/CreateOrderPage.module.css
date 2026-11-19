@@ -134,11 +134,9 @@
     gap: var(--space-3);
   }
 
+  /* Ô tra cứu đã ẩn ở màn hẹp (QuickLookup) — ẩn luôn cột để không còn khoảng trống dưới thanh các bước */
   .nav {
-    top: var(--topbar-h);
-    height: auto;
-    padding-block: var(--space-2);
-    background: var(--color-bg);
+    display: none;
   }
 
   .section {
@@ -160,6 +158,25 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: 0 -6px 16px -12px rgba(14, 36, 21, 0.25);
+}
+
+/* Điện thoại: thanh nút sát 2 mép, chừa vạch home của iPhone; nút Tạo đơn / Tiếp tục giãn hết phần còn lại */
+@media (max-width: 640px) {
+  .footer {
+    flex-wrap: nowrap;
+    margin-inline: calc(var(--space-2) * -1);
+    padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .footer > :last-child {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .spacer {

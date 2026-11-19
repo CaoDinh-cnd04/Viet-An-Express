@@ -26,12 +26,16 @@ internal sealed class NewCustomerStore(CustomersDbContext db)
             """).ToListAsync(ct);
         if (unused.Count > 0) return unused[0];
 
+        // Máy chủ có trigger trên TCustomer: OUTPUT phải kèm INTO, không thì SQL Server báo lỗi 334.
         var created = await db.Database.SqlQuery<long>($"""
+            SET NOCOUNT ON;
+            DECLARE @Created TABLE ([Value] bigint NOT NULL);
             INSERT INTO [dbo].[TCustomer]
                 ([CustomerSource], [Staff_ID], [Reg_ID], [RegDate], [Modify_ID], [Modify_Date],
                  [RegionID], [Tiem_Nang_ID], [KH_Cong_Ty], [Total_Contract], [Total_Payment])
-            OUTPUT INSERTED.[CustomerID] AS [Value]
-            VALUES ({marker}, {staffId}, {staffId}, GETDATE(), {staffId}, GETDATE(), 1, 0, 0, 0, 0)
+            OUTPUT INSERTED.[CustomerID] INTO @Created ([Value])
+            VALUES ({marker}, {staffId}, {staffId}, GETDATE(), {staffId}, GETDATE(), 1, 0, 0, 0, 0);
+            SELECT [Value] FROM @Created;
             """).ToListAsync(ct);
         return created[0];
     }

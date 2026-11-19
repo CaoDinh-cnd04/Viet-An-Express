@@ -1,6 +1,7 @@
 import { useMatches, useNavigate } from 'react-router-dom';
 import { initialsOf, PERMISSIONS, useCan, useLogout, useSession } from '@/features/auth';
 import { NotificationBell } from '@/features/notifications';
+import { NOTIFICATIONS_ENABLED } from '@/shared/config/features';
 import { useI18n } from '@/shared/i18n';
 import { useTheme } from '@/shared/lib/useTheme';
 import { DropdownMenu, Icon, type MenuItem } from '@/shared/ui';
@@ -88,7 +89,7 @@ export function Topbar({ onMenu, menuCollapsed, onStartTour, onStartPageTour }: 
             <Icon name="help" size={16} />
           </button>
         )}
-        <NotificationBell className={styles.iconBtn} badgeClassName={styles.dot} />
+        {NOTIFICATIONS_ENABLED && <NotificationBell className={styles.iconBtn} badgeClassName={styles.dot} />}
         <DropdownMenu
           items={menu}
           trigger={({ open, toggle }) => (

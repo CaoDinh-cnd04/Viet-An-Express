@@ -55,11 +55,20 @@ export function evaluatePackages(carrier: string, packages: ReadonlyArray<Packag
     const sum = d + w + h;
     const i = idx + 1;
 
-    if (longest > limit.nonSide || g > limit.nonWeight) {
+    const overSide = longest > limit.nonSide;
+    const overWeight = g > limit.nonWeight;
+    if (overSide || overWeight) {
+      // Chỉ nêu đúng phần vượt kèm mức tối đa (16/11/2026: trước ghi cả cân 12kg như thể cũng vượt, và gợi ý "Chuyên tuyến" khi đang chọn Chuyên tuyến).
+      const vars = { side: fmt(longest), maxSide: limit.nonSide, kg: fmt(g), maxKg: limit.nonWeight };
       out.push({
         level: 'critical',
         title: carrier ? fill('Kiện {i}: vượt giới hạn nhận của {carrier}', { i, carrier }) : fill('Kiện {i}: vượt giới hạn nhận của hãng', { i }),
-        detail: fill('Cạnh dài {side}cm / cân {kg}kg vượt mức tối đa. Cần chia nhỏ kiện hoặc chuyển sang Chuyên tuyến / SEA.', { side: fmt(longest), kg: fmt(g) })
+        // Không chặn tạo / in bill (16/11/2026) — chỉ báo hãng sẽ phụ thu.
+        detail: overSide && overWeight
+          ? fill('Cạnh dài {side}cm > {maxSide}cm và cân {kg}kg > {maxKg}kg — vượt mức hãng nhận. Sẽ bị phụ thu thêm phí của hãng.', vars)
+          : overSide
+            ? fill('Cạnh dài {side}cm vượt mức tối đa {maxSide}cm. Sẽ bị phụ thu thêm phí của hãng.', vars)
+            : fill('Cân {kg}kg/kiện vượt mức tối đa {maxKg}kg. Sẽ bị phụ thu thêm phí của hãng.', vars)
       });
       return;
     }

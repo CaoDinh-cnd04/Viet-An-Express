@@ -1,4 +1,6 @@
+/* position: relative giữ chữ ẩn trong ô bảng ở trong khung cuộn (không kéo giãn trang trên điện thoại) */
 .scroll {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -99,7 +101,7 @@
   width: 64px;
 }
 
-/* Người gửi (khách của đơn) — cột đầu ở trang "Đơn khách phụ trách" */
+/* Người gửi (khách của đơn) — cột đầu ở trang "Đơn các khách hàng" */
 .colSender {
   width: 120px;
 }
@@ -217,7 +219,7 @@
   text-align: center;
 }
 
-/* Người tạo đơn (tên đăng nhập) — chỉ trang Đơn khách phụ trách của nhân viên Việt An. */
+/* Người tạo đơn (tên đăng nhập) — chỉ trang Đơn các khách hàng của nhân viên Việt An. */
 .colCreator {
   width: 104px;
 }
@@ -329,4 +331,177 @@
   font-size: 11px;
   font-weight: 500;
   opacity: 0.85;
+}
+
+/*
+ * Điện thoại (≤ 640px): mỗi đơn thành 1 thẻ thay vì bảng 1140px phải vuốt ngang.
+ * Hàng đầu: ô chọn · số bill · trạng thái; dưới là người nhận, ngày gửi / ngày tạo, Ref / mã hãng, tracking, nút in; cuối: nhãn A6 · nút thao tác.
+ * Hàng tiêu đề chỉ còn ô "chọn tất cả" (bỏ sắp xếp theo cột trên điện thoại).
+ */
+@media (max-width: 640px) {
+  .table {
+    --text-sm: 12px;
+    --text-md: 12px;
+    --text-xs: 11px;
+    min-width: 0;
+  }
+
+  .table,
+  .table thead,
+  .table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .table thead tr {
+    display: flex;
+  }
+
+  .table th {
+    display: none;
+  }
+
+  .table th.colCheck {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 8px 12px;
+  }
+
+  .table th.colCheck::after {
+    content: attr(data-mobile-label);
+    font-weight: 600;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'check bill    bill    pod'
+      'check sender  sender  sender'
+      'check cnee    cnee    cnee'
+      'check date    created created'
+      'check ref     carrier carrier'
+      'check track   track   track'
+      'check print   print   print'
+      'check label   more    more'
+      'check creator creator creator';
+    gap: 6px var(--space-3);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .row:nth-child(even) {
+    background: var(--color-grid-stripe);
+  }
+
+  .row.rowChecked {
+    background: var(--color-grid-checked);
+  }
+
+  .table .row td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 12px;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .row td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+
+  /* .blank: Ref / mã hãng trống — chỉ ẩn ở thẻ điện thoại (bảng máy tính giữ ô trống cho thẳng cột) */
+  .table .row td.blank {
+    display: none;
+  }
+
+  .row .colCheck { grid-area: check; }
+  .row .colBill { grid-area: bill; align-self: center; }
+  .row .colPod { grid-area: pod; align-self: center; }
+  .row .colMore { grid-area: more; }
+  .row .colSender { grid-area: sender; }
+  .row .colCnee { grid-area: cnee; }
+  .row .colDate { grid-area: date; }
+  .row .colCreated { grid-area: created; }
+  .row .colRef { grid-area: ref; }
+  .row .colCarrier { grid-area: carrier; }
+  .row .colTracking { grid-area: track; }
+  .row .colPrint { grid-area: print; }
+  .row .colLabel { grid-area: label; }
+  .row .colCreator { grid-area: creator; }
+
+  /* Số thứ tự nhỏ trên ô chọn */
+  .row .no {
+    margin-bottom: 2px;
+    text-align: center;
+  }
+
+  .row .bill {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .row .cnee {
+    font-weight: 600;
+  }
+
+  .row .cneeCountry,
+  .row .pcs,
+  .row .connect {
+    font-size: 11px;
+  }
+
+  .row .colPod {
+    justify-self: end;
+    text-align: right;
+  }
+
+  /* Nút thao tác & nút in xếp ngang (bảng máy tính xếp dọc) */
+  .row .colMore > *,
+  .row .colPrint > *,
+  .row .colTracking > * {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+  }
+
+  .row .colLabel {
+    justify-self: start;
+  }
+
+  .row .colMore {
+    justify-self: end;
+    align-self: center;
+  }
+
+  .row .colPrint > * {
+    justify-content: flex-start;
+  }
+
+  .empty {
+    display: block;
+    padding: 32px 12px !important;
+  }
+}
+
+/* Lý do xóa đơn ở mục "Đơn hàng đã xóa" (12/11/2026): tối đa 3 dòng, rê chuột xem đủ */
+.deletedReason {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }

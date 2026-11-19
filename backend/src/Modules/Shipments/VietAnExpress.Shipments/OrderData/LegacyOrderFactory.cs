@@ -129,7 +129,7 @@ internal static class LegacyOrderFactory
 
     /// <summary>
     /// Dòng kiện (dbo.MaVanDon_PCS_DIM) cho vận đơn <paramref name="orderId"/>: cân / quy đổi / cân tính cước ghi theo 1 kiện như hệ thống cũ
-    /// (quy đổi / tính cước của cả dòng — đã làm tròn lên 0,5 kg theo dòng — chia đều số kiện), kích thước làm tròn lên cm. Chứng từ không ghi kiện (form chứng từ không có chi tiết kiện).
+    /// (đã làm tròn từng kiện theo hãng), kích thước làm tròn lên cm. Chứng từ không ghi kiện (form chứng từ không có chi tiết kiện).
     /// </summary>
     public static List<LegacyPackageLine> PackageLines(OrderPayload p, int orderId)
     {
@@ -137,11 +137,13 @@ internal static class LegacyOrderFactory
         var rule = ShippingRules.Rule(p.Service.Carrier, p.Service.Hub);
         return p.Packages
             .Select(k => (Part: k, Qty: (int)Num(k.Qty), L: Num(k.Length), W: Num(k.Width), H: Num(k.Height), Kg: Num(k.Weight)))
-            .Where(k => k.Qty > 0 && (k.Kg > 0 || k.L * k.W * k.H > 0))
+            // Cân / kích thước không bắt buộc (12/11/2026): kiện chỉ có số lượng vẫn ghi dòng (cân, kích thước 0). 13/11/2026 sửa — trước
+            // bỏ dòng không cân / kích thước nên nháp "1 kiện · 0 kg" mất chi tiết kiện, In báo thiếu "Chi tiết kiện hàng".
+            .Where(k => k.Qty > 0)
             .Select(k =>
             {
                 var volumePerPiece = ShippingRules.Volume(k.L, k.W, k.H, rule);
-                var lineVolumetric = ShippingRules.LineVolume(k.Qty, volumePerPiece);
+                var lineVolumetric = ShippingRules.LineVolume(k.Qty, volumePerPiece, rule);
                 var lineChargeable = ShippingRules.LineWeight(k.Qty, k.Kg, volumePerPiece, rule);
                 return new LegacyPackageLine
                 {

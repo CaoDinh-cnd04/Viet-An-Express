@@ -1,3 +1,4 @@
+import { PACKAGE_CATEGORY } from '@/features/order-form';
 import { useI18n } from '@/shared/i18n';
 import { Button, LinkButton, Modal, Sheet, SheetBox, SheetFields, SheetLines, SheetName, SheetRow, SheetTable, SheetTotals } from '@/shared/ui';
 import type { Draft } from '../api';
@@ -30,7 +31,7 @@ export function DraftDetailModal({ draft, onClose, onPrint, printing }: DraftDet
       footerNote={<span className={styles.muted}>{t('Tạo lúc {date}', { date: draft.date })}</span>}
       footer={
         <>
-          <LinkButton size="sm" to={`/orders/new/quick?draft=${encodeURIComponent(draft.id)}`}>
+          <LinkButton size="sm" to={`/orders/new?draft=${encodeURIComponent(draft.id)}`}>
             {t(ready ? 'Sửa' : 'Tiếp tục')}
           </LinkButton>
           <Button size="sm" variant="primary" disabled={!ready || printing} onClick={() => onPrint(draft)}>
@@ -63,10 +64,13 @@ export function DraftDetailModal({ draft, onClose, onPrint, printing }: DraftDet
 
         {d.packages.length > 0 && (
           <SheetBox no={++no} title="Chi tiết kiện">
+            {/* Cột "Nhóm hàng" theo công tắc PACKAGE_CATEGORY của form (đang ẩn từ 16/11/2026) */}
             <SheetTable
-              head={['SL', 'Bao bì', 'Nhóm hàng', 'D × R × C (cm)', 'Cân / kiện']}
-              numeric={[0, 4]}
-              rows={d.packages.map(p => [p.qty, t(p.packaging), t(p.category) || '—', p.size || '—', p.weight || '—'])}
+              head={PACKAGE_CATEGORY ? ['SL', 'Bao bì', 'Nhóm hàng', 'D × R × C (cm)', 'Cân / kiện'] : ['SL', 'Bao bì', 'D × R × C (cm)', 'Cân / kiện']}
+              numeric={PACKAGE_CATEGORY ? [0, 4] : [0, 3]}
+              rows={d.packages.map(p => PACKAGE_CATEGORY
+                ? [p.qty, t(p.packaging), t(p.category) || '—', p.size || '—', p.weight || '—']
+                : [p.qty, t(p.packaging), p.size || '—', p.weight || '—'])}
             />
             {d.packageTotals && (
               <SheetTotals

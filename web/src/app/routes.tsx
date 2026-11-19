@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
+import { NOTIFICATIONS_ENABLED } from '@/shared/config/features';
 import { createBrowserRouter, Navigate, useLocation, useParams, type RouteObject } from 'react-router-dom';
 import { CHOOSE_CUSTOMER_PATH, isVietAnAgent, MANAGED_ORDERS_PATH, PERMISSIONS, RequireAuth, RequirePermission, useCan, useSession } from '@/features/auth';
 import LandingPage from '@/features/landing/pages/LandingPage';
@@ -21,12 +22,17 @@ function RedirectKeepQuery({ to }: { to: string }) {
 // Mỗi trang tách chunk riêng, chỉ tải khi mở.
 const CreateOrderPage = lazy(() => import('@/features/create-order/pages/CreateOrderPage'));
 const PublicMyTrackingPage = lazy(() => import('@/features/mytracking/pages/PublicMyTrackingPage'));
+// Điều khoản dịch vụ công khai (13/11/2026), không cần đăng nhập.
+const TermsPage = lazy(() => import('@/features/landing/pages/TermsPage'));
 
-/** /tracking/{x}: trên tên miền MyTracking (mytracking.top) x là mã khách → trang của khách; tên miền khác → tra cứu công khai. */
+/**
+ * /tracking/{x}: trên tên miền MyTracking (mytracking.top; chạy dev = chính localhost) x là mã khách → trang của khách,
+ * không phải mã khách nào thì coi x là số bill → tra cứu công khai (link VA Track); tên miền khác → tra cứu công khai.
+ */
 function TrackingEntry() {
   const { bills } = useParams();
   return bills && isMyTrackingHost(window.location.hostname)
-    ? <Suspense fallback={null}><PublicMyTrackingPage customerCode={bills} /></Suspense>
+    ? <Suspense fallback={null}><PublicMyTrackingPage customerCode={bills} fallback={<TrackingPage />} /></Suspense>
     : <TrackingPage />;
 }
 const AdminPage = lazy(() => import('@/features/admin/pages/AdminPage'));
@@ -37,6 +43,7 @@ const pages = {
   orderImport: lazy(() => import('@/features/order-import/pages/OrderImportPage')),
   orders: lazy(() => import('@/features/orders/pages/OrdersPage')),
   managedOrders: lazy(() => import('@/features/orders/pages/ManagedOrdersPage')),
+  deletedOrders: lazy(() => import('@/features/orders/pages/DeletedOrdersPage')),
   drafts: lazy(() => import('@/features/drafts/pages/DraftsPage')),
   pricing: lazy(() => import('@/features/pricing/pages/PricingPage')),
   ecommerce: lazy(() => import('@/features/ecommerce/pages/EcommercePage')),
@@ -72,16 +79,20 @@ function HomeRedirect() {
   return <Navigate to={allowed(PERMISSIONS.shipmentsCreate) ? '/orders/new' : '/orders'} replace />;
 }
 
-const create = (mode: 'wizard' | 'quick') => (
-  <RequirePermission permission={PERMISSIONS.shipmentsCreate}><CreateOrderPage mode={mode} /></RequirePermission>
+const create = () => (
+  <RequirePermission permission={PERMISSIONS.shipmentsCreate}><CreateOrderPage /></RequirePermission>
 );
 
 const routes: RouteObject[] = [
   // Trang ngoài (không cần đăng nhập) — tải ngay, không lazy.
   { path: '/', element: <LandingPage /> },
   { path: '/login', element: <LandingPage /> },
+  // Đăng nhập nhân viên Việt An (link riêng, không có nút chuyển trên form khách).
+  { path: '/noi_bo', element: <LandingPage /> },
   // Kết quả tra cứu công khai: /tracking/MA1,MA2 (?awb= chọn mã đang xem).
   { path: '/tracking/:bills?', element: <TrackingEntry /> },
+  { path: '/dieu-khoan', element: <Suspense fallback={null}><TermsPage /></Suspense> },
+  { path: '/terms', element: <Navigate to="/dieu-khoan" replace /> },
   // Trang MyTracking của khách: /tracking/{mã khách}/{số bill}?ref={mã REF} (link gửi người nhận hàng, mọi tên miền).
   { path: '/tracking/:code/:bill', element: <Suspense fallback={null}><PublicMyTrackingPage /></Suspense> },
   // Trang quản trị Việt An: đăng nhập tài khoản quản trị riêng (không phải tài khoản khách).
@@ -98,21 +109,25 @@ const routes: RouteObject[] = [
     children: [
       // Không có trang chủ riêng: sau đăng nhập vào Tạo đơn (không có quyền tạo đơn thì Đơn hàng của tôi).
       { path: 'home', element: <HomeRedirect /> },
-      { path: 'orders/new', element: create('wizard'), handle: { title: 'Tạo đơn hàng' } satisfies RouteHandle },
-      { path: 'orders/new/quick', element: create('quick'), handle: { title: 'Tạo đơn 1 trang' } satisfies RouteHandle },
+      // Tạo đơn chỉ còn dạng 1 trang (11/11/2026 bỏ "Từng bước"); /orders/new/quick cũ (link đã lưu, nháp) chuyển về /orders/new.
+      { path: 'orders/new', element: create(), handle: { title: 'Tạo đơn hàng' } satisfies RouteHandle },
+      { path: 'orders/new/quick', element: <RedirectKeepQuery to="/orders/new" /> },
       // Đường dẫn quen gõ tay — chuyển về form tạo đơn thay vì báo 404.
       { path: 'orders/create', element: <RedirectKeepQuery to="/orders/new" /> },
-      { path: 'orders/create/quick', element: <RedirectKeepQuery to="/orders/new/quick" /> },
+      { path: 'orders/create/quick', element: <RedirectKeepQuery to="/orders/new" /> },
       page('orders/import', 'Tạo đơn từ Excel', pages.orderImport, PERMISSIONS.shipmentsCreate),
       page('orders', 'Đơn hàng của tôi', pages.orders, PERMISSIONS.shipmentsView),
-      page(MANAGED_ORDERS_PATH.slice(1), 'Đơn khách phụ trách', pages.managedOrders, PERMISSIONS.managedOrders),
+      page(MANAGED_ORDERS_PATH.slice(1), 'Tất cả đơn hàng', pages.managedOrders, PERMISSIONS.managedOrders),
+      // Đơn đã xóa (12/11/2026, MaVanDon.Status = 2): khách — đơn của mình; nhân viên Việt An — đơn mọi khách phụ trách (1 trang).
+      page('orders/deleted', 'Đơn đã xóa', pages.deletedOrders),
       page('drafts', 'Đơn nháp & chưa in', pages.drafts, PERMISSIONS.shipmentsView),
       page('pricing', 'Giá & gợi ý dịch vụ', pages.pricing),
       page('ecommerce', 'E-commerce', pages.ecommerce, PERMISSIONS.ecommerceView),
       page('ecommerce/orders', 'Đơn hàng E-com', pages.ecomOrders, PERMISSIONS.ecommerceView),
       page('troubles', 'Hỗ trợ & góp ý', SupportEntry),
       page(CHOOSE_CUSTOMER_PATH.slice(1), 'Chọn khách', pages.chooseCustomer, PERMISSIONS.actForCustomer),
-      page('notifications', 'Thông báo', pages.notifications),
+      // Thông báo tạm ẩn (NOTIFICATIONS_ENABLED) — link cũ về trang chính.
+      NOTIFICATIONS_ENABLED ? page('notifications', 'Thông báo', pages.notifications) : { path: 'notifications', element: <Navigate to="/home" replace /> },
       // Trang Trợ giúp & Góp ý cũ đã gộp vào Hỗ trợ & sự cố.
       { path: 'help', element: <RedirectKeepQuery to="/troubles" /> },
       { path: 'account/feedback', element: <RedirectKeepQuery to="/troubles" /> },

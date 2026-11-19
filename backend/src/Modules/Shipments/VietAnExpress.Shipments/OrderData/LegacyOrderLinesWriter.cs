@@ -56,7 +56,7 @@ internal static class LegacyOrderLinesReader
 
     /// <summary>Cột TrongLuong / QuiDoi là số 1 kiện (như hệ thống cũ) → quy đổi cả dòng = QuiDoi × SoLuong.</summary>
     public static PrintPackage ToPrint(LegacyPackageLine p) =>
-        new(p.Quantity, p.LengthCm, p.WidthCm, p.HeightCm, p.WeightKg, p.LineVolumetricKg);
+        new(p.Quantity, p.LengthCm, p.WidthCm, p.HeightCm, p.WeightKg, p.LineVolumetricKg, p.LineChargeableKg);
 
     public static PrintItem ToPrint(LegacyInvoiceLine i)
     {

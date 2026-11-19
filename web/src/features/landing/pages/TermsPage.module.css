@@ -1,0 +1,17 @@
+/* Trang công khai Điều khoản dịch vụ (/dieu-khoan) — khung văn bản gọn, dễ đọc trên điện thoại (khách quét QR trên bill). */
+.doc {
+  margin: var(--space-6) 0;
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  /* Thanh đầu trang cố định cao 64px: mục lục bám dưới thanh, cuộn tới điều không bị che */
+  --terms-sticky-top: 80px;
+}
+
+@media (max-width: 640px) {
+  .doc {
+    margin: var(--space-4) 0;
+    padding: var(--space-4);
+  }
+}

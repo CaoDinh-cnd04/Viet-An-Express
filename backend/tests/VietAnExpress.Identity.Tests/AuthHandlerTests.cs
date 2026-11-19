@@ -208,7 +208,7 @@ public class AuthHandlerTests
     }
 
     [Fact]
-    public async Task Sai_mat_khau_5_lan_thi_khoa_tam_15_phut_ke_ca_mat_khau_dung()
+    public async Task Sai_mat_khau_5_lan_thi_khoa_tam_5_phut_ke_ca_mat_khau_dung()
     {
         await using var f = new IdentityFixture();
         for (var i = 0; i < LoginAttemptGuard.MaxFailures; i++)
@@ -216,11 +216,65 @@ public class AuthHandlerTests
 
         var locked = await f.Login.Handle(new LoginCommand(" " + IdentityFixture.UserName.ToUpperInvariant(), IdentityFixture.Password, false), Ct);
         Assert.Equal("LOGIN_LOCKED", locked.Error.Code);
-        Assert.Contains("15 phút", locked.Error.Message);
+        Assert.Contains("5 phút", locked.Error.Message);
 
         f.Clock.Now = f.Clock.Now + LoginAttemptGuard.Lockout;
         Assert.True((await f.Login.Handle(new LoginCommand(IdentityFixture.UserName, IdentityFixture.Password, false), Ct)).IsSuccess);
     }
+
+    [Fact]
+    public async Task Tai_pham_thi_khoa_gap_doi_5_10_20_phut_dang_nhap_dung_thi_ve_lai_5_phut()
+    {
+        await using var f = new IdentityFixture();
+        async Task FailFive()
+        {
+            for (var i = 0; i < LoginAttemptGuard.MaxFailures; i++)
+                await f.Login.Handle(new LoginCommand(IdentityFixture.UserName, "sai", false), Ct);
+        }
+
+        foreach (var minutes in new[] { 5, 10, 20, 40 })
+        {
+            await FailFive();
+            Assert.Equal(TimeSpan.FromMinutes(minutes), f.LoginGuard.LockedFor(IdentityFixture.UserName));
+            // Đang khóa thì gõ đúng cũng không vào, cũng không làm khóa lâu thêm.
+            Assert.Equal("LOGIN_LOCKED", (await f.Login.Handle(new LoginCommand(IdentityFixture.UserName, IdentityFixture.Password, false), Ct)).Error.Code);
+            Assert.Equal(TimeSpan.FromMinutes(minutes), f.LoginGuard.LockedFor(IdentityFixture.UserName));
+            f.Clock.Now = f.Clock.Now.AddMinutes(minutes);
+            Assert.Null(f.LoginGuard.LockedFor(IdentityFixture.UserName));
+        }
+
+        Assert.True((await f.Login.Handle(new LoginCommand(IdentityFixture.UserName, IdentityFixture.Password, false), Ct)).IsSuccess);
+        await FailFive();
+        Assert.Equal(TimeSpan.FromMinutes(5), f.LoginGuard.LockedFor(IdentityFixture.UserName));
+    }
+
+    [Fact]
+    public async Task Mot_ngay_khong_nhap_sai_thi_lan_khoa_sau_ve_lai_5_phut()
+    {
+        await using var f = new IdentityFixture();
+        for (var round = 0; round < 2; round++)
+        {
+            for (var i = 0; i < LoginAttemptGuard.MaxFailures; i++)
+                await f.Login.Handle(new LoginCommand(IdentityFixture.UserName, "sai", false), Ct);
+            f.Clock.Now = f.Clock.Now + f.LoginGuard.LockedFor(IdentityFixture.UserName)!.Value;
+        }
+        f.Clock.Now = f.Clock.Now + LoginAttemptGuard.StrikeReset + TimeSpan.FromMinutes(1);
+        for (var i = 0; i < LoginAttemptGuard.MaxFailures; i++)
+            await f.Login.Handle(new LoginCommand(IdentityFixture.UserName, "sai", false), Ct);
+        Assert.Equal(TimeSpan.FromMinutes(5), f.LoginGuard.LockedFor(IdentityFixture.UserName));
+    }
+
+    [Theory]
+    [InlineData(0, 5)]
+    [InlineData(1, 10)]
+    [InlineData(2, 20)]
+    [InlineData(3, 40)]
+    [InlineData(4, 80)]
+    [InlineData(8, 1280)]
+    [InlineData(9, 1440)]
+    [InlineData(50, 1440)]
+    public void Thoi_gian_khoa_tang_gap_doi_toi_da_24_gio(int strike, int minutes) =>
+        Assert.Equal(TimeSpan.FromMinutes(minutes), LoginAttemptGuard.LockoutFor(strike));
 
     [Fact]
     public async Task Dang_nhap_dung_thi_xoa_bo_dem_sai()

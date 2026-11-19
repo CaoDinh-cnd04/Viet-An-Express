@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addTags, MAX_TERMS, parseStatuses, parseTags, pastedValues, serializeTags, toggleStatus, tokenize } from './multi-filter';
+import { addTags, billsBySpace, MAX_TERMS, parseStatuses, parseTags, pastedValues, serializeTags, tagsText, toggleStatus, tokenize } from './multi-filter';
 
 describe('trạng thái chọn nhiều', () => {
   it('đọc danh sách, bỏ giá trị lạ, giữ thứ tự chuẩn', () => {
@@ -27,7 +27,7 @@ describe('thẻ tìm kiếm', () => {
     expect(serializeTags(all)).toBe('cnee:Ms Uyen\nct:United States');
     expect(parseTags(serializeTags(all))).toEqual(all);
   });
-  it('thẻ tên khách hàng (trang đơn khách phụ trách) giữ trường kh qua URL', () => {
+  it('thẻ tên khách hàng (trang Đơn các khách hàng) giữ trường kh qua URL', () => {
     const tags = addTags([], 'kh', ['Saigonbay']);
     expect(serializeTags(tags)).toBe('kh:Saigonbay');
     expect(parseTags('kh:Saigonbay')).toEqual(tags);
@@ -48,5 +48,36 @@ describe('thẻ tìm kiếm', () => {
   it('dán cột từ Excel: mỗi dòng 1 thẻ, giữ khoảng trắng trong tên', () => {
     expect(pastedValues('HONG AN DUONG\r\nMs Uyen\r\n')).toEqual(['HONG AN DUONG', 'Ms Uyen']);
     expect(pastedValues('6010839')).toBeNull();
+  });
+});
+
+describe('tagsText', () => {
+  it('chép lại các thẻ: mỗi từ khóa 1 dòng, dán lại vào ô tìm ra đúng các thẻ cũ', () => {
+    const tags = [{ field: 'all' as const, value: '6900009' }, { field: 'cnee' as const, value: 'HONG AN DUONG' }];
+    expect(tagsText(tags)).toBe('6900009\nHONG AN DUONG');
+    expect(pastedValues(tagsText(tags))).toEqual(['6900009', 'HONG AN DUONG']);
+    expect(tagsText([])).toBe('');
+  });
+});
+
+describe('billsBySpace', () => {
+  it('trường Bill: dấu cách tách mã', () => {
+    expect(billsBySpace('bill', '6900021 6900020 ')).toEqual(['6900021', '6900020']);
+  });
+
+  it('"Tất cả": tách khi mọi đoạn giống mã bill (có số, liền)', () => {
+    expect(billsBySpace('all', '6900021 6900020  6900016 ')).toEqual(['6900021', '6900020', '6900016']);
+    expect(billsBySpace('all', 'VA123 ')).toEqual(['VA123']);
+  });
+
+  it('"Tất cả": tên người nhận / chữ không số thì giữ nguyên để gõ tiếp', () => {
+    expect(billsBySpace('all', 'HONG ')).toBeNull();
+    expect(billsBySpace('all', 'HONG AN ')).toBeNull();
+    expect(billsBySpace('all', 'PO 123 ')).toBeNull();
+  });
+
+  it('trường khác không tách theo dấu cách', () => {
+    expect(billsBySpace('cnee', '6900021 ')).toBeNull();
+    expect(billsBySpace('all', '   ')).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useSession } from '@/features/auth';
+import { STAFF_LOGIN_PATH, useSession } from '@/features/auth';
 import { useI18n } from '@/shared/i18n';
 import { Icon } from '@/shared/ui';
 import { ContactSection } from '../components/ContactSection';
@@ -27,7 +27,7 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const session = useSession();
   const loggedIn = session.data?.status === 'authenticated';
-  const loginMode = pathname === '/login';
+  const loginMode = pathname === '/login' || pathname === STAFF_LOGIN_PATH;
 
   const legacyTrack = billsFromQuery(params.get('track'));
 

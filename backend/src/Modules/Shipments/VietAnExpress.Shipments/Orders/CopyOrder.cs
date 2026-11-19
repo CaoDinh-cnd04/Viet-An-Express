@@ -8,7 +8,9 @@ using VietAnExpress.Shipments.Shared;
 
 namespace VietAnExpress.Shipments.Orders;
 
-internal sealed record CopyOrderQuery(string Bill) : IRequest<Result<JsonElement>>;
+/// <param name="Managed">Nhân viên Việt An copy từ trang "Tất cả đơn hàng" (19/11/2026): tìm đơn trong mọi khách mình phụ trách —
+/// copy sang khách mới thì đơn gốc không thuộc khách đang làm.</param>
+internal sealed record CopyOrderQuery(string Bill, bool Managed = false) : IRequest<Result<JsonElement>>;
 
 /// <summary>Return form data only; the new order never inherits the source bill, tracking or delivery state.</summary>
 internal sealed class CopyOrderHandler(ShipmentsDbContext db, OrderAccess access) : IRequestHandler<CopyOrderQuery, Result<JsonElement>>
@@ -17,8 +19,9 @@ internal sealed class CopyOrderHandler(ShipmentsDbContext db, OrderAccess access
     {
         var code = q.Bill.Trim();
         var number = VaBillCode.Number(code);
-        var scope = await access.ScopeAsync(ct);
-        var orders = access.Apply(db.LegacyOrders.AsNoTracking(), scope);
+        var scope = await access.ScopeAsync(q.Managed, ct);
+        // Cả đơn đã xóa (12/11/2026): nút "Copy đơn" ở mục "Đơn đã xóa" tạo lại đơn đúng từ đơn tạo sai.
+        var orders = access.Apply(OrderSource.ActiveOrDeleted(db).AsNoTracking(), scope);
         orders = number is { } parsed ? orders.Where(o => o.OrderNumber == parsed || o.BillConnect == code) : orders.Where(o => o.BillConnect == code);
         var order = await orders.OrderByDescending(o => o.Id).FirstOrDefaultAsync(ct);
         if (order is null) return OrderErrors.NotFound(q.Bill);

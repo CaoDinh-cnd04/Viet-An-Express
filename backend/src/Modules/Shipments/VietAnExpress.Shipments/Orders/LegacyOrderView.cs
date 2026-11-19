@@ -43,7 +43,8 @@ internal static class LegacyOrderStatus
 /// <summary>Đổi dòng dbo.MaVanDon sang dạng <c>Order</c> của frontend (web/src/features/orders/types.ts). Hàm thuần.</summary>
 internal static partial class LegacyOrderView
 {
-    [GeneratedRegex(@"^\s*(\d{2}/\d{2}/\d{4})\s+(\d{2}:\d{2})[\s,]*(.*)$")]
+    // POD thật có các dạng: "dd/MM/yyyy HH:mm ...", "yyyy-MM-dd HH:mm ...", giờ 1 chữ số, có giây, chỉ có ngày, hoặc chỉ "DELIVERED" (không khớp).
+    [GeneratedRegex(@"^\s*(?:(?<d>\d{1,2})/(?<m>\d{1,2})/(?<y>\d{4})|(?<y>\d{4})-(?<m>\d{1,2})-(?<d>\d{1,2}))(?:[\sT,]+(?<t>\d{1,2}:\d{2})(?::\d{2})?)?[\s,]*(?<rest>.*)$")]
     private static partial Regex PodPattern();
 
     [GeneratedRegex(@"^(delivered|signed for by:?)[\s,:]*", RegexOptions.IgnoreCase)]
@@ -128,17 +129,26 @@ internal static partial class LegacyOrderView
     public static OrderPodDto? ParsePod(string? pod)
     {
         if (string.IsNullOrWhiteSpace(pod) || !pod.Contains("deliver", StringComparison.OrdinalIgnoreCase)) return null;
-        var m = PodPattern().Match(pod);
-        if (!m.Success) return new OrderPodDto("", "", "");
+        if (ReadPod(pod) is not { } stamp) return new OrderPodDto("", "", "");
 
         // Bỏ các tiền tố "DELIVERED", "Signed for by:" để còn lại tên người ký.
-        var signer = m.Groups[3].Value.Trim();
+        var signer = stamp.Text;
         for (var prev = ""; prev != signer;)
         {
             prev = signer;
             signer = PodPrefix().Replace(signer, "").Trim();
         }
-        return new OrderPodDto(m.Groups[1].Value, m.Groups[2].Value, signer);
+        return new OrderPodDto(stamp.Date, stamp.Time, signer);
+    }
+
+    /// <summary>Tách POD thành ngày dd/MM/yyyy, giờ HH:mm (trống nếu không có) và phần chữ còn lại; không có ngày → null.</summary>
+    private static (string Date, string Time, string Text)? ReadPod(string pod)
+    {
+        var m = PodPattern().Match(pod);
+        if (!m.Success) return null;
+        var time = m.Groups["t"].Value;
+        return ($"{m.Groups["d"].Value.PadLeft(2, '0')}/{m.Groups["m"].Value.PadLeft(2, '0')}/{m.Groups["y"].Value}",
+            time.PadLeft(time.Length == 0 ? 0 : 5, '0'), m.Groups["rest"].Value.Trim());
     }
 
     /// <summary>Hành trình rút từ dữ liệu cũ (mới nhất trước). <paramref name="hideSigner"/> cho trang công khai.</summary>
@@ -147,11 +157,11 @@ internal static partial class LegacyOrderView
         var events = new List<OrderEventDto>();
         if (!string.IsNullOrWhiteSpace(o.Pod))
         {
-            var m = PodPattern().Match(o.Pod);
-            var time = m.Success ? $"{m.Groups[1].Value} {m.Groups[2].Value}" : "";
+            var stamp = ReadPod(o.Pod);
+            var time = stamp is { } s ? $"{s.Date} {s.Time}".Trim() : "";
             var pod = ParsePod(o.Pod);
             var title = pod is null
-                ? (m.Success ? m.Groups[3].Value : o.Pod).Trim()
+                ? (stamp?.Text ?? o.Pod).Trim()
                 : hideSigner || string.IsNullOrEmpty(pod.Signer) ? "Đã giao hàng" : $"Đã giao hàng — người nhận: {pod.Signer}";
             events.Add(new OrderEventDto(time, title, null));
         }

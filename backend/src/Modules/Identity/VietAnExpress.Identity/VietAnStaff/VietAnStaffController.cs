@@ -35,13 +35,25 @@ internal sealed class VietAnStaffController(IOptions<JwtOptions> jwt) : ApiContr
             AuthCookies.Write(Response, session, jwt.Value);
             return OkData(session.User, "Đăng nhập thành công");
         }
-        return OkData(result.Value.Challenge!, $"Đã gửi mã OTP tới {result.Value.Challenge!.Email}");
+        var challenge = result.Value.Challenge!;
+        return OkData(challenge, challenge.NeedEmail ? "Tài khoản chưa có email nhận mã OTP — nhập email của bạn" : $"Đã gửi mã OTP tới {challenge.Email}");
+    }
+
+    /// <summary>Tài khoản chưa có email (needEmail): nhân viên tự nhập email nhận mã → gửi mã xác nhận tới email đó.</summary>
+    [HttpPost("otp-email")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Otp)]
+    [ProducesResponseType<ApiResponse<VietAnOtpChallengeDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> OtpEmail(SetVietAnOtpEmailRequest body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new SetVietAnOtpEmailCommand(body.ChallengeId, body.Email), ct);
+        return result.IsFailure ? Problem(result.Error) : OkData(result.Value, $"Đã gửi mã OTP tới {result.Value.Email}");
     }
 
     /// <summary>Bước 2: nhập mã OTP đã gửi email → cookie phiên.</summary>
     [HttpPost("verify-otp")]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Login)]
+    [EnableRateLimiting(RateLimitPolicies.Otp)]
     [ProducesResponseType<ApiResponse<SessionUserDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> VerifyOtp(VerifyVietAnOtpRequest body, CancellationToken ct) =>
         SessionResponse(await Sender.Send(new VerifyVietAnOtpCommand(body.ChallengeId, body.Code), ct), "Đăng nhập thành công");

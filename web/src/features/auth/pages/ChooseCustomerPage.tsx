@@ -70,7 +70,8 @@ export default function ChooseCustomerPage() {
     {
       key: 'act',
       header: '',
-      width: 220,
+      // Quản trị / CS: dòng khách mới đang làm có đủ "Đổi nhân viên" + "Đang làm" + "Tiếp tục" — 220px bị cắt nút cuối.
+      width: canAssign ? 320 : 220,
       align: 'right',
       render: c => (
         <span className={styles.act}>
@@ -113,7 +114,7 @@ export default function ChooseCustomerPage() {
               loading={list.isLoading}
               empty={{ title: 'Không có khách phù hợp', description: 'Bạn chỉ thấy khách mình phụ trách.' }}
               highlight={c => c.code === current}
-              minWidth={820}
+              minWidth={canAssign ? 1060 : 820}
               caption="Chọn khách"
             />
           </div>

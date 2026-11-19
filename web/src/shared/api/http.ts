@@ -73,15 +73,40 @@ interface RequestOptions {
 /** Đang làm mới phiên — nhiều request cùng gặp 401 thì chỉ gọi /auth/refresh một lần. */
 let refreshing: Promise<boolean> | null = null;
 
+/** Số lần thử lại khi làm mới phiên bị 429 (văn phòng đông người chung 1 IP) — hết lượt mới coi như hết phiên. */
+const REFRESH_RETRIES = 3;
+
+/**
+ * Thời gian chờ trước lần thử lại thứ `attempt` (0, 1, 2…) sau 429: theo header Retry-After (giây) nếu có,
+ * không thì 2 → 4 → 8 giây; tối đa 15 giây để người dùng không phải đợi lâu.
+ */
+export function refreshRetryDelayMs(retryAfter: string | null, attempt: number): number {
+  const seconds = Number(retryAfter);
+  const ms = retryAfter !== null && retryAfter.trim() !== '' && Number.isFinite(seconds) && seconds >= 0
+    ? seconds * 1000
+    : 2000 * 2 ** attempt;
+  return Math.min(Math.max(ms, 1000), 15_000);
+}
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+async function tryRefresh(): Promise<boolean> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(buildUrl('/auth/refresh'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}' // refresh token nằm trong cookie HttpOnly
+    });
+    // 429 = quá tần suất, phiên vẫn còn → đợi rồi thử lại, không đăng xuất.
+    if (res.status !== 429 || attempt >= REFRESH_RETRIES) return res.ok;
+    await sleep(refreshRetryDelayMs(res.headers.get('Retry-After'), attempt));
+  }
+}
+
 /** Access token (cookie) sống ngắn; hết hạn thì đổi refresh token lấy phiên mới. Trả false nếu phiên đã hết hẳn. */
 function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch(buildUrl('/auth/refresh'), {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}' // refresh token nằm trong cookie HttpOnly
-  })
-    .then(r => r.ok)
+  refreshing ??= tryRefresh()
     .catch(() => false)
     .finally(() => { refreshing = null; });
   return refreshing;

@@ -6,8 +6,9 @@ import { cx } from '@/shared/lib/cx';
 import { getErrorMessage } from '@/shared/api/http';
 import { isPerPackageInvoice } from '@/shared/config/domain';
 import { useCategories, useFavoriteCategory, type Category } from '../api';
-import { MULTI_CATEGORY, PACKAGE_ITEM_DESCRIPTION, RULES, invoicePackageCount, packageChargeableWeight, summarizePackages, volumetricWeight, emptyPackage, type CreateOrderValues } from '@/features/order-form';
+import { MULTI_CATEGORY, PACKAGE_CATEGORY, PACKAGE_ITEM_DESCRIPTION, RULES, invoicePackageCount, packageChargeableWeight, summarizePackages, volumetricWeight, emptyPackage, type CreateOrderValues } from '@/features/order-form';
 import { PACKAGING_TYPES } from '../constants';
+import { ResetButton } from './ResetButton';
 import { SectionTitle } from './SectionTitle';
 import { evaluatePackages } from '../lib/carrier-limits';
 import { weightRule } from '@/shared/lib/shipping-weight';
@@ -19,7 +20,7 @@ const NUM_COLS = [
   { key: 'length', label: 'Dài (cm)' },
   { key: 'width', label: 'Rộng (cm)' },
   { key: 'height', label: 'Cao (cm)' },
-  { key: 'weight', label: 'Cân/kiện (kg)', required: true }
+  { key: 'weight', label: 'Cân/kiện (kg)' } // không bắt buộc (12/11/2026)
 ] as const;
 
 /**
@@ -47,7 +48,7 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
     t('Quy đổi = D×R×C ÷ {n}', { n: RULES.volumetricDivisor }),
     t(rule.label),
     t('Quy đổi và tính cước ở mỗi dòng là tổng theo SL.'),
-    rule.dimension === 'up' ? t('Kích thước tính quy đổi làm tròn lên cm.') : rule.dimension === 'nearest' ? t('Kích thước tính quy đổi làm tròn đến cm gần nhất.') : ''
+    rule.dimension === 'half' ? t('Kích thước tính quy đổi làm tròn lên 0,5 cm.') : ''
   ].filter(Boolean).join(' · ');
   const warnings = evaluatePackages(carrier, packages);
   const err = (path: string) => get(formState.errors, path)?.message as string | undefined;
@@ -76,7 +77,8 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
   const showHint = needHint && hintFor === invoiceCount && dismissedFor !== invoiceCount;
 
   return (
-    <Card accent className={styles.cleanCard} title={<SectionTitle icon="box" title="Chi tiết kiện hàng" sub="Kích thước tính bằng cm · Khối lượng tính bằng kg" />}>
+    <Card accent className={styles.cleanCard} title={<SectionTitle icon="box" title="Chi tiết kiện hàng" sub="Kích thước tính bằng cm · Khối lượng tính bằng kg" />}
+      actions={<ResetButton section="packages" />}>
       {qtyMismatch && (
         <Notice tone="danger" title={t('Số lượng kiện chưa khớp')}>
           {t(qtyMismatch)}
@@ -84,13 +86,13 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
       )}
       <div className={cx(styles.tableScroll, styles.tableClean, qtyMismatch && styles.spaced)}>
         {/* ← → chuyển ô khi con trỏ ở đầu / cuối ô */}
-        <table className={cx(styles.table, styles.pkgTable)} onKeyDown={onCellArrows}>
+        <table className={cx(styles.table, styles.pkgTable, !PACKAGE_CATEGORY && styles.pkgNoCategory, styles.cardRows)} onKeyDown={onCellArrows}>
           <thead>
             <tr>
               <th className={styles.colIdx}>#</th>
               <th className={styles.colQty}>{t('SL')} <span className={styles.required}>*</span></th>
               <th className={styles.colPackaging}>{t('Loại bao bì')} <span className={styles.required}>*</span></th>
-              <th>{t('Nhóm hàng hóa')} <span className={styles.required}>*</span></th>
+              {PACKAGE_CATEGORY && <th>{t('Nhóm hàng hóa')} <span className={styles.required}>*</span></th>}
               {PACKAGE_ITEM_DESCRIPTION && <th>{t('Mô tả mặt hàng')}</th>}
               {NUM_COLS.map(c => (
                 <th key={c.key} className={cx(styles.colNum, c.key === 'weight' && styles.colWide)}>
@@ -108,8 +110,8 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
           <tbody>
             {fields.map((f, i) => (
               <tr key={f.id}>
-                <td className={styles.rowIdx}>{String(i + 1).padStart(2, '0')}</td>
-                <td>
+                <td className={cx(styles.rowIdx, styles.rowHead)} data-label={t('Kiện')}>{String(i + 1).padStart(2, '0')}</td>
+                <td data-label={`${t('SL')} *`}>
                   <input
                     aria-label={t('Số lượng dòng {n}', { n: i + 1 })}
                     aria-invalid={err(`packages.${i}.qty`) || qtyMismatch ? true : undefined}
@@ -117,34 +119,37 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
                     {...decimalField(reg(`packages.${i}.qty`), true)}
                   />
                 </td>
-                <td>
+                <td className={styles.span4} data-label={`${t('Loại bao bì')} *`}>
                   <select aria-label={t('Bao bì dòng {n}', { n: i + 1 })} className={cx(styles.cell, err(`packages.${i}.packaging`) && styles.cellInvalid)} {...reg(`packages.${i}.packaging`)}>
                     <option value="">{t('Chọn')}</option>
                     {PACKAGING_TYPES.map(p => <option key={p} value={p}>{t(p)}</option>)}
                     {packages[i]?.packaging && !PACKAGING_TYPES.some(p => p === packages[i]!.packaging) && <option value={packages[i]!.packaging}>{t(packages[i]!.packaging)}</option>}
                   </select>
                 </td>
-                <td>
-                  <Controller
-                    control={control}
-                    name={`packages.${i}.category`}
-                    render={({ field }) => (
-                      <CategoryPicker
-                        value={field.value ?? ''}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        categories={categories}
-                        onToggleFavorite={toggleFavorite}
-                        invalid={!!err(`packages.${i}.category`)}
-                        ariaLabel={t('Nhóm hàng dòng {n}', { n: i + 1 })}
-                        title={err(`packages.${i}.category`) ? t(err(`packages.${i}.category`)!) : undefined}
-                      />
-                    )}
-                  />
-                </td>
+                {/* Nhóm hàng hóa: tạm ẩn (PACKAGE_CATEGORY, 16/11/2026) */}
+                {PACKAGE_CATEGORY && (
+                  <td className={styles.spanAll} data-label={`${t('Nhóm hàng hóa')} *`}>
+                    <Controller
+                      control={control}
+                      name={`packages.${i}.category`}
+                      render={({ field }) => (
+                        <CategoryPicker
+                          value={field.value ?? ''}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          categories={categories}
+                          onToggleFavorite={toggleFavorite}
+                          invalid={!!err(`packages.${i}.category`)}
+                          ariaLabel={t('Nhóm hàng dòng {n}', { n: i + 1 })}
+                          title={err(`packages.${i}.category`) ? t(err(`packages.${i}.category`)!) : undefined}
+                        />
+                      )}
+                    />
+                  </td>
+                )}
                 {/* Mô tả mặt hàng: tạm ẩn (PACKAGE_ITEM_DESCRIPTION) */}
                 {PACKAGE_ITEM_DESCRIPTION && (
-                  <td>
+                  <td className={styles.spanAll} data-label={t('Mô tả mặt hàng')}>
                     {packages[i]?.category === MULTI_CATEGORY ? (
                       <input
                         aria-label={t('Mô tả mặt hàng dòng {n}', { n: i + 1 })}
@@ -159,7 +164,7 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
                   </td>
                 )}
                 {NUM_COLS.map(c => (
-                  <td key={c.key}>
+                  <td key={c.key} data-label={`${t(c.label)}${'required' in c ? ' *' : ''}`}>
                     <input
                       aria-label={t('{col} dòng {n}', { col: t(c.label), n: i + 1 })}
                       aria-invalid={err(`packages.${i}.${c.key}`) ? true : undefined}
@@ -168,9 +173,9 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
                     />
                   </td>
                 ))}
-                <td><span className={styles.readBox}>{packages[i] ? volumetricWeight(packages[i], service) : 0}</span></td>
-                <td><span className={styles.readBox}>{packages[i] ? packageChargeableWeight(packages[i], service) : 0}</span></td>
-                <td>
+                <td data-label={t('Quy đổi (kg)')}><span className={styles.readBox}>{packages[i] ? volumetricWeight(packages[i], service) : 0}</span></td>
+                <td data-label={t('Tính cước (kg)')}><span className={styles.readBox}>{packages[i] ? packageChargeableWeight(packages[i], service) : 0}</span></td>
+                <td className={styles.rowDel}>
                   <Button
                     size="sm"
                     iconOnly

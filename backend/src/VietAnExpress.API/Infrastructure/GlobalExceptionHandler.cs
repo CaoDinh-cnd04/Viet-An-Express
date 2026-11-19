@@ -27,7 +27,7 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
 
         var problem = ProblemDetailsMapper.FromException(http, exception);
 
-        if (exception is AppException or OperationCanceledException)
+        if (exception is AppException or OperationCanceledException or BadHttpRequestException)
             logger.LogWarning("{Method} {Path} → {Status}: {Message}", http.Request.Method, http.Request.Path, problem.Status, exception.Message);
         else
         {

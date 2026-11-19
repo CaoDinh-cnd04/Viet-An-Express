@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
-import { Icon } from '@/shared/ui';
+import { Icon, type IconName } from '@/shared/ui';
+import { PERMISSIONS, useCan } from '@/features/auth';
+import { canDeleteOrder } from '../lib/order-utils';
 import { usePrintDocuments, type PrintDoc } from '../mutations';
-import { useOrdersSource } from '../source';
+import { useOrdersDeleted, useOrdersSource } from '../source';
 import type { Order, OrderActions } from '../types';
+import { CopyForCustomerDialog } from './CopyForCustomerDialog';
 import styles from './OrderRowActions.module.css';
 
 /** Nút in chứng từ đặt thẳng trên dòng như hệ thống cũ (không phải mở menu). */
@@ -42,31 +46,50 @@ export function LabelButton({ order }: { order: Order }) {
 }
 
 /**
- * Cột thao tác cuối dòng: 4 nút biểu tượng nhỏ xếp 1 cột dọc (không còn menu "…" trùng với nút xem):
- * xem chi tiết · ảnh kiện hàng · copy đơn · báo sự cố. Rê chuột hiện tên thao tác.
- * Trang "Đơn khách phụ trách" (nhân viên Việt An): chỉ xem + ảnh — copy đơn phải chọn khách như cũ.
+ * Cột thao tác cuối dòng: nút biểu tượng nhỏ xếp 1 cột dọc, rê chuột hiện tên thao tác:
+ * xem chi tiết · copy đơn · báo sự cố · xóa đơn (chỉ đơn chưa đi — nhân viên Việt An xóa, khách gửi yêu cầu xóa cho CS).
+ * (12/11/2026 bỏ nút xem ảnh kiện hàng — backend chưa có ảnh.) Trang "Tất cả đơn hàng" (nhân viên Việt An): xem · copy · xóa — copy hỏi
+ * tiếp tục khách của đơn hay tạo khách mới (CopyForCustomerDialog, 19/11/2026).
+ * Mục "Đơn đã xóa": xem · copy · khôi phục (nhân viên Việt An) / hỗ trợ (khách).
  */
 export function RowTools({ order, actions }: { order: Order; actions: OrderActions }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const managed = useOrdersSource() === 'managed';
-  const tools = [
-    { icon: 'eye', label: t('Xem chi tiết đơn {bill}', { bill: order.bill }), onClick: () => actions.onOpen(order) },
-    { icon: 'image', label: order.photos ? t('Xem ảnh kiện hàng ({n})', { n: order.photos }) : t('Xem ảnh kiện hàng'), onClick: () => actions.onPhotos(order) },
-    ...(managed
-      ? []
-      : ([
-          { icon: 'copy', label: t('Copy đơn'), onClick: () => navigate(`/orders/new?from=${encodeURIComponent(order.bill)}`) },
-          { icon: 'alert', label: t('Báo sự cố'), onClick: () => actions.onReportIssue(order) }
-        ] as const))
-  ] as const;
+  const deleted = useOrdersDeleted();
+  const staff = useCan()(PERMISSIONS.managedOrders);
+  // Trang "Tất cả đơn hàng": copy phải chọn khách — hỏi tiếp tục khách của đơn hay tạo khách mới (19/11/2026).
+  const [copying, setCopying] = useState(false);
+  const copy = {
+    icon: 'copy',
+    label: t('Copy đơn — tạo đơn mới'),
+    onClick: () => (managed ? setCopying(true) : navigate(`/orders/new?from=${encodeURIComponent(order.bill)}`, { state: { freshCopy: true } }))
+  } as const;
+  const view = { icon: 'eye', label: t('Xem chi tiết đơn {bill}', { bill: order.bill }), onClick: () => actions.onOpen(order) } as const;
+  const tools: ReadonlyArray<{ icon: IconName; label: string; onClick: () => void }> = deleted
+    ? [
+        view,
+        copy,
+        staff
+          ? { icon: 'refresh', label: t('Khôi phục đơn'), onClick: () => actions.onRestore(order) }
+          : { icon: 'help', label: t('Hỗ trợ'), onClick: () => actions.onReportIssue(order) }
+      ]
+    : [
+        view,
+        copy,
+        ...(managed ? [] : [{ icon: 'alert', label: t('Báo sự cố'), onClick: () => actions.onReportIssue(order) } as const]),
+        ...(canDeleteOrder(order) && (staff || !managed)
+          ? [{ icon: 'trash', label: t(staff ? 'Xóa đơn' : 'Yêu cầu xóa đơn'), onClick: () => actions.onDelete(order) } as const]
+          : [])
+      ];
   return (
     <div className={styles.tools}>
       {tools.map(x => (
-        <button key={x.icon} type="button" className={styles.tool} title={x.label} aria-label={x.label} onClick={x.onClick}>
+        <button key={x.icon} type="button" className={cx(styles.tool, x.icon === 'trash' && styles.toolDanger)} title={x.label} aria-label={x.label} onClick={x.onClick}>
           <Icon name={x.icon} size={12} />
         </button>
       ))}
+      {copying && <CopyForCustomerDialog order={order} onClose={() => setCopying(false)} />}
     </div>
   );
 }

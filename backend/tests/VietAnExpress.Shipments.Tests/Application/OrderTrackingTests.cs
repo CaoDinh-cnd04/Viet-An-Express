@@ -97,6 +97,21 @@ public class OrderTrackingTests
     }
 
     [Fact]
+    public void Buoc_mau_hom_nay_chua_toi_gio_thi_chua_hien_nhu_trang_cu()
+    {
+        // 18/11/2026 10:18: bill 6193183 trang cũ dừng ở 08:59, portal hiện cả "Customs update 19:28".
+        var rows = new[]
+        {
+            new DomesticEventRow { OrderNumber = "6193183", EventDate = new DateTime(2026, 11, 18), Time = "08:59", Status = "Processed In warehouse" },
+            new DomesticEventRow { OrderNumber = "6193183", EventDate = new DateTime(2026, 11, 18), Time = "19:28", Status = "Customs update" },
+            new DomesticEventRow { OrderNumber = "6193183", EventDate = new DateTime(2026, 11, 17), Time = "21:48", Status = "Arrived at Sort Facility" }
+        };
+        var events = OrderTrackingData.Domestic(rows, new DateTime(2026, 11, 18, 10, 18, 0));
+        Assert.Equal(["Processed In warehouse", "Arrived at Sort Facility"], events.Select(e => e.Description));
+        Assert.Equal(3, OrderTrackingData.Domestic(rows).Count);
+    }
+
+    [Fact]
     public void Bill_chi_co_o_Orders_van_tra_duoc()
     {
         var legacy = new OrderTrack("6178081", new DateTime(2026, 10, 20), null, null, false, 201008, "KUNSHAN, China", "DHL");
@@ -106,13 +121,58 @@ public class OrderTrackingTests
     }
 
     [Fact]
-    public void Hanh_trinh_HUB_EZ_co_su_kien_uu_tien_hon_Order_Tracking()
+    public void Order_Tracking_ghep_HUB_EZ_bo_dong_trung()
     {
-        var hub = new HubEzTrack("H1", [new HubEzEvent(Today, "HUB-EZ", null, null)], false);
+        // 17/11/2026 (bill 6186489): chặng DHL ở Order_Tracking + chặng LINEX ở HUB-EZ hiện đủ như trang cũ.
+        var dhl = new HubEzEvent(Today.AddDays(-12).AddHours(20), "Customs update", "SINGAPORE - SG", null);
+        var hub = new HubEzTrack("H1",
+        [
+            new HubEzEvent(Today.AddDays(-5).AddHours(17), "Clearance Event", "AUCKLAND - NEW ZEALAND", null),
+            new HubEzEvent(dhl.Time, " customs UPDATE ", "SINGAPORE", null), // trùng thời điểm + nội dung với database
+            new HubEzEvent(dhl.Time!.Value.AddHours(-7), "Customs  update", "SINGAPORE", null) // cùng sự kiện, HUB-EZ ghi giờ khác múi
+        ], true);
+        var legacy = new OrderTrack("1", Today, new HubEzTrack("1", [dhl], false), null, false);
+
+        var merged = LegacyTrackingMapper.Carrier(hub, legacy)!;
+
+        Assert.Equal(["Clearance Event", "Customs update"], merged.Events.Select(e => e.Description));
+        Assert.Equal("SINGAPORE - SG", merged.Events[1].Location); // trùng thì giữ dòng database
+        Assert.True(merged.Signed);
+
         var empty = new HubEzTrack("H1", [], false);
-        var legacy = new OrderTrack("1", Today, new HubEzTrack("1", [new HubEzEvent(Today, "Cũ", null, null)], false), null, false);
-        Assert.Same(hub, LegacyTrackingMapper.Carrier(hub, legacy));
+        var noTracking = new OrderTrack("2", Today, null, null, false);
         Assert.Same(legacy.Track, LegacyTrackingMapper.Carrier(empty, legacy));
+        Assert.Same(hub, LegacyTrackingMapper.Carrier(hub, noTracking));
         Assert.Same(empty, LegacyTrackingMapper.Carrier(empty, null));
+    }
+
+    /// <summary>TrackingData thật của bill 6178018 (máy chủ, 13/11/2026): 14 sự kiện FedEx.</summary>
+    private const string Fedex6178018 = """
+        [{"datetime":"2026-10-23 11:15:00","location":"CHARLOTTE, NC","status":"Delivered"},{"datetime":"2026-10-23 07:29:05","location":"PINEVILLE, NC","status":"On FedEx vehicle for delivery"},{"datetime":"2026-10-23 07:25:15","location":"PINEVILLE, NC","status":"At local FedEx facility"},{"datetime":"2026-10-23 03:51:00","location":"MEMPHIS, TN","status":"Departed FedEx hub"},{"datetime":"2026-10-23 02:36:00","location":"SENNAN-SHI","status":"On the way"},{"datetime":"2026-10-23 02:15:00","location":"MEMPHIS, TN","status":"International shipment release - Import"},{"datetime":"2026-10-23 00:25:00","location":"MEMPHIS, TN","status":"Arrived at FedEx hub"},{"datetime":"2026-10-22 12:43:00","location":"SINGAPORE","status":"On the way"},{"datetime":"2026-10-21 22:13:00","location":"SINGAPORE","status":"At local FedEx facility"},{"datetime":"2026-10-21 17:09:00","location":"SINGAPORE","status":"On the way"},{"datetime":"2026-10-20 21:42:00","location":"SINGAPORE","status":"At local FedEx facility"},{"datetime":"2026-10-20 19:15:00","location":"SINGAPORE","status":"Left FedEx origin facility"},{"datetime":"2026-10-20 18:13:00","location":"SINGAPORE","status":"Picked up (Package received after FedEx cutoff)"},{"datetime":"2026-10-19 03:01:32","location":null,"status":"Shipment information sent to FedEx"}]
+        """;
+
+    [Fact]
+    public void Gop_hanh_trinh_noi_dia_va_hanh_trinh_hang_nhu_trang_cu()
+    {
+        // 13/11/2026: bill 6178018 trang cũ hiện cả mốc HCM / Singapore (Order_Tracking_NoiDong) lẫn FedEx (TrackingData);
+        // portal trước chỉ hiện mốc nội địa, mất 13 sự kiện FedEx.
+        var carrier = OrderTrackingData.ToTrack("6178018", new OrderTrackingRow { TrackingData = Fedex6178018, StatusString = "Delivered" });
+        Assert.Equal(14, carrier.Events.Count);
+        var domestic = OrderTrackingData.Domestic(
+        [
+            new DomesticEventRow { OrderNumber = "6178018", EventDate = new DateTime(2026, 10, 20), Time = "20:06", Status = "Customs update", Location = "SINGAPORE - SG" },
+            new DomesticEventRow { OrderNumber = "6178018", EventDate = new DateTime(2026, 10, 20), Time = "15:14", Status = "Shipment has departed", Location = "HO CHI MINH - VN" },
+            new DomesticEventRow { OrderNumber = "6178018", EventDate = new DateTime(2026, 10, 19), Time = "15:41", Status = "Shipment Pickup", Location = "HO CHI MINH - VN" }
+        ]);
+        var track = OrderTrackingData.Combine("6178018", domestic, carrier)!;
+        Assert.Equal(17, track.Events.Count);
+        Assert.True(track.Signed);
+        Assert.Equal("Delivered", track.Events[0].Description);
+        // Xếp theo thời gian: 20/10 21:42 FedEx → 20:06 nội địa → 19:15 / 18:13 FedEx → 15:14 nội địa.
+        Assert.Equal(["At local FedEx facility", "Customs update", "Left FedEx origin facility", "Picked up (Package received after FedEx cutoff)", "Shipment has departed"],
+            track.Events.Where(e => e.Time?.Date == new DateTime(2026, 10, 20)).Select(e => e.Description));
+        // Không có nội địa → giữ nguyên hành trình hãng; trùng y hệt chỉ giữ 1.
+        Assert.Same(carrier, OrderTrackingData.Combine("6178018", [], carrier));
+        Assert.Equal(14, OrderTrackingData.Combine("6178018", [carrier.Events[0]], carrier)!.Events.Count);
     }
 }

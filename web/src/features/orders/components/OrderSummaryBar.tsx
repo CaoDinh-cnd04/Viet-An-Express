@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { Button, DropdownMenu, Icon } from '@/shared/ui';
-import { PAGE_SIZES, PRINT_DOCUMENTS } from '../constants';
+import { billA4Doc, type BillA4Variant, PAGE_SIZES, PRINT_DOCUMENTS } from '../constants';
 import type { PrintDoc } from '../mutations';
 import type { ExportScope } from '../types';
 import styles from './OrderSummaryBar.module.css';
@@ -22,6 +22,12 @@ interface OrderSummaryBarProps {
   /** Đang tạo file bảng kê. */
   exporting?: boolean;
 }
+
+/** Ô con dưới "In vận đơn (Bill A4)" — không tick ô nào = in đủ 3 liên + shipping mark. */
+const BILL_A4_SUB_OPTIONS: readonly { variant: BillA4Variant; label: string; hint: string }[] = [
+  { variant: 'no-shipper', label: 'Bỏ liên 1', hint: 'Chỉ in liên 2-3 + shipping mark' },
+  { variant: 'slips-only', label: 'Chỉ liên 2-3', hint: 'Chỉ in liên 2-3, bỏ liên 1 và shipping mark' }
+];
 
 /** Số dòng / trang — đặt ở chân bảng đơn. */
 export function PageSizeSelect({ value, onChange }: { value: number; onChange: (size: number) => void }) {
@@ -56,6 +62,10 @@ function BulkPrintMenu({ selectedCount, pageCount, onPrint }: { selectedCount: n
   const { t } = useI18n();
   const [docs, setDocs] = useState<readonly PrintDoc[]>(['bill-a4']);
   const [pick, setPick] = useState<PrintScope | null>(null);
+  // 2 ô con của Bill A4 (chỉ chọn 1, bỏ tick = về ô chính đủ 3 liên + mark): "Bỏ liên 1" = liên 2-3 + mark (11/11/2026),
+  // "Chỉ liên 2-3" = liên 2-3, không mark (12/11/2026).
+  const [billVariant, setBillVariant] = useState<BillA4Variant>('full');
+  const toggleVariant = (v: BillA4Variant) => setBillVariant(cur => (cur === v ? 'full' : v));
   const close = useRef<() => void>(() => undefined);
   // Chưa chọn phạm vi: có đơn tick thì in đơn đã tick, không thì in cả trang.
   const scope: PrintScope = selectedCount ? (pick ?? 'selected') : 'page';
@@ -63,7 +73,10 @@ function BulkPrintMenu({ selectedCount, pageCount, onPrint }: { selectedCount: n
   const toggleDoc = (d: PrintDoc) => setDocs(cur => (cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d]));
   const print = () => {
     close.current();
-    onPrint(PRINT_DOCUMENTS.map(d => d.key).filter(k => docs.includes(k)), scope);
+    onPrint(
+      PRINT_DOCUMENTS.map(d => d.key).filter(k => docs.includes(k)).map(k => (k === 'bill-a4' ? billA4Doc(billVariant) : k)),
+      scope
+    );
   };
   return (
     <DropdownMenu
@@ -90,13 +103,21 @@ function BulkPrintMenu({ selectedCount, pageCount, onPrint }: { selectedCount: n
           {t('Cả trang đang xem ({n} đơn)', { n: pageCount })}
         </label>
         <div className={styles.printTitle}>{t('Chọn chứng từ cần in')}</div>
-        {PRINT_DOCUMENTS.map(d => (
+        {PRINT_DOCUMENTS.map(d => [
           <label key={d.key} className={styles.printOption}>
             <input type="checkbox" checked={docs.includes(d.key)} onChange={() => toggleDoc(d.key)} />
             {t(d.label)}
-          </label>
-        ))}
-        <p className={styles.printHint}>{t('Chọn nhiều loại: in lần lượt từng loại, mỗi loại 1 hộp thoại in theo đúng khổ giấy.')}</p>
+          </label>,
+          ...(d.key === 'bill-a4'
+            ? BILL_A4_SUB_OPTIONS.map(o => (
+                <label key={o.variant} className={cx(styles.printOption, styles.printSubOption)} title={t(o.hint)}>
+                  <input type="checkbox" checked={billVariant === o.variant} disabled={!docs.includes('bill-a4')} onChange={() => toggleVariant(o.variant)} />
+                  {t(o.label)}
+                </label>
+              ))
+            : [])
+        ])}
+        <p className={styles.printHint}>{t('Chọn nhiều loại: xếp theo từng đơn (vận đơn, shipping mark, invoice rồi tới đơn sau).')}</p>
         <Button variant="primary" size="sm" onClick={print} disabled={!docs.length || !count}>
           {t('In {n} đơn', { n: count })}
         </Button>

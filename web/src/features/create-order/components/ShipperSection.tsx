@@ -14,6 +14,7 @@ import { useCombobox } from '../hooks/useCombobox';
 import { useFieldBinder } from '../hooks/useFieldBinder';
 import { recentSenderQuery, recentSenderSubtitle, senderFields, type RecentSender } from '../lib/recent-senders';
 import { shipperFromProfile } from '../lib/shipper-profile';
+import { ResetButton } from './ResetButton';
 import { SectionTitle } from './SectionTitle';
 import { SuggestionList } from './SuggestionList';
 import type { CreateOrderValues } from '@/features/order-form';
@@ -73,7 +74,8 @@ export function ShipperSection() {
       actions={
         <>
           {/* Chi nhánh cùng hàng tiêu đề (nhãn bên trái ô) + mũi tên thu gọn / mở các ô người gửi */}
-          <SelectField className={styles.shipperBranch} label="Chi nhánh" required options={BRANCHES} placeholder="Chọn" {...bind('shipper.branch')} />
+          <SelectField className={styles.shipperBranch} label="Chi nhánh" required options={BRANCHES} placeholder="Chi nhánh" {...bind('shipper.branch')} />
+          <ResetButton section="shipper" />
           <Button size="sm" variant="ghost" className={styles.shipperToggle} aria-expanded={expanded} aria-controls="shipper-fields" aria-label={t(expanded ? 'Thu gọn' : 'Mở rộng')} title={t(expanded ? 'Thu gọn' : 'Mở rộng')} onClick={() => setOpen(!expanded)}>
             <Icon name="chevronDown" size={14} className={cx(styles.chevron, expanded && styles.chevronOpen)} />
           </Button>

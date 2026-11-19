@@ -5,7 +5,7 @@ import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { useTheme } from '@/shared/lib/useTheme';
 import { Button, Icon, LinkButton } from '@/shared/ui';
-import { COMPANY, CONTACTS, NAV } from '../constants';
+import { COMPANY, CONTACTS, NAV, TERMS_PATH } from '../constants';
 import styles from './SiteHeader.module.css';
 
 interface SiteHeaderProps {
@@ -59,6 +59,8 @@ export function SiteHeader({ onLogin }: SiteHeaderProps) {
               {t(item.label)}
             </a>
           ))}
+          {/* Trang công khai /dieu-khoan (13/11/2026) — không cần đăng nhập. */}
+          <Link to={TERMS_PATH} onClick={() => setOpen(false)}>{t('Điều khoản')}</Link>
           <a href={CONTACTS.hotline.href} className={styles.navHotline}>
             <Icon name="phone" size={16} /> {CONTACTS.hotline.label}
           </a>

@@ -27,6 +27,10 @@ public static class ShipmentsModule
         services.AddScoped<ILegacyBillReader, LegacyBillReader>();
         services.AddScoped<ILegacyOrderNumberAllocator, LegacyOrderNumberAllocator>();
         services.AddScoped<OrderAccess>();
+        // Đơn đã xóa (12/11/2026): lý do xóa ở App_Data/deleted-orders.json, kiểm tra kho đã nhận (dbo.Orders).
+        services.AddSingleton<DeletedOrders.IDeletedOrderLog, DeletedOrders.DeletedOrderLog>();
+        services.AddScoped<DeletedOrders.IWarehouseOrders, DeletedOrders.WarehouseOrdersReader>();
+        services.AddScoped<DeletedOrders.DeletedOrderInfo>();
         services.AddScoped<IShipmentsApi, ShipmentsApi>();
 
         // Tra cứu địa lý qua API ngoài (quốc gia + mã điện thoại: world-countries; mã bưu chính: GeoNames; gợi ý địa chỉ: Geoapify)
@@ -95,6 +99,14 @@ internal static class GeoRegistration
             c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         });
+        // Thêm dòng thành phố (Geoapify) vào gợi ý mã bưu chính ở các nước GeoNames hay trả phường / quận — GeoNames vẫn là nguồn chính.
+        services.AddHttpClient<IPostalCityProvider, GeoapifyPostalCityProvider>((sp, c) =>
+        {
+            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GeoapifyOptions>>().Value;
+            c.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
+            c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        });
         services.AddHttpClient<IGeoLookup, GeoLookupService>(c =>
         {
             c.Timeout = TimeSpan.FromSeconds(6);
@@ -112,8 +124,25 @@ internal static class GeoRegistration
             c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         });
-        // Hành trình hệ thống cũ: dbo.Orders + dbo.Order_Tracking (chỉ đọc).
-        services.AddScoped<IOrderTracking, OrderTrackingReader>();
+        // Tra DHL trực tiếp (bill DHL chưa giao mà Order_Tracking trống / cũ) — key ở Dhl:ApiKeys, trống = tắt.
+        services.AddOptions<DhlOptions>()
+            .Bind(configuration.GetSection(DhlOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddHttpClient<IDhlTracking, DhlTrackingClient>((sp, c) =>
+        {
+            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<DhlOptions>>().Value;
+            c.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
+            c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        });
+        // Hành trình hệ thống cũ: dbo.Orders + dbo.Order_Tracking (chỉ đọc), bổ sung DHL trực tiếp khi cần.
+        services.AddScoped<OrderTrackingReader>();
+        services.AddScoped<IOrderTracking>(sp => new DhlOrderTracking(
+            sp.GetRequiredService<OrderTrackingReader>(), sp.GetRequiredService<IDhlTracking>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<DhlOptions>>(), sp.GetRequiredService<TimeProvider>()));
+        // Sổ địa chỉ: người nhận ở bill hệ thống cũ dbo.Orders (chỉ đọc).
+        services.AddScoped<AddressBook.ILegacyReceivers, AddressBook.LegacyReceiversReader>();
         // VSVX: bảng dbo.VungXauVungXa của hệ thống cũ (dùng DbContext → scoped).
         services.AddScoped<IRemoteAreaLookup, RemoteAreaLookup>();
         // Danh mục dịch vụ → hub: dbo.TGroupBaseCode / dbo.TBaseCode của hệ thống cũ (chỉ đọc, cache 10 phút).

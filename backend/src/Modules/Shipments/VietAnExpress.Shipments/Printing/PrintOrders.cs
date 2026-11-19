@@ -2,6 +2,8 @@ using System.Text.Json;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using VietAnExpress.Customers.Contracts;
+using VietAnExpress.Identity.Contracts;
 using VietAnExpress.SharedKernel.Application;
 using VietAnExpress.SharedKernel.Results;
 using VietAnExpress.Shipments.Drafts;
@@ -23,7 +25,7 @@ internal sealed record PrintOrdersQuery(IReadOnlyList<string> Bills, string Doc,
 }
 
 internal sealed class PrintOrdersHandler(
-    ShipmentsDbContext db, OrderAccess access, IOptions<CompanyInfo> company, TimeProvider clock, Services.IServiceHubCatalog services)
+    ShipmentsDbContext db, OrderAccess access, IOptions<CompanyInfo> company, TimeProvider clock, ICustomersApi customers, IShippingMarkLogos logos)
     : IRequestHandler<PrintOrdersQuery, Result<string>>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -45,8 +47,16 @@ internal sealed class PrintOrdersHandler(
         var lines = await LegacyOrderLinesReader.LoadAsync(db, orders, ct);
         // Mã nước đến trên nhãn / shipping mark tra dbo.Countries (tên bảng cũ như "Korea, South" không đoán được).
         var countries = await LegacyCountryLookup.LoadAsync(db, ct);
-        // Mã dịch vụ dưới số bill lấy TBaseCode.Option2 như bill hệ thống cũ (danh mục cache 10 phút).
-        var catalog = await services.GetAsync(ct);
+        // Mã dịch vụ dưới số bill: đúng câu SQL của proc in bill cũ (Dich_Vu LIKE nhóm|hub → TBaseCode.Option2).
+        var serviceCodes = await LegacyServiceCodeReader.LoadAsync(db, orders, ct);
+        // NV kinh doanh: nhân viên phụ trách khách tại lúc in, như proc in bill cũ.
+        var salesNames = await customers.GetSalesNamesAsync([.. orders.Select(o => o.CustomerId).OfType<long>().Distinct()], ct);
+        CustomerSalesName? Sale(LegacyOrder o) => o.CustomerId is { } id ? salesNames.GetValueOrDefault(id) : null;
+        // Logo riêng của khách chỉ cần cho chứng từ có shipping mark.
+        var docs = PrintDocs.Parse(q.Doc);
+        var markLogos = docs.Contains(PrintDocs.LabelA6)
+            ? await logos.GetDataUrisAsync([.. orders.Select(o => o.CustomerId).OfType<long>().Distinct()], ct)
+            : new Dictionary<long, string>();
         // Giữ đúng thứ tự khách chọn.
         var models = bills
             .Select(b => orders.FirstOrDefault(o => LegacyOrderView.BillOf(o) == b || (o.OrderNumber is { } n && VaBillCode.Number(b) == n) || o.BillConnect == b))
@@ -56,7 +66,10 @@ internal sealed class PrintOrdersHandler(
                 with
                 {
                     DestinationCode = LegacyCountryLookup.CodeOf(countries, o.ConsigneeCountryId, o.ConsigneeCountry),
-                    ServiceCode = Services.ServiceHubRules.PrintCode(catalog, o.ServiceName)
+                    ServiceCode = serviceCodes.GetValueOrDefault(o.Id),
+                    SalesName = Sale(o)?.FullName,
+                    SalesShortName = Sale(o)?.LastName,
+                    ShippingMarkLogo = o.CustomerId is { } customerId ? markLogos.GetValueOrDefault(customerId) : null
                 })
             .ToList();
 
@@ -65,7 +78,7 @@ internal sealed class PrintOrdersHandler(
         if (duty is not null) models = models.Select(m => m with { DutyTerms = duty }).ToList();
 
         var now = VietnamTime.Now(clock);
-        return OrderDocumentRenderer.RenderMany(PrintDocs.Parse(q.Doc), models, company.Value, now);
+        return OrderDocumentRenderer.RenderMany(docs, models, company.Value, now);
     }
 
 }

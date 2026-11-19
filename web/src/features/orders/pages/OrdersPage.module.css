@@ -26,3 +26,10 @@
   font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
+
+/* Mục "Đơn hàng đã xóa" (12/11/2026): dòng giải thích thay cho ô trạng thái */
+.deletedNote {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

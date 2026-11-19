@@ -30,6 +30,19 @@ public class RecentReceiversTests
     }
 
     [Fact]
+    public void Ghep_bill_he_thong_cu_theo_ngay_moi_nhat_va_gop_trung()
+    {
+        // Bill nhân viên book ở phần mềm cũ (dbo.Orders) không có dòng MaVanDon — vẫn phải có trong sổ địa chỉ (11/11/2026).
+        var portal = new[] { R("ACME LTD", "1", "1 KING ST", 5), R("CTY CJS", "2", "2 QUEEN ST", 1) };
+        var legacy = new[] { R("SUNRISE LLC", "3", "3 MAIN ST", 9), R("acme ltd", "1", "1 king st", 2), R("NO DATE CO", "4", "4 X", 1) with { LastUsed = null } };
+
+        var list = RecentReceivers.Distinct(RecentReceivers.Newest(portal, legacy), 20);
+
+        Assert.Equal(["SUNRISE LLC", "ACME LTD", "CTY CJS", "NO DATE CO"], list.Select(r => r.Company));
+        Assert.Equal(new DateOnly(2026, 10, 5), list[1].LastUsed); // trùng người nhận → giữ lần gửi mới nhất
+    }
+
+    [Fact]
     public void Cat_khoang_trang_va_gioi_han_so_dong()
     {
         var rows = Enumerable.Range(1, 30).Select(i => R($" CTY {i} ", " 0909 ", " addr ", 1));

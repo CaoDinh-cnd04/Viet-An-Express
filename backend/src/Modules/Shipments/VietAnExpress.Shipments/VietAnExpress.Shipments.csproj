@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\VietAnExpress.SharedKernel\VietAnExpress.SharedKernel.csproj" />
     <ProjectReference Include="..\VietAnExpress.Shipments.Contracts\VietAnExpress.Shipments.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\VietAnExpress.Identity.Contracts\VietAnExpress.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\Customers\VietAnExpress.Customers.Contracts\VietAnExpress.Customers.Contracts.csproj" />
   </ItemGroup>
 

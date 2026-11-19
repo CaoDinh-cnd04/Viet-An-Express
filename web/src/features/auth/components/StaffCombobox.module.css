@@ -1,0 +1,103 @@
+/* Ô chọn nhân viên kiểu combobox — cùng kiểu dáng ô nhập dùng chung (shared/ui/Field.module.css). */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--field-label-size, var(--text-sm));
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.required {
+  color: var(--color-danger);
+  font-size: 1.2em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.wrap {
+  position: relative;
+}
+
+.control {
+  width: 100%;
+  height: var(--control-h);
+  line-height: var(--control-h);
+  padding: 0 var(--space-6) 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-size: var(--field-input-size, var(--text-md));
+  text-overflow: ellipsis;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.control::placeholder {
+  color: var(--color-text-faint);
+}
+
+.control:focus {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: var(--focus-ring);
+}
+
+.toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--control-h);
+  height: var(--control-h);
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--color-text);
+}
+
+/* Nằm trong luồng (đẩy nội dung xuống), không đè: trong hộp thoại, danh sách đè làm khung hộp thoại phải cuộn. */
+.list {
+  margin: 2px 0 0;
+  padding: var(--space-1);
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.list:focus {
+  outline: none;
+}
+
+.item {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.active {
+  background: var(--color-brand-softer);
+  color: var(--color-brand-strong);
+}
+
+.current {
+  font-weight: 600;
+}
+
+.empty {
+  padding: 8px 10px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}

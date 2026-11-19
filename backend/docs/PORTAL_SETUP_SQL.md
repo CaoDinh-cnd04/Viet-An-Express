@@ -1,6 +1,6 @@
 # File SQL dựng portal hiện hành
 
-File chạy: [setup-portal-current.sql](../scripts/setup-portal-current.sql).
+File chạy: `setup-portal-current.sql` — 10/11/2026 đã chuyển khỏi `backend/scripts/` sang `backup/scripts-cu-20261110/` (database đã dựng xong, không còn chạy). Cần dựng database mới thì lấy lại từ đó.
 
 File này tiếp phần SQL còn dở trong phiên Claude Code ngày 15/10/2026, theo yêu cầu cuối: **bỏ các bảng đã nạp không thay đổi cấu trúc**.
 

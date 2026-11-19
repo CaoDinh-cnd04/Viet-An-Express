@@ -5,10 +5,21 @@
   --color-brand-deep: var(--color-success-deep);
   --color-brand-soft: var(--color-success-soft);
   --color-brand-softer: var(--color-success-softer);
+  position: relative;
+  isolation: isolate;
   min-height: 100%;
   display: flex;
   flex-direction: column;
   background: var(--color-bg);
+}
+
+/* Ảnh nền cả trang như trang tra cứu cũ (đồi chè, xe Việt An) — lớp cố định riêng thay cho background-attachment: fixed (iPhone không hỗ trợ). */
+.page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #c9d3c6 url('/landing/tracking-bg.jpg') center / cover no-repeat;
 }
 
 .container {
@@ -23,19 +34,15 @@ main.container {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  margin-top: -36px;
+  padding-top: var(--space-5);
   padding-bottom: 64px;
 }
 
 /* ---------- Hero + ô tra cứu ---------- */
 .hero {
-  padding: 112px 0 72px;
-  background:
-    linear-gradient(100deg,
-      color-mix(in srgb, var(--color-hero-from) 94%, transparent) 0%,
-      color-mix(in srgb, var(--color-hero-to) 70%, transparent) 100%),
-    url('/landing/hero-bg.webp') center 35% / cover no-repeat,
-    var(--color-hero-from);
+  padding: 96px 0 var(--space-6);
+  /* Lớp phủ màu phẳng trên ảnh nền cho chữ trắng dễ đọc */
+  background: rgba(20, 50, 28, 0.6);
   color: var(--color-on-hero);
 }
 
@@ -131,28 +138,7 @@ main.container {
   font-weight: 600;
 }
 
-/* ---------- Thanh công cụ + bố cục ---------- */
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.summary {
-  font-weight: 700;
-}
-
-.tools {
-  display: flex;
-  gap: var(--space-2);
-}
-
+/* ---------- Bố cục ---------- */
 .layout {
   display: grid;
   gap: var(--space-4);
@@ -359,16 +345,12 @@ main.container {
     width: 100%;
   }
 
-  .toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
 }
 
 /* In: chỉ giữ chi tiết vận đơn */
 @media print {
+  .page::before,
   .page > :not(main),
-  .toolbar,
   .list,
   .help {
     display: none !important;

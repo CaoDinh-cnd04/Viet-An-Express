@@ -9,7 +9,7 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone }> = 
   ok: { label: 'Đã phát', tone: 'brand' }
 };
 
-/** `managedOnly`: chỉ hiện ở trang "Đơn khách phụ trách" (nhân viên Việt An xem đơn nhiều khách). */
+/** `managedOnly`: chỉ hiện ở trang "Đơn các khách hàng" (nhân viên Việt An xem đơn nhiều khách). */
 export const SEARCH_FIELDS: ReadonlyArray<{ value: OrderSearchField; label: string; managedOnly?: boolean }> = [
   { value: 'all', label: 'Tất cả' },
   { value: 'kh', label: 'Tên khách hàng', managedOnly: true },
@@ -55,3 +55,23 @@ export const PRINT_DOCUMENTS = [
   { key: 'cvck', label: 'Công văn cam kết (CVCK)' },
   { key: 'label-a6', label: 'In nhãn (A6)' }
 ] as const;
+
+/**
+ * Bill A4 bỏ liên 1 (liên người gửi + điều khoản): chỉ in liên 2-3 + shipping mark — ô con của "In vận đơn" ở In hàng loạt (11/11/2026).
+ * Backend: PrintDocs.BillA4NoShipperCopy.
+ */
+export const BILL_A4_NO_SHIPPER_COPY = 'bill-a4-23';
+
+/** Bill A4 chỉ liên 2-3: bỏ liên 1 và shipping mark — ô con "Chỉ liên 2-3" (12/11/2026). Backend: PrintDocs.BillA4SlipsOnly. */
+export const BILL_A4_SLIPS_ONLY = 'bill-a4-23-only';
+
+/** Kiểu in Bill A4 ở In hàng loạt: đủ 3 liên + mark (ô chính) · bỏ liên 1 · chỉ liên 2-3. */
+export type BillA4Variant = 'full' | 'no-shipper' | 'slips-only';
+
+/** Mã chứng từ gửi backend theo kiểu Bill A4 đã chọn. */
+export function billA4Doc(variant: BillA4Variant) {
+  return variant === 'no-shipper' ? BILL_A4_NO_SHIPPER_COPY : variant === 'slips-only' ? BILL_A4_SLIPS_ONLY : 'bill-a4';
+}
+
+/** Lý do xóa đơn tối đa (khớp backend DeletedOrderErrors.ReasonMax). */
+export const DELETE_REASON_MAX = 500;

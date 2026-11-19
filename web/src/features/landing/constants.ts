@@ -52,7 +52,7 @@ export const VALUES: ReadonlyArray<{ icon: IconName; title: string; desc: string
 ];
 
 export const PORTAL_FEATURES: ReadonlyArray<{ icon: IconName; title: string; desc: string }> = [
-  { icon: 'filePlus', title: 'Tạo đơn từng bước hoặc 1 trang', desc: 'Tự quy đổi cân thể tích, cảnh báo kiện quá khổ, quá tải theo từng hãng.' },
+  { icon: 'filePlus', title: 'Tạo đơn trên 1 trang', desc: 'Tự quy đổi cân thể tích, cảnh báo kiện quá khổ, quá tải theo từng hãng.' },
   { icon: 'upload', title: 'Tạo đơn từ Excel', desc: 'Nhập hàng loạt tới 100 đơn mỗi lần theo file mẫu có sẵn.' },
   { icon: 'printer', title: 'In bill & nhãn', desc: 'In khổ A4 hoặc A6, mã vận đơn được cấp ngay khi in.' },
   { icon: 'chart', title: 'Giá & gợi ý dịch vụ', desc: 'Tra cước theo cân và điểm đến, chọn dịch vụ phù hợp.' },
@@ -79,6 +79,9 @@ export const GALLERY: ReadonlyArray<{ src: string; alt: string }> = [
 ];
 
 /** Mục trên thanh điều hướng — trỏ tới id của từng phần. */
+/** Trang công khai Điều khoản dịch vụ đầy đủ (mẫu bill A4 mới dự kiến in QR dẫn tới — chưa áp dụng) — 13/11/2026. */
+export const TERMS_PATH = '/dieu-khoan';
+
 export const NAV: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'dich-vu', label: 'Dịch vụ' },
   { id: 'quy-trinh', label: 'Quy trình' },

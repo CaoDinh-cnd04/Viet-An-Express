@@ -12,7 +12,7 @@ import styles from './AppShell.module.css';
 
 const MOBILE_QUERY = '(max-width: 1040px)';
 /**
- * Trang bảng nhiều cột (Đơn hàng của tôi, Đơn khách phụ trách) dùng hết chiều ngang màn hình (bỏ giới hạn 1560px);
+ * Trang bảng nhiều cột (Đơn hàng của tôi, Đơn các khách hàng) dùng hết chiều ngang màn hình (bỏ giới hạn 1560px);
  * cả trang cuộn bình thường, cuộn xuống thì tự thu gọn menu.
  */
 const FULL_SCREEN_PATHS = ['/orders', MANAGED_ORDERS_PATH];
@@ -40,7 +40,7 @@ export function AppShell() {
     setPeek(false);
   }, [pathname]);
 
-  // Trang bảng (Đơn hàng của tôi, Đơn khách phụ trách): cuộn xuống → thu gọn tạm menu cho bảng rộng hơn. Cuộn lên không mở lại;
+  // Trang bảng (Đơn hàng của tôi, Đơn các khách hàng): cuộn xuống → thu gọn tạm menu cho bảng rộng hơn. Cuộn lên không mở lại;
   // rê chuột vào menu thì hiện đè lên nội dung, bấm nút menu / Ctrl+B thì mở hẳn.
   useEffect(() => {
     if (!FULL_SCREEN_PATHS.includes(pathname)) return;

@@ -102,6 +102,12 @@
   cursor: pointer;
 }
 
+/* Ô con của 1 loại chứng từ (Bill A4 → bỏ liên 1): thụt vào dưới ô cha. */
+.printSubOption {
+  padding-left: 28px;
+  color: var(--color-text-muted);
+}
+
 .printOption:hover {
   background: var(--color-brand-softer);
 }

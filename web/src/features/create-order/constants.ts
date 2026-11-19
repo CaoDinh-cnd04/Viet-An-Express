@@ -6,13 +6,14 @@ export { CARRIER_HUBS, CARRIERS, carriersFor, defaultHub, hubOptions, COUNTRIES,
 export const PACKAGING_TYPES = ['Thùng carton', 'Bao / túi', 'Pallet', 'Kiện gỗ'] as const;
 /** Quy cách (ĐVT) mặt hàng: danh sách có sẵn + "Khác" (khách tự nhập) — xem lib/units.ts. */
 export { OTHER_UNIT, PRESET_UNITS } from '@/features/order-form';
-/** Đơn vị tiền tệ của invoice — lưu mã vào MaVanDon.Loai_Tien. */
-/** Hình thức chịu thuế nhập khẩu tại nước đến (Incoterm). Mặc định DDU. */
+import { DUTY_TERMS_ENABLED } from '@/features/order-form';
+/** Hình thức chịu thuế nhập khẩu tại nước đến (Incoterm). Mặc định DDU. Bật / tắt: DUTY_TERMS_ENABLED. */
 export const DUTY_TERMS = [
   { value: 'DDU', label: 'DDU — người nhận chịu thuế' },
   { value: 'DDP', label: 'DDP — người gửi chịu thuế' }
 ] as const;
 
+/** Đơn vị tiền tệ của invoice — lưu mã vào MaVanDon.Loai_Tien. */
 export const CURRENCIES = ['USD', 'SGD', 'EUR', 'GBP', 'AUD'] as const;
 
 /**
@@ -38,12 +39,12 @@ export const ADDONS = [
     description: 'Tự động gửi email trạng thái đơn cho người nhận',
     descriptionEn: 'Automatic shipment status emails to the receiver'
   },
-  {
+  ...(DUTY_TERMS_ENABLED ? [{
     name: 'Đóng thuế hộ (DDP)',
     nameEn: 'Duties & taxes paid (DDP)',
     description: 'Việt An ứng và đóng thuế nhập khẩu tại nước đến',
     descriptionEn: 'Viet An pays import duties and taxes at destination'
-  },
+  }] as const : []),
   {
     name: 'Khai giá / Bảo hiểm hàng',
     nameEn: 'Declared value / Insurance',
@@ -73,9 +74,15 @@ export const WIZARD_STEPS_DOC = [
 
 export type WizardStep = { readonly title: string; readonly description: string };
 
-/** Liên kết tra cứu (khung "Hỗ trợ" của Bill Online cũ). `url` để trống = chưa có trang. */
+/** Lịch cutoff (giờ chốt nhận hàng) của Việt An — Google Sheet CS cập nhật; dòng dưới "Tra mã HS" ở khung Tiện ích trang tạo đơn (18/11/2026). */
+export const CUTOFF_SCHEDULE_URL = 'https://docs.google.com/spreadsheets/d/1v6Np46snNrUPqHFS8FZVVCcPZcT9YW6y12je_xqU-iw/edit?gid=0#gid=0';
+
+/**
+ * Liên kết tra cứu (khung "Hỗ trợ" của Bill Online cũ). `url` để trống = chưa có trang.
+ * 18/11/2026 bỏ "Tra cứu mã HS" (trùng nút Tra mã HS ở khung Tiện ích).
+ */
 export const HELP_LINKS: ReadonlyArray<{ group: string; links: ReadonlyArray<{ label: string; url?: string }> }> = [
-  { group: 'Hướng dẫn', links: [{ label: 'Video hướng dẫn tạo bill' }, { label: 'Tra cứu mã HS', url: 'https://vietanexpress.com/tra-hs-code' }] },
+  { group: 'Hướng dẫn', links: [{ label: 'Video hướng dẫn tạo bill' }] },
   // Trang chính thức của hãng tại Việt Nam (kiểm tra 30/09/2026).
   {
     group: 'Phụ phí xăng dầu',

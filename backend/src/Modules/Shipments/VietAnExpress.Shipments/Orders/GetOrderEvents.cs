@@ -24,9 +24,8 @@ internal sealed class GetOrderEventsHandler(ShipmentsDbContext db, OrderAccess a
         // Hành trình hãng ở dbo.Order_Tracking (như trang tracking cũ) và HUB-EZ khi đơn đi HUB-EZ (HUB-EZ lỗi → giữ hành trình cũ).
         var number = order.OrderNumber?.ToString(CultureInfo.InvariantCulture);
         var legacy = number is null ? null : (await orderTracking.FindAsync([number], ct)).GetValueOrDefault(number);
-        var hub = hubEz.Handles(order.ServiceName, order.BillConnect)
-            ? (await hubEz.TrackAsync([order.BillConnect!], ct)).GetValueOrDefault(order.BillConnect!.Trim())
-            : null;
+        var code = hubEz.CodeFor(legacy, order.ServiceName, order.BillConnect);
+        var hub = code is null ? null : (await hubEz.TrackAsync([code], ct)).GetValueOrDefault(code);
         return Result.Success(HubEzEvents.Merge(events, LegacyTrackingMapper.Carrier(hub, legacy), !string.IsNullOrWhiteSpace(order.Pod)));
     }
 }

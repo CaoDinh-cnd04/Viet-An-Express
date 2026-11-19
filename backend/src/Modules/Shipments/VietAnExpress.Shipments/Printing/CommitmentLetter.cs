@@ -32,6 +32,8 @@ internal static class CommitmentLetter
             var qty = $"{l.Quantity.ToString("0.00", CultureInfo.InvariantCulture)} {l.Unit}".Trim();
             rows.Append(CultureInfo.InvariantCulture, $"<tr><td class=\"c\">{++n}</td><td>{Doc.H(l.Name())}</td><td class=\"c\">{Doc.H(qty)}</td></tr>");
         }
+        // Chưa khai dòng hàng: dòng trống để ghi tay (11/11/2026), không tự điền từ tên hàng.
+        if (n == 0) rows.Append(string.Concat(Enumerable.Repeat("<tr><td class=\"c\">&nbsp;</td><td></td><td></td></tr>", CommercialInvoice.BlankRows)));
 
         return $$"""
             <section class="page a4 cvck">
@@ -90,5 +92,9 @@ internal static class CommitmentLetter
         .cv-goods .stt { width: 14mm; }
         .cv-goods .qty { width: 40mm; }
         .cv-goods td.c { text-align: center; }
+        /* Lề in 10 mm mỗi cạnh như invoice (11/11/2026; trước 25,4 mm làm chữ nhỏ, vùng chữ chỉ ~159 mm). */
+        @page { size: A4; margin: 10mm; }
+        .page.cvck { padding: 10mm; }
+        @media print { .page.cvck { padding: 0; } }
         """;
 }

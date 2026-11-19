@@ -19,8 +19,14 @@ internal sealed record VietAnLoginRequest(string UserName, string Password, bool
 
 internal sealed record ActAsCustomerRequest(long CustomerId);
 
-/// <summary>Đúng mật khẩu → đã gửi mã OTP: <see cref="ChallengeId"/> gửi kèm mã ở bước 2, <see cref="Email"/> đã che bớt.</summary>
-internal sealed record VietAnOtpChallengeDto(string ChallengeId, string Email, int ExpiresInSeconds);
+/// <summary>
+/// Đúng mật khẩu → đã gửi mã OTP: <see cref="ChallengeId"/> gửi kèm mã ở bước 2, <see cref="Email"/> đã che bớt.
+/// <see cref="NeedEmail"/> = USERS chưa có email: chưa gửi mã, nhân viên tự nhập email ở /auth/vietan/otp-email.
+/// </summary>
+internal sealed record VietAnOtpChallengeDto(string ChallengeId, string Email, int ExpiresInSeconds, bool NeedEmail = false);
+
+/// <summary>Email nhân viên tự nhập để nhận mã (tài khoản USERS chưa có email).</summary>
+internal sealed record SetVietAnOtpEmailRequest(string ChallengeId, string Email);
 
 /// <summary>Bước 1 đăng nhập: có <see cref="Session"/> = hôm nay đã nhập OTP trên trình duyệt này, ngược lại <see cref="Challenge"/> chờ nhập mã.</summary>
 internal sealed record VietAnLoginOutcome(VietAnOtpChallengeDto? Challenge, AuthSession? Session = null);
@@ -31,8 +37,10 @@ internal static class VietAnStaffErrors
 {
     public static readonly Error VietAnOnly = Error.Forbidden("VIETAN_STAFF_ONLY", "Chức năng chỉ dành cho nhân viên Việt An");
 
-    public static readonly Error NoOtpEmail = Error.BusinessRule("VIETAN_NO_EMAIL",
-        "Tài khoản nhân viên chưa có email nhận mã OTP — nhờ quản trị cập nhật email trên phần mềm Việt An");
+    public static readonly Error InvalidOtpEmail = Error.Validation("OTP_EMAIL_INVALID", "Email không hợp lệ — nhập đúng 1 địa chỉ email");
+
+    public static readonly Error OtpEmailAlreadySet = Error.BusinessRule("VIETAN_EMAIL_ALREADY_SET",
+        "Tài khoản đã có email nhận mã OTP — vui lòng đăng nhập lại để nhận mã qua email đó");
 
     public static readonly Error OtpEmailNotConfigured = Error.BusinessRule("OTP_EMAIL_NOT_CONFIGURED",
         "Máy chủ chưa cấu hình email gửi mã OTP — liên hệ quản trị");

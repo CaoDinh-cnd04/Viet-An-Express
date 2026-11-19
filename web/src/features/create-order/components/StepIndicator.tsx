@@ -31,7 +31,7 @@ const STATE_LABEL = { passed: 'Đã xong', active: 'Đang điền', missing: 'C�
 /**
  * Thanh các bước tạo đơn nằm ngang trên đầu trang (cột trái chỉ còn khung Hỗ trợ khách hàng): số + tên bước,
  * trạng thái bằng màu (đang làm · đã xong có dấu tích · đã qua mà còn thiếu thì nhắc "Còn thiếu").
- * Bấm bước để chuyển bước (từng bước) hoặc cuộn tới phần đó (1 trang).
+ * Bấm tên phần để cuộn tới phần đó.
  */
 export function StepIndicator({ steps, current, onSelectStep, showDone = true, completed = [] }: StepIndicatorProps) {
   const { t } = useI18n();

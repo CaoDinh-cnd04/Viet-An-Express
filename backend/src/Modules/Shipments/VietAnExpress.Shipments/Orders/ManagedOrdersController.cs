@@ -10,8 +10,8 @@ namespace VietAnExpress.Shipments.Orders;
 
 /// <summary>
 /// Nhân viên Việt An: đơn của mọi khách mình phụ trách (TCustomer.Staff_ID = USERS.ID; vai trò Administrator = mọi khách),
-/// cùng tham số / dạng dữ liệu với "Đơn hàng của tôi" (/orders), mỗi dòng kèm <c>customer</c>. Chỉ xem, in, xuất —
-/// tạo / copy đơn vẫn chọn khách rồi dùng trang của khách như cũ.
+/// cùng tham số / dạng dữ liệu với "Đơn hàng của tôi" (/orders), mỗi dòng kèm <c>customer</c>. Xem, in, xuất, lấy form để copy —
+/// tạo đơn vẫn chọn khách (khách của đơn hoặc khách mới) rồi dùng trang của khách như cũ.
 /// </summary>
 [ApiVersion(1)]
 [Route("api/v{version:apiVersion}/vietan/orders")]
@@ -41,6 +41,15 @@ internal sealed class ManagedOrdersController : ApiControllerBase
     [ProducesResponseType<ApiResponse<IReadOnlyList<OrderEventDto>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Events(string bill, CancellationToken ct) =>
         FromResult(await Sender.Send(new GetOrderEventsQuery(bill, Managed: true), ct));
+
+    /// <summary>
+    /// Form của 1 đơn để copy (như /orders/{bill}/copy) trong phạm vi khách phụ trách — nút "Copy đơn" ở trang Tất cả đơn hàng:
+    /// tiếp tục khách của đơn hoặc tạo khách mới rồi mở trang tạo đơn điền sẵn (19/11/2026).
+    /// </summary>
+    [HttpGet("{bill}/copy")]
+    [HasPermission(ShipmentsPermissions.ManagedOrders)]
+    public async Task<IActionResult> Copy(string bill, CancellationToken ct) =>
+        FromResult(await Sender.Send(new CopyOrderQuery(bill, Managed: true), ct));
 
     /// <summary>In chứng từ như /orders/print, trong phạm vi khách phụ trách.</summary>
     [HttpGet("print")]

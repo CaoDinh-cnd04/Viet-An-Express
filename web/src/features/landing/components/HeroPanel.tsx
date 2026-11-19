@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LoginForm } from '@/features/auth';
+import { LoginForm, STAFF_LOGIN_PATH } from '@/features/auth';
 import { useI18n } from '@/shared/i18n';
 import { Button, Icon, SegmentedControl, TextAreaField } from '@/shared/ui';
 import { MAX_TRACK_BILLS, parseBills } from '../lib/tracking';
@@ -15,19 +15,20 @@ interface HeroPanelProps {
   tracking: boolean;
 }
 
-/** Khung "Tra cứu & đăng nhập" ở đầu trang. Tab đồng bộ với URL: `/` = tra cứu, `/login` = đăng nhập. */
+/** Khung "Tra cứu & đăng nhập" ở đầu trang. Tab đồng bộ với URL: `/` = tra cứu, `/login` = đăng nhập, `/noi_bo` = đăng nhập nhân viên. */
 export function HeroPanel({ initialBills, onTrack, tracking }: HeroPanelProps) {
   const { t } = useI18n();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const tab: Tab = pathname === '/login' ? 'login' : 'track';
+  const staff = pathname === STAFF_LOGIN_PATH;
+  const tab: Tab = pathname === '/login' || staff ? 'login' : 'track';
 
   return (
     <div className={styles.panel} id="tra-cuu">
       <SegmentedControl<Tab>
         ariaLabel={t('Chọn chức năng')}
         value={tab}
-        onChange={next => void navigate({ pathname: next === 'login' ? '/login' : '/', search }, { replace: true })}
+        onChange={next => void navigate({ pathname: next === 'track' ? '/' : staff ? STAFF_LOGIN_PATH : '/login', search }, { replace: true })}
         options={[
           { value: 'track', label: 'Tra cứu vận đơn' },
           { value: 'login', label: 'Đăng nhập' }
@@ -36,7 +37,7 @@ export function HeroPanel({ initialBills, onTrack, tracking }: HeroPanelProps) {
       {tab === 'track' ? (
         <TrackForm initialBills={initialBills} onTrack={onTrack} tracking={tracking} />
       ) : (
-        <LoginForm autoFocus />
+        <LoginForm key={staff ? 'staff' : 'customer'} autoFocus staff={staff} />
       )}
     </div>
   );

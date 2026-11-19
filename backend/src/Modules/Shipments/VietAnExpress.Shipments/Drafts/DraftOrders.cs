@@ -31,7 +31,8 @@ internal static class DraftOrders
     }
 
     /// <summary>
-    /// "Chờ in" (ready) khi đủ thông tin để cấp bill: người gửi, người nhận (tên, nước, địa chỉ), dịch vụ + hub, cân &gt; 0 — còn lại là "nháp".
+    /// "Chờ in" (ready) khi đủ thông tin để cấp bill: người gửi, người nhận (tên, nước, địa chỉ), dịch vụ + hub; chứng từ thêm cân &gt; 0
+    /// (hàng hóa không bắt cân từ 12/11/2026, như PrintReadiness) — còn lại là "nháp".
     /// Hàm thuần — có test.
     /// </summary>
     public static bool IsReady(LegacyOrder o) =>
@@ -40,7 +41,7 @@ internal static class DraftOrders
         && !string.IsNullOrWhiteSpace(o.ConsigneeCountry)
         && !string.IsNullOrWhiteSpace(o.ConsigneeAddress1)
         && o.ServiceName?.Contains('|') == true // "Hãng|Hub" — chưa chọn hub thì chỉ có tên hãng
-        && o.WeightKg > 0;
+        && (o.WeightKg > 0 || !LegacyOrderView.IsDocument(o.GoodsName));
 
     public static DraftDto ToDto(LegacyOrder o, IReadOnlyList<LegacyPackageLine> packages, IReadOnlyList<LegacyInvoiceLine> items)
     {

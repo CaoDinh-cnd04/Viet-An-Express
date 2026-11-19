@@ -44,7 +44,7 @@ internal sealed class MyTrackingController : ApiControllerBase
 internal sealed class PublicMyTrackingController : ApiControllerBase
 {
     [HttpGet("images/{folder}/{name}")]
-    [DisableRateLimiting]
+    [EnableRateLimiting(RateLimitPolicies.PublicImages)]
     public IActionResult Image(string folder, string name, [FromServices] MyTrackingImageStore images)
     {
         if (images.Find(folder, name) is not { } image) return NotFound();

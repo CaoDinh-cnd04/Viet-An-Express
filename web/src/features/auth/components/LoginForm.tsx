@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { useI18n } from '@/shared/i18n';
-import { Button, LinkButton, Notice, TextField } from '@/shared/ui';
+import { Button, Icon, LinkButton, Notice, TextField } from '@/shared/ui';
 import { isOtpChallenge, useLogin, useLogout, useSession, useSetOtpEmail, useVietAnLogin } from '../api';
 import type { OtpChallenge } from '../types';
 import { IDLE_TIMEOUT_MS } from '../lib/idle';
@@ -25,20 +25,22 @@ type Mode = 'customer' | 'vietan';
 
 /**
  * Form đăng nhập portal (không kèm khung). Đã đăng nhập thì hiện nút vào portal. `next` = trang quay lại (mặc định lấy ?next=).
- * Link nhỏ cuối form chuyển sang "Nhân viên Việt An": đăng nhập tài khoản dbo.USERS, nhập mã OTP gửi email rồi chọn khách để tạo đơn giúp
- * (không cần mật khẩu của khách).
+ * `staff` = form nhân viên Việt An (link riêng /noi_bo, 19/11/2026 — trước là nút chuyển cuối form khách): đăng nhập tài khoản dbo.USERS,
+ * nhập mã OTP gửi email rồi chọn khách để tạo đơn giúp (không cần mật khẩu của khách).
  */
-export function LoginForm({ autoFocus, next: nextPath }: { autoFocus?: boolean; next?: string }) {
+export function LoginForm({ autoFocus, next: nextPath, staff }: { autoFocus?: boolean; next?: string; staff?: boolean }) {
   const { t } = useI18n();
   const session = useSession();
-  const [mode, setMode] = useState<Mode>('customer');
+  const mode: Mode = staff ? 'vietan' : 'customer';
   const customerLogin = useLogin();
   const vietAnLogin = useVietAnLogin();
   const login = mode === 'vietan' ? vietAnLogin : customerLogin;
   /** Đúng mật khẩu → bước nhập mã OTP (nhân viên Việt An lần đầu trong ngày trên trình duyệt này; khách khi bật OTP khách). */
   const [otp, setOtp] = useState<{ challenge: OtpChallenge; values: FormValues; email?: string } | null>(null);
   /** Gửi lại mã xác nhận email lần đầu (cùng email, cùng đồng ý). */
-  const resendEmail = useSetOtpEmail();
+  const resendEmail = useSetOtpEmail(mode);
+  /** Nút con mắt ở ô mật khẩu: hiện / ẩn chữ đang gõ. */
+  const [showPassword, setShowPassword] = useState(false);
   const logout = useLogout();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -84,6 +86,7 @@ export function LoginForm({ autoFocus, next: nextPath }: { autoFocus?: boolean; 
   if (otp?.challenge.needEmail) {
     return (
       <OtpEmailStep
+        kind={mode}
         challenge={otp.challenge}
         onSent={(challenge, email) => setOtp({ ...otp, challenge, email })}
         onBack={() => setOtp(null)}
@@ -131,7 +134,25 @@ export function LoginForm({ autoFocus, next: nextPath }: { autoFocus?: boolean; 
         error={err('username')}
         {...register('username')}
       />
-      <TextField label="Mật khẩu" required type="password" autoComplete="current-password" error={err('password')} {...register('password')} />
+      <TextField
+        label="Mật khẩu"
+        required
+        type={showPassword ? 'text' : 'password'}
+        autoComplete="current-password"
+        error={err('password')}
+        action={
+          <button
+            type="button"
+            onClick={() => setShowPassword(v => !v)}
+            aria-label={showPassword ? t('Ẩn mật khẩu') : t('Hiện mật khẩu')}
+            aria-pressed={showPassword}
+            title={showPassword ? t('Ẩn mật khẩu') : t('Hiện mật khẩu')}
+          >
+            <Icon name={showPassword ? 'eyeOff' : 'eye'} size={18} />
+          </button>
+        }
+        {...register('password')}
+      />
       <label className={styles.remember}>
         <input type="checkbox" {...register('remember')} />
         {t('Ghi nhớ đăng nhập trên thiết bị này')}
@@ -143,10 +164,7 @@ export function LoginForm({ autoFocus, next: nextPath }: { autoFocus?: boolean; 
       <p className={styles.foot}>
         {t(mode === 'vietan'
           ? 'Dùng tài khoản nhân viên trên phần mềm Việt An. Mã OTP sẽ gửi tới email của bạn; xác nhận xong thì chọn khách để tạo đơn giúp.'
-          : 'Quên mật khẩu hoặc chưa có tài khoản? Liên hệ nhân viên kinh doanh Việt An để được cấp.')}{' '}
-        <button type="button" className={styles.switch} onClick={() => setMode(m => (m === 'vietan' ? 'customer' : 'vietan'))}>
-          {t(mode === 'vietan' ? 'Đăng nhập khách hàng' : 'Nhân viên Việt An đăng nhập')}
-        </button>
+          : 'Quên mật khẩu hoặc chưa có tài khoản? Liên hệ nhân viên kinh doanh Việt An để được cấp.')}
       </p>
     </form>
   );

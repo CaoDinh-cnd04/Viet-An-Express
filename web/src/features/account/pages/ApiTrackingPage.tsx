@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import { useSession } from '@/features/auth';
 import { customerTrackingUrl, MYTRACKING_URL } from '@/features/mytracking';
-import { TRACKING_URL, trackingLink } from '@/shared/config/domain';
+import { TRACKING_URL, vaTrackingLink } from '@/shared/config/domain';
 import { useI18n } from '@/shared/i18n';
 import { useCopyToClipboard } from '@/shared/lib/useCopyToClipboard';
 import { Button, Card, LinkButton, Notice, PageHeader, TextField } from '@/shared/ui';
 import styles from './account.module.css';
 
-/** Mã HTML ô tra cứu để khách dán vào web — chữ trên ô theo ngôn ngữ đang chọn. */
-const embedCode = (brand: boolean, placeholder: string, submit: string) =>
+/**
+ * Mã HTML ô tra cứu để khách dán vào web — chữ trên ô theo ngôn ngữ đang chọn.
+ * Gửi ?id=MA tới trang /tracking của portal (trang tự chuyển sang /tracking/MA).
+ */
+const embedCode = (placeholder: string, submit: string) =>
   [
     `<form action="${TRACKING_URL}" method="get" target="_blank">`,
     `  <input name="id" placeholder="${placeholder}" required />`,
-    ...(brand ? ['  <input type="hidden" name="brand" value="1" />'] : []),
     `  <button type="submit">${submit}</button>`,
     '</form>'
   ].join('\n');
@@ -25,11 +27,11 @@ export default function ApiTrackingPage() {
   const [brand, setBrand] = useState(false);
   const session = useSession();
   const customerCode = session.data?.status === 'authenticated' ? session.data.user.customerCode : '';
-  // Your Track = trang MyTracking của khách theo mã khách; chưa có mã khách thì dùng link thương hiệu đại lý cũ.
+  // Your Track = trang MyTracking của khách theo mã khách; VA Track = trang tra cứu của portal.
   const link = brand && customerCode
     ? bill.trim() ? customerTrackingUrl(MYTRACKING_URL, customerCode, bill) : `${customerTrackingUrl(MYTRACKING_URL, customerCode)}{MA_BILL}`
-    : trackingLink(bill.trim() || '{MA_BILL}', brand);
-  const code = embedCode(brand, t('Nhập mã vận đơn'), t('Tra cứu'));
+    : bill.trim() ? vaTrackingLink(bill) : `${TRACKING_URL}/{MA_BILL}`;
+  const code = embedCode(t('Nhập mã vận đơn'), t('Tra cứu'));
 
   return (
     <>

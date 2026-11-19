@@ -6,6 +6,9 @@ export const PORTAL_HOME = '/home';
 
 import type { SessionUser } from '../types';
 
+/** Link đăng nhập riêng của nhân viên Việt An (form khách ở /login không còn nút chuyển sang nhân viên). */
+export const STAFF_LOGIN_PATH = '/noi_bo';
+
 /** Nhân viên Việt An chọn / đổi khách để làm thay. */
 export const CHOOSE_CUSTOMER_PATH = '/chon-khach';
 
@@ -26,7 +29,7 @@ export function needsCustomer(user: SessionUser | null | undefined, pathname: st
 }
 
 /** Các trang ngoài (không cần đăng nhập) — không dùng làm đích quay lại. */
-const PUBLIC_PATHS = new Set(['/', '/login', CHOOSE_CUSTOMER_PATH]);
+const PUBLIC_PATHS = new Set(['/', '/login', STAFF_LOGIN_PATH, CHOOSE_CUSTOMER_PATH]);
 
 /**
  * Đích chuyển tới sau đăng nhập, lấy từ `?next=`.

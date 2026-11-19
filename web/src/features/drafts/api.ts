@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getErrorMessage, http } from '@/shared/api/http';
+import { useI18n } from '@/shared/i18n';
 import { useToast } from '@/shared/ui';
 import { orderKeys } from '@/features/orders';
 import { TERMS, termsVersion } from '@/features/terms';
@@ -59,6 +60,42 @@ export function useDeleteDraft() {
     onError: e => toast.show(getErrorMessage(e), 'error'),
     // Lỗi cũng tải lại: nháp có thể vừa được in ở nơi khác (DRAFT_CHANGED).
     onSettled: () => void qc.invalidateQueries({ queryKey: draftKeys.all })
+  });
+}
+
+/**
+ * In & cấp bill nhiều đơn nháp 1 lần (19/11/2026, khách tạo 3-4 đơn rồi in luôn): cấp lần lượt từng đơn qua cùng API 1 đơn,
+ * đơn lỗi thì bỏ qua và báo 1 lần cuối cùng; trả danh sách mã bill đã cấp để mở 1 bản in gộp.
+ */
+export function usePrintDrafts() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { t } = useI18n();
+  return useMutation({
+    mutationFn: async (ids: readonly string[]) => {
+      const bills: string[] = [];
+      const errors: string[] = [];
+      for (const id of ids) {
+        try {
+          const res = await http.post<{ message: string; billCode: string }>(`/drafts/${encodeURIComponent(id)}/print`, {
+            acceptTerms: true,
+            termsVersion: termsVersion(TERMS)
+          });
+          if (res.billCode) bills.push(res.billCode);
+        } catch (e) {
+          errors.push(getErrorMessage(e));
+        }
+      }
+      return { bills, errors };
+    },
+    onSuccess: ({ bills, errors }) => {
+      if (bills.length) toast.show(t('Đã cấp {n} mã bill: {bills}', { n: bills.length, bills: bills.join(', ') }), 'success');
+      if (errors.length) toast.show(t('{n} đơn chưa in được: {reason}', { n: errors.length, reason: errors[0] ?? '' }), 'error');
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: draftKeys.all });
+      void qc.invalidateQueries({ queryKey: orderKeys.all });
+    }
   });
 }
 

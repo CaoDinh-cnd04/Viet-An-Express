@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -56,13 +57,22 @@ internal static class WebApiSetup
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             o.OnRejected = async (context, ct) =>
             {
+                // Báo trình duyệt đợi bao lâu (giây còn lại của cửa sổ 1 phút) — frontend đọc để thử lại làm mới phiên.
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                    context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                 var problem = ProblemDetailsMapper.Create(context.HttpContext, StatusCodes.Status429TooManyRequests,
                     "TOO_MANY_REQUESTS", "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút");
                 await context.HttpContext.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, "application/problem+json", ct);
             };
-            o.AddPolicy(RateLimitPolicies.Login, http => FixedWindowByIp(http, permitLimit: 10));
+            // Văn phòng chung 1 IP (12/11/2026): trước 10 / phút chung mọi cửa kể cả làm mới phiên → 10 người đăng nhập cùng lúc là kẹt,
+            // văn phòng ~50 người đang dùng thì refresh bị 429 và văng ra. Nay tách 3 quota; chặn theo tài khoản ở LoginAttemptGuard / OtpStore.
+            o.AddPolicy(RateLimitPolicies.Login, http => FixedWindowByIp(http, permitLimit: 60));
+            o.AddPolicy(RateLimitPolicies.Otp, http => FixedWindowByIp(http, permitLimit: 60));
+            o.AddPolicy(RateLimitPolicies.Refresh, http => FixedWindowByIp(http, permitLimit: 300));
             o.AddPolicy(RateLimitPolicies.PublicTracking, http => FixedWindowByIp(http, permitLimit: 30));
             o.AddPolicy(RateLimitPolicies.PublicContact, http => FixedWindowByIp(http, permitLimit: 3));
+            // Ảnh công khai: trang MyTracking tải logo + nền + vài banner — 600 / phút / IP vẫn dư cho cả văn phòng chung 1 IP.
+            o.AddPolicy(RateLimitPolicies.PublicImages, http => FixedWindowByIp(http, permitLimit: 600));
         });
 
         var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -70,7 +80,9 @@ internal static class WebApiSetup
             .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
-            .AllowCredentials()));
+            .AllowCredentials()
+            // Web khác tên miền API: phải mở header này thì trình duyệt mới cho frontend đọc thời gian chờ sau 429.
+            .WithExposedHeaders("Retry-After")));
 
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen();

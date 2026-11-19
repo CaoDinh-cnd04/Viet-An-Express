@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button, Card, FormGrid, Icon, TextField, type TextFieldProps } from '@/shared/ui';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { sanitizePhone } from '@/shared/lib/phone';
 import { euCountryCode, isEuCountry } from '@/shared/config/eu';
-import { useAddressSuggestions, useCountries, usePostalSearch, useReceiverBook, useRecentReceivers, useRemoteAreas } from '../api';
+import { fetchRecentReceivers, useAddressSuggestions, useCountries, usePostalSearch, useReceiverBook, useRecentReceivers, useRemoteAreas } from '../api';
 import { COUNTRIES, stateRequired } from '../constants';
 import { RULES, defaultValues, type CreateOrderValues } from '@/features/order-form';
 import { useCombobox } from '../hooks/useCombobox';
@@ -14,7 +15,7 @@ import { usePostalPlaceBox } from '../hooks/usePostalPlaceBox';
 import { useFieldBinder } from '../hooks/useFieldBinder';
 import { splitAddressLines } from '../lib/address';
 import { remoteAreaCarriers } from '../lib/remote-area';
-import { receiverFields, recentReceiverQuery, recentReceiverSubtitle, type RecentReceiver } from '../lib/recent-receivers';
+import { NEW_RECEIVER_CLEARED_FIELDS, receiverFields, recentReceiverQuery, recentReceiverSubtitle, shouldOfferNewReceiver, type RecentReceiver } from '../lib/recent-receivers';
 import { addressQuery, findCountry, normalizePostal, shouldResetAddress, suggestionFields, type AddressSuggestion } from '../lib/geo';
 import { AddressPickerDialog } from './AddressPickerDialog';
 import { SectionTitle } from './SectionTitle';
@@ -34,7 +35,7 @@ interface AddressFieldExtra {
 export function ReceiverSection() {
   const bind = useFieldBinder();
   const { t } = useI18n();
-  const { control, setValue, getValues, clearErrors, setFocus, trigger } = useFormContext<CreateOrderValues>();
+  const { control, setValue, getValues, clearErrors, setFocus, trigger, watch } = useFormContext<CreateOrderValues>();
   const [addr1 = '', addr2 = '', addr3 = ''] = useWatch({ control, name: ['receiver.addr1', 'receiver.addr2', 'receiver.addr3'] });
   const [picking, setPicking] = useState(false);
   // Sổ địa chỉ = người nhận gần nhất lấy từ đơn cũ (tải khi mở hộp thoại).
@@ -93,19 +94,29 @@ export function ReceiverSection() {
    * Nước nhận ra gần nhất. Ô Nước đến nằm ở khung Hàng & dịch vụ (ServiceSection) nên theo dõi giá trị thay vì sự kiện gõ.
    * Điền sẵn bằng code (sổ địa chỉ, mở nháp, copy đơn) đặt trước giá trị này → không bị xoá nhầm địa chỉ vừa điền.
    */
+  // Khách đổi sang nước khác → xoá mã bưu chính / thành phố / tỉnh của nước cũ. CHỈ khi chính khách gõ / chọn ô Nước đến
+  // (type 'change'), không khi form nạp nháp / chép đơn / sổ địa chỉ (18/11/2026 — trước so mọi lần đổi giá trị: mở lại nháp bị mất
+  // 3 ô vì danh sách nước tải xong đổi mã "Australia" (danh sách dự phòng) → "AU", hoặc form đang giữ nước của đơn khác trước khi nạp nháp).
   const lastCountryCode = useRef<string | undefined>(undefined);
   const countryKey = country?.code;
   useEffect(() => {
-    if (shouldResetAddress(lastCountryCode.current, countryKey)) {
+    if (countryKey) lastCountryCode.current = countryKey;
+  }, [countryKey]);
+  useEffect(() => {
+    const sub = watch((values, { name, type }) => {
+      if (name !== 'receiver.country' || type !== 'change') return;
+      const next = findCountry(countryList, values.receiver?.country)?.code;
+      if (!shouldResetAddress(lastCountryCode.current, next)) return;
       const opts = { shouldDirty: true } as const;
       setValue('receiver.postal', '', opts);
       setValue('receiver.city', '', opts);
       setValue('receiver.state', '', opts);
       clearErrors(['receiver.postal', 'receiver.city', 'receiver.state']);
       setPostalQuery(null);
-    }
-    if (countryKey) lastCountryCode.current = countryKey;
-  }, [countryKey, setValue, clearErrors]);
+      lastCountryCode.current = next;
+    });
+    return () => sub.unsubscribe();
+  }, [watch, countryList, setValue, clearErrors]);
 
   const postalHint = country && postalQuery && !postal.isFetching && postal.data?.length === 0
     ? 'Không tìm thấy mã này — vui lòng tự nhập thành phố, tỉnh / bang'
@@ -121,12 +132,14 @@ export function ReceiverSection() {
     setPostalQuery(null);
     lastCountryCode.current = undefined;
     pickedPostal.current = null;
+    companyOwner.current = '';
   };
 
   /** Chọn 1 người nhận cũ (ô gợi ý tên công ty hoặc sổ địa chỉ) → điền lại toàn bộ thông tin người nhận. */
   const applyReceiver = (r: RecentReceiver) => {
     const opts = { shouldDirty: true, shouldValidate: true } as const;
     receiverFields(r).forEach(([field, value]) => setValue(`receiver.${field}`, value, opts));
+    companyOwner.current = r.company?.trim() ?? '';
     // Nước đổi theo người nhận đã chọn: thành phố / mã bưu chính lấy từ đơn cũ, không để tra mã ghi đè.
     lastCountryCode.current = findCountry(countryList, r.country ?? '')?.code ?? lastCountryCode.current;
     pickedPostal.current = normalizePostal(r.postalCode ?? '');
@@ -197,6 +210,32 @@ export function ReceiverSection() {
     applyReceiver(r);
   });
 
+  // ---------- Đổi sang người nhận mới (vd chép đơn cũ rồi gõ tên khác, 12/11/2026) ----------
+  // Tên công ty mà các ô còn lại đang thuộc về: ghi lúc vào ô, khi chọn người nhận cũ, khi xóa. Rời ô với tên mới không có
+  // trong người nhận cũ → hỏi xóa liên hệ / địa chỉ cũ (giữ nước đến vì nước quyết định dịch vụ / hub đã chọn).
+  const queryClient = useQueryClient();
+  const companyOwner = useRef('');
+  const onCompanyBlur = async () => {
+    companyBox.close();
+    const previous = companyOwner.current;
+    const next = getValues('receiver.company') ?? '';
+    const receiver = getValues('receiver');
+    if (!shouldOfferNewReceiver(previous, next, receiver, [])) return;
+    const query = recentReceiverQuery(next);
+    const matches = query ? await fetchRecentReceivers(queryClient, query).catch(() => []) : [];
+    if (!shouldOfferNewReceiver(previous, next, getValues('receiver'), matches)) return;
+    if (!window.confirm(t('Người nhận mới "{name}" chưa có trong người nhận cũ. Xóa liên hệ, điện thoại, địa chỉ của người nhận cũ để nhập lại? (Nước đến giữ nguyên)', { name: next.trim() }))) {
+      companyOwner.current = next;
+      return;
+    }
+    const opts = { shouldDirty: true } as const;
+    NEW_RECEIVER_CLEARED_FIELDS.forEach(field => setValue(`receiver.${field}`, '', opts));
+    clearErrors(NEW_RECEIVER_CLEARED_FIELDS.map(field => `receiver.${field}` as const));
+    setPostalQuery(null);
+    pickedPostal.current = null;
+    companyOwner.current = next;
+  };
+
   return (
     <Card accent
       title={<SectionTitle plain icon="mapPin" title="Thông tin người nhận" />}
@@ -219,12 +258,13 @@ export function ReceiverSection() {
             label="Tên công ty"
             required
             {...companyBox.inputProps}
+            onFocus={() => { companyOwner.current = getValues('receiver.company') ?? ''; }}
             {...bind('receiver.company', {
               onChange: () => {
                 scheduleCompany(recentReceiverQuery(getValues('receiver.company')));
                 companyBox.onType();
               },
-              onBlur: companyBox.close
+              onBlur: () => void onCompanyBlur()
             })}
           />
           {companyBox.visible.length > 0 && (

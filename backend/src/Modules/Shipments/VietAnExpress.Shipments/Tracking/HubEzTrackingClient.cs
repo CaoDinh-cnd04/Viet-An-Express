@@ -10,8 +10,8 @@ namespace VietAnExpress.Shipments.Tracking;
 
 internal interface IHubEzTracking
 {
-    /// <summary>Đơn thuộc hub đi HUB-EZ (theo cấu hình) và có mã hãng để tra.</summary>
-    bool Handles(string? serviceName, string? billConnect);
+    /// <summary>Mã tra HUB-EZ của 1 đơn (đại lý LINEX ở dbo.Orders, hoặc hub cấu hình); null = không đi HUB-EZ / HUB-EZ tắt.</summary>
+    string? CodeFor(OrderTrack? legacy, string? serviceName, string? billConnect);
 
     /// <summary>Hành trình theo mã HUB-EZ; mã không có / HUB-EZ lỗi thì không có trong kết quả (không ném lỗi).</summary>
     Task<IReadOnlyDictionary<string, HubEzTrack>> TrackAsync(IReadOnlyCollection<string> hawbNumbers, CancellationToken cancellationToken);
@@ -23,13 +23,18 @@ internal sealed class HubEzTrackingClient(
     /// <summary>HUB-EZ không ghi hạn token; giữ tối đa chừng này, gặp unAuthorizedRequest thì đăng nhập lại.</summary>
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(6);
     private const string TokenKey = "hubez:token";
-    /// <summary>Số mã mỗi lần gọi (tra cứu công khai tối đa 10 mã).</summary>
-    private const int BatchSize = 30;
+    /// <summary>
+    /// Số mã hỏi HUB-EZ cùng lúc. Mỗi mã 1 request riêng (17/11/2026): trước gửi cả lô 1 request — tra 10 mã HUB-EZ trả 6–8 giây,
+    /// lần đầu (kèm đăng nhập) quá timeout thì mọi bill LINEX trong lần tra mất hành trình, tra lại mới đúng.
+    /// </summary>
+    private const int Parallel = 5;
+    /// <summary>Lần đầu nhiều request song song cùng thiếu token → chỉ 1 request đăng nhập.</summary>
+    private static readonly SemaphoreSlim TokenLock = new(1, 1);
 
     private bool Enabled => options.Value.UserName.Trim().Length > 0 && options.Value.Password.Length > 0;
 
-    public bool Handles(string? serviceName, string? billConnect) =>
-        Enabled && !string.IsNullOrWhiteSpace(billConnect) && HubEzHubs.Matches(serviceName, options.Value.Hubs);
+    public string? CodeFor(OrderTrack? legacy, string? serviceName, string? billConnect) =>
+        Enabled ? HubEzHubs.Code(legacy, HubEzHubs.SupplierIds(options.Value.SupplierIds), serviceName, billConnect, options.Value.Hubs) : null;
 
     public async Task<IReadOnlyDictionary<string, HubEzTrack>> TrackAsync(IReadOnlyCollection<string> hawbNumbers, CancellationToken cancellationToken)
     {
@@ -39,29 +44,45 @@ internal sealed class HubEzTrackingClient(
         foreach (var hawb in hawbNumbers.Select(h => h.Trim()).Where(h => h.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (cache.TryGetValue(TrackKey(hawb), out HubEzTrack? hit) && hit is not null) result[hawb] = hit;
-            else missing.Add(hawb);
+            else if (!cache.TryGetValue(NoneKey(hawb), out _)) missing.Add(hawb);
         }
 
-        foreach (var batch in missing.Chunk(BatchSize))
-        {
-            var fetched = await FetchAsync(batch, cancellationToken);
-            foreach (var track in fetched)
+        if (missing.Count == 0) return result;
+        // Mỗi mã 1 request, song song: mã chậm / lỗi không kéo theo mã khác. Lỗi nhanh (mạng chập chờn) thì thử lại mã đó 1 lần;
+        // quá giờ thì thôi (18/11/2026 — trước thử lại cả khi quá giờ, HUB-EZ chậm thì người xem chờ 2 × TimeoutSeconds).
+        var fetched = new System.Collections.Concurrent.ConcurrentBag<HubEzTrack>();
+        await System.Threading.Tasks.Parallel.ForEachAsync(missing,
+            new ParallelOptions { MaxDegreeOfParallelism = Parallel, CancellationToken = cancellationToken },
+            async (hawb, ct) =>
             {
-                cache.Set(TrackKey(track.HawbNumber), track, TimeSpan.FromMinutes(options.Value.CacheMinutes));
-                result[track.HawbNumber] = track;
-            }
+                var (tracks, timedOut) = await FetchAsync([hawb], ct);
+                if (tracks is null && !timedOut) (tracks, _) = await FetchAsync([hawb], ct);
+                if (tracks is null) return;
+                // HUB-EZ trả lời nhưng chưa có mã này (bill mới bàn giao…): nhớ 5 phút, không hỏi lại mỗi lần có người mở xem (18/11/2026).
+                if (!tracks.Any(t => string.Equals(t.HawbNumber, hawb, StringComparison.OrdinalIgnoreCase)))
+                    cache.Set(NoneKey(hawb), true, NoneLifetime);
+                foreach (var track in tracks) fetched.Add(track);
+            });
+        foreach (var track in fetched)
+        {
+            cache.Set(TrackKey(track.HawbNumber), track, TimeSpan.FromMinutes(options.Value.CacheMinutes));
+            result[track.HawbNumber] = track;
         }
         return result;
     }
 
-    private async Task<IReadOnlyList<HubEzTrack>> FetchAsync(string[] hawbs, CancellationToken ct)
+    /// <summary>
+    /// Tracks null = gọi HUB-EZ lỗi (mất mạng, quá giờ, HTTP lỗi) — khác với rỗng = HUB-EZ không có mã.
+    /// TimedOut = lỗi do quá <see cref="HubEzOptions.TimeoutSeconds"/> (không thử lại).
+    /// </summary>
+    private async Task<(IReadOnlyList<HubEzTrack>? Tracks, bool TimedOut)> FetchAsync(string[] hawbs, CancellationToken ct)
     {
         try
         {
             for (var attempt = 1; attempt <= 2; attempt++)
             {
                 var token = await TokenAsync(forceNew: attempt > 1, ct);
-                if (token is null) return [];
+                if (token is null) return (null, false);
                 using var request = new HttpRequestMessage(HttpMethod.Post, "api/services/app/hawb/ApiGetHawbTracking") { Content = JsonContent.Create(hawbs) };
                 request.Headers.Authorization = new("Bearer", token);
                 using var response = await http.SendAsync(request, ct);
@@ -75,23 +96,39 @@ internal sealed class HubEzTrackingClient(
                 if (!response.IsSuccessStatusCode)
                 {
                     logger.LogWarning("HUB-EZ tracking trả HTTP {Status}", (int)response.StatusCode);
-                    return [];
+                    return (null, false);
                 }
-                return HubEzParser.Tracks(doc);
+                return (HubEzParser.Tracks(doc), false);
             }
             logger.LogWarning("HUB-EZ từ chối token sau khi đăng nhập lại");
-            return [];
+            return (null, false);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogWarning(e, "Không gọi được HUB-EZ tracking cho {Count} mã", hawbs.Length);
-            return [];
+            if (ct.IsCancellationRequested) throw;
+            logger.LogWarning(e, "Không gọi được HUB-EZ tracking cho mã {Hawb}", string.Join(",", hawbs));
+            return (null, e is TaskCanceledException);
         }
     }
 
     private async Task<string?> TokenAsync(bool forceNew, CancellationToken ct)
     {
         if (!forceNew && cache.TryGetValue(TokenKey, out string? cached) && !string.IsNullOrEmpty(cached)) return cached;
+        await TokenLock.WaitAsync(ct);
+        try
+        {
+            // Request khác vừa đăng nhập xong trong lúc chờ → dùng luôn token đó.
+            if (!forceNew && cache.TryGetValue(TokenKey, out cached) && !string.IsNullOrEmpty(cached)) return cached;
+            return await LoginAsync(ct);
+        }
+        finally
+        {
+            TokenLock.Release();
+        }
+    }
+
+    private async Task<string?> LoginAsync(CancellationToken ct)
+    {
         var o = options.Value;
         using var response = await http.PostAsJsonAsync("api/account/Authenticate",
             new { UsernameOrEmailAddress = o.UserName.Trim(), o.Password }, ct);
@@ -108,4 +145,9 @@ internal sealed class HubEzTrackingClient(
     }
 
     private static string TrackKey(string hawb) => $"hubez:track:{hawb.ToUpperInvariant()}";
+
+    /// <summary>HUB-EZ đã trả lời "không có mã này" — không hỏi lại trong <see cref="NoneLifetime"/>.</summary>
+    private static string NoneKey(string hawb) => $"hubez:none:{hawb.ToUpperInvariant()}";
+
+    private static readonly TimeSpan NoneLifetime = TimeSpan.FromMinutes(5);
 }

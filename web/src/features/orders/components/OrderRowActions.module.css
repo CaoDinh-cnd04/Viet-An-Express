@@ -81,3 +81,13 @@
   outline: 2px solid var(--color-print-doc);
   outline-offset: 1px;
 }
+
+/* Nút xóa / yêu cầu xóa đơn (12/11/2026) — màu cảnh báo khi rê chuột */
+.toolDanger:hover {
+  background: var(--color-danger);
+  color: var(--color-on-hero);
+}
+
+.toolDanger:focus-visible {
+  outline-color: var(--color-danger);
+}

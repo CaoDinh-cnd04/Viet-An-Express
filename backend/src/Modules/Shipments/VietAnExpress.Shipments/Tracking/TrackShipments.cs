@@ -40,24 +40,28 @@ internal sealed class TrackShipmentsHandler(
         var today = VietnamTime.ToVietnam(clock.GetUtcNow()).Date;
         var matched = bills.Select(bill => (Bill: bill, Row: rows.FirstOrDefault(r => LegacyTrackingMapper.Matches(r, bill)))).ToList();
 
-        // Đơn đi HUB-EZ: lấy hành trình HUB-EZ 1 lần cho mọi mã hãng (HUB-EZ lỗi → chỉ hành trình cũ).
-        var hawbs = matched.Where(m => m.Row is not null && hubEz.Handles(m.Row.ServiceName, m.Row.BillConnect))
-            .Select(m => m.Row!.BillConnect!.Trim()).ToList();
-        var tracks = hawbs.Count == 0 ? new Dictionary<string, HubEzTrack>() : await hubEz.TrackAsync(hawbs, ct);
-
         // Vận đơn đã khai thác: ngày gửi + hành trình ở dbo.Orders / dbo.Order_Tracking như trang tracking cũ.
         var numbers = matched.Select(m => m.Row?.OrderNumber?.ToString(CultureInfo.InvariantCulture) ?? m.Bill).ToList();
         var orders = await orderTracking.FindAsync(numbers, ct);
         OrderTrack? LegacyOf(LegacyOrder row) =>
             row.OrderNumber is { } n ? orders.GetValueOrDefault(n.ToString(CultureInfo.InvariantCulture)) : null;
 
-        return matched.Select(m => m.Row is { } row
-                ? LegacyTrackingMapper.ToResult(m.Bill, row, today,
-                    row.BillConnect is { } connect ? tracks.GetValueOrDefault(connect.Trim()) : null, LegacyOf(row))
-                // Không có dòng MaVanDon: tìm ở dbo.Orders (trang MyTracking chỉ nhận đơn của đúng khách).
-                : orders.GetValueOrDefault(m.Bill) is { } order && (owner is null || order.CustomerId == owner)
-                    ? LegacyTrackingMapper.FromOrder(m.Bill, order)
-                    : new PublicTrackResultDto(m.Bill, Found: false))
+        // Đơn đi HUB-EZ (đại lý LINEX ở dbo.Orders, hoặc hub cấu hình): lấy hành trình HUB-EZ 1 lần cho mọi mã (HUB-EZ lỗi → chỉ hành trình cũ).
+        var codes = matched.Select(m => m.Row is { } row ? hubEz.CodeFor(LegacyOf(row), row.ServiceName, row.BillConnect)
+            : hubEz.CodeFor(orders.GetValueOrDefault(m.Bill), null, null)).ToList();
+        var wanted = codes.OfType<string>().ToList();
+        var tracks = wanted.Count == 0 ? new Dictionary<string, HubEzTrack>() : await hubEz.TrackAsync(wanted, ct);
+
+        return matched.Select((m, i) =>
+            {
+                var track = codes[i] is { } code ? tracks.GetValueOrDefault(code) : null;
+                return m.Row is { } row
+                    ? LegacyTrackingMapper.ToResult(m.Bill, row, today, track, LegacyOf(row))
+                    // Không có dòng MaVanDon: tìm ở dbo.Orders (trang MyTracking chỉ nhận đơn của đúng khách).
+                    : orders.GetValueOrDefault(m.Bill) is { } order && (owner is null || order.CustomerId == owner)
+                        ? LegacyTrackingMapper.FromOrder(m.Bill, order, track)
+                        : new PublicTrackResultDto(m.Bill, Found: false);
+            })
             .ToList();
     }
 }

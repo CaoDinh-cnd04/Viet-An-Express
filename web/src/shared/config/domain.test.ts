@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARRIER_HUBS, CARRIERS, carriersFor, defaultHub, hubLabel, hubOptions, hubsFor, stateRequired, toServiceCatalog } from './domain';
+import { CARRIER_HUBS, CARRIERS, carriersFor, defaultHub, hubCountries, hubLabel, hubOptions, hubsFor, stateRequired, toServiceCatalog, vaTrackingLink } from './domain';
 
 describe('hãng / hub', () => {
   it('đủ 8 hãng theo hệ thống cũ, giá trị hub dạng "Hãng - Hub"', () => {
@@ -32,6 +32,21 @@ describe('hub theo nước đến (bảng CS điền + nước hãng không ph�
     ]);
     expect(hubsFor('Chuyên tuyến', 'de')).toEqual(['Chuyên tuyến - EU', 'Chuyên tuyến - VA']);
     expect(hubsFor('Chuyên tuyến', 'BR')).toEqual(['Chuyên tuyến - VA']);
+  });
+
+  it('hub mới chưa khai: lấy nước theo hub cùng tên gốc (bỏ phần trong ngoặc); không khớp thì đi mọi nước', () => {
+    expect(hubCountries('Chuyên tuyến', 'UK (Express)')).toEqual(['GB']);
+    expect(hubCountries('Chuyên tuyến', 'singapore  (Hàng nhẹ)')).toEqual(['SG']);
+    expect(hubCountries('Chuyên tuyến', 'Mexico (Mới)')).toBe('*');
+    expect(hubCountries('DHL', 'UK (Express)')).toBe('*'); // không mượn bảng của hãng khác
+    const catalog = { 'Chuyên tuyến': ['Chuyên tuyến - UK', 'Chuyên tuyến - UK (Express)', 'Chuyên tuyến - Mexico (Mới)'] };
+    expect(hubsFor('Chuyên tuyến', 'GB', catalog)).toEqual(['Chuyên tuyến - UK', 'Chuyên tuyến - UK (Express)', 'Chuyên tuyến - Mexico (Mới)']);
+    expect(hubsFor('Chuyên tuyến', 'US', catalog)).toEqual(['Chuyên tuyến - Mexico (Mới)']);
+  });
+
+  it('Singapore (Tiết Kiệm) chỉ hiện khi nước đến là Singapore', () => {
+    expect(hubsFor('Chuyên tuyến', 'SG')).toContain('Chuyên tuyến - Singapore (Tiết Kiệm)');
+    expect(hubsFor('Chuyên tuyến', 'US')).not.toContain('Chuyên tuyến - Singapore (Tiết Kiệm)');
   });
 
   it('UPS Dubai / Aramex Dubai theo danh sách nước; hãng đi mọi nước vẫn ẩn nước không phục vụ', () => {
@@ -79,5 +94,13 @@ describe('danh mục dịch vụ từ bảng hệ thống cũ (GET /services/hub
   it('chưa đọc được danh mục (rỗng / lỗi) thì dùng danh sách dự phòng', () => {
     expect(toServiceCatalog([])).toBe(CARRIER_HUBS);
     expect(toServiceCatalog(undefined)).toBe(CARRIER_HUBS);
+  });
+});
+
+describe('link VA Track', () => {
+  it('trỏ về trang /tracking của portal, không còn trang cũ TrackingResult.aspx', () => {
+    expect(vaTrackingLink('6188712', 'https://beta.vietanexpress.com.vn')).toBe('https://beta.vietanexpress.com.vn/tracking/6188712');
+    expect(vaTrackingLink(' 6188712 ', 'https://portal.test')).toBe('https://portal.test/tracking/6188712');
+    expect(vaTrackingLink('{MA_BILL}', 'https://portal.test')).toBe('https://portal.test/tracking/%7BMA_BILL%7D');
   });
 });

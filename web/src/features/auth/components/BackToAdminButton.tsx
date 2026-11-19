@@ -6,7 +6,7 @@ import { MANAGED_ORDERS_PATH } from '../lib/session';
 
 /**
  * Nhân viên Việt An đang làm cho 1 khách → "Về trang quản trị": bỏ khách đang chọn (POST /auth/vietan/act-as `customerId: 0`),
- * về phiên chưa gắn khách — chỉ còn Đơn khách phụ trách, Hỗ trợ & góp ý, Chọn khách; không có tạo đơn / book bill (đỡ nhầm khách).
+ * về phiên chưa gắn khách — chỉ còn Đơn các khách hàng, Hỗ trợ & góp ý, Chọn khách; không có tạo đơn / book bill (đỡ nhầm khách).
  */
 export function BackToAdminButton() {
   const { t } = useI18n();

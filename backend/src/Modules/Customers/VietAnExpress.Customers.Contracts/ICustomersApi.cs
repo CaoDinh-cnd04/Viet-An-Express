@@ -40,8 +40,17 @@ public interface ICustomersApi
     /// <summary>Nhân viên Việt An còn hoạt động theo USERS.ID; null = không còn / đã khóa.</summary>
     Task<VietAnUserLogin?> GetVietAnUserAsync(int userId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Ghi email nhận mã OTP vào USERS.EMAIL1 — chỉ khi dòng chưa có email hợp lệ (nhân viên tự điền lần đầu đăng nhập portal, 16/11/2026).
+    /// false = không ghi (không có nhân viên / đã có email).
+    /// </summary>
+    Task<bool> SetVietAnUserEmailAsync(int userId, string email, CancellationToken cancellationToken = default);
+
     /// <summary>Tên đăng nhập nhân viên Việt An (USERS.USER_NAME) theo USERS.ID — vd cột "Người tạo" (MaVanDon.CreateUser). Bỏ id không có.</summary>
     Task<IReadOnlyDictionary<int, string>> GetVietAnUserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Nhân viên kinh doanh in trên chứng từ: TCustomer.Staff_ID → USERS, như proc in bill hệ thống cũ. Bỏ khách không có nhân viên.</summary>
+    Task<IReadOnlyDictionary<long, CustomerSalesName>> GetSalesNamesAsync(IReadOnlyCollection<long> customerIds, CancellationToken cancellationToken = default);
 
     /// <summary>Tên đăng nhập tài khoản con (TCustomer_NguoiLienLac.TinhCach) theo ID — vd MaVanDon.Customer_Staff_ID. Bỏ id không có tên đăng nhập.</summary>
     Task<IReadOnlyDictionary<long, string>> GetContactLoginNamesAsync(IReadOnlyCollection<long> contactIds, CancellationToken cancellationToken = default);
@@ -88,6 +97,8 @@ public sealed record VietAnUserLogin(int Id, string UserName, string FullName, b
 /// Thông tin khách đủ dùng cho module khác. <see cref="IsNew"/> = khách mới nhân viên Việt An tạo trên portal, CS chưa hoàn thiện
 /// (TCustomer.CustomerSource = "Portal - Khách mới") — người gửi sửa được, lưu đơn thì ghi người gửi vào hồ sơ.
 /// <see cref="ManagerPending"/> = khách mới chưa được quản trị / CS gán người phụ trách (Staff_ID còn là người tạo).
+/// <see cref="SalesPending"/> = chưa gán và người tạo không phải sale → phải gán NV kinh doanh trước khi cấp bill;
+/// <see cref="ManagerId"/> / <see cref="ManagerName"/> = người đã được gán phụ trách khách mới (chỉ <c>GetByIdAsync</c> tính 3 trường này).
 /// <see cref="Id"/> = CustomerID, cũng là CustomerID trong dbo.MaVanDon.</summary>
 public sealed record CustomerSummary(
     long Id,
@@ -101,8 +112,14 @@ public sealed record CustomerSummary(
     string? InvoiceName = null,
     string? LoginUserName = null,
     bool IsNew = false,
-    bool ManagerPending = false)
+    bool ManagerPending = false,
+    bool SalesPending = false,
+    int? ManagerId = null,
+    string? ManagerName = null)
 {
     /// <summary>Tên công ty trên trang MyTracking: TCustomer.InvoiceCustomerName, trống thì dùng CustomerName.</summary>
     public string TrackingName => string.IsNullOrWhiteSpace(InvoiceName) ? CompanyName : InvoiceName.Trim();
 }
+
+/// <summary>Tên nhân viên kinh doanh của khách: <paramref name="FullName"/> = FIRST_NAME + LAST_NAME (bill), <paramref name="LastName"/> = tên ngắn shipping mark: LAST_NAME, trống thì FIRST_NAME, chỉ là phần trong ngoặc thì FIRST_NAME + LAST_NAME (19/11/2026).</summary>
+public sealed record CustomerSalesName(string FullName, string? LastName);

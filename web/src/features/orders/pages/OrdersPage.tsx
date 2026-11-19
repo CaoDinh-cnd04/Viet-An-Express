@@ -2,35 +2,52 @@ import { useCallback, useMemo, useState } from 'react';
 import { useI18n } from '@/shared/i18n';
 import { Button, Card, EmptyState, Pagination } from '@/shared/ui';
 import { useOrders } from '../api';
-import { NewSupportRequestDialog } from '@/features/support';
+import { DELETE_REQUEST_TOPIC, NewSupportRequestDialog } from '@/features/support';
+import { PERMISSIONS, useCan } from '@/features/auth';
+import { DeleteOrderDialog } from '../components/DeleteOrderDialog';
 import { OrderDrawer } from '../components/OrderDrawer';
-import { OrderPhotosDialog } from '../components/OrderPhotosDialog';
 import { OrderFilterBar } from '../components/OrderFilterBar';
 import { OrderOverview } from '../components/OrderOverview';
 import { OrderSummaryBar, PageSizeSelect } from '../components/OrderSummaryBar';
 import { OrdersTable } from '../components/OrdersTable';
 import { useOrderFilters } from '../hooks/useOrderFilters';
-import { useExportOrders, usePrintDocuments } from '../mutations';
-import { useOrdersSource } from '../source';
+import { useDeleteOrder, useExportOrders, usePrintDocuments, useRestoreOrder } from '../mutations';
+import { useOrdersDeleted, useOrdersSource } from '../source';
 import type { Order, OrderActions, OrderSortField } from '../types';
 import styles from './OrdersPage.module.css';
 
 /**
  * "Đơn hàng của tôi". Bọc trong OrdersSourceContext = 'managed' (ManagedOrdersPage) thì thành trang đơn mọi khách
  * nhân viên Việt An phụ trách: cùng giao diện, không báo sự cố (tạo / copy đơn vẫn chọn khách như cũ).
+ * Bọc trong OrdersDeletedContext = true (DeletedOrdersPage, 12/11/2026) thì thành mục "Đơn đã xóa": không ô trạng thái,
+ * không in / xuất; nhân viên Việt An khôi phục, khách gửi hỗ trợ.
+ * Đơn chưa đi: nhân viên Việt An xóa (nhập lý do), khách gửi yêu cầu xóa đơn cho CS (hộp gửi yêu cầu, chủ đề "Yêu cầu xóa đơn").
  */
 export default function OrdersPage() {
   const { t } = useI18n();
   const managed = useOrdersSource() === 'managed';
+  const deleted = useOrdersDeleted();
+  const staff = useCan()(PERMISSIONS.managedOrders);
+  const deleteOrder = useDeleteOrder();
+  const restoreOrder = useRestoreOrder();
   const print = usePrintDocuments();
   const exportOrders = useExportOrders();
   const { filters, update, reset } = useOrderFilters();
   const { data, isFetching, isError, refetch } = useOrders(filters);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openOrder, setOpenOrder] = useState<Order | null>(null);
-  const [photoOrder, setPhotoOrder] = useState<Order | null>(null);
-  const [issueOrder, setIssueOrder] = useState<Order | null>(null);
-  const actions = useMemo<OrderActions>(() => ({ onOpen: setOpenOrder, onPhotos: setPhotoOrder, onReportIssue: setIssueOrder }), []);
+  // Hộp gửi yêu cầu cho CS: báo sự cố / hỗ trợ (topic trống) hoặc khách yêu cầu xóa đơn chưa đi.
+  const [issue, setIssue] = useState<{ order: Order; topic?: string } | null>(null);
+  const [toDelete, setToDelete] = useState<Order | null>(null);
+  const { mutate: restore } = restoreOrder;
+  const actions = useMemo<OrderActions>(() => ({
+    onOpen: setOpenOrder,
+    onReportIssue: order => setIssue({ order }),
+    onDelete: order => (staff ? setToDelete(order) : setIssue({ order, topic: DELETE_REQUEST_TOPIC })),
+    onRestore: order => {
+      if (window.confirm(t('Khôi phục đơn {bill}? Đơn sẽ quay lại Đơn hàng của tôi với số bill cũ.', { bill: order.bill }))) restore(order.bill, { onSuccess: () => setOpenOrder(null) });
+    }
+  }), [staff, restore, t]);
 
   const items = data?.items ?? [];
   const summary = data?.summary;
@@ -59,6 +76,13 @@ export default function OrdersPage() {
     <>
 
       {/* Ô trạng thái + dòng tổng trên nền trang; khung riêng bên dưới: bộ lọc + Xóa lọc + In nhiều bill + Xuất bảng kê */}
+      {deleted ? (
+        <p className={styles.deletedNote}>
+          {t(staff
+            ? 'Đơn chưa đi đã bị xóa — vẫn lưu trong hệ thống. Bấm biểu tượng khôi phục để đưa đơn về lại danh sách với số bill cũ.'
+            : 'Đơn đã bị xóa theo yêu cầu — vẫn lưu trong hệ thống. Có thể copy để tạo đơn mới, hoặc gửi hỗ trợ nếu cần khôi phục.')}
+        </p>
+      ) : (
       <OrderOverview
         status={filters.status}
         onStatusChange={status => update({ status })}
@@ -67,13 +91,14 @@ export default function OrdersPage() {
         totalWeight={summary?.totalWeight ?? 0}
         totalRows={data?.total ?? 0}
       />
+      )}
 
       <div className={styles.panel}>
         <OrderFilterBar
           filters={filters}
           onChange={update}
           onReset={reset}
-          actions={
+          actions={deleted ? undefined : (
             <OrderSummaryBar
               selectedCount={selected.size}
               pageCount={items.length}
@@ -82,7 +107,7 @@ export default function OrdersPage() {
               onExport={scope => exportOrders.mutate({ filters, scope })}
               exporting={exportOrders.isPending}
             />
-          }
+          )}
         />
       </div>
 
@@ -120,9 +145,16 @@ export default function OrdersPage() {
       </Card>
 
       <OrderDrawer order={openOrder} onClose={closeDrawer} actions={actions} />
-      <OrderPhotosDialog order={photoOrder} onClose={() => setPhotoOrder(null)} />
-      {issueOrder && !managed && (
-        <NewSupportRequestDialog open preset={{ kind: 'ho_tro', bill: issueOrder.bill }} onClose={() => setIssueOrder(null)} />
+      {issue && !managed && (
+        <NewSupportRequestDialog open preset={{ kind: 'ho_tro', bill: issue.order.bill, topic: issue.topic }} onClose={() => setIssue(null)} />
+      )}
+      {toDelete && (
+        <DeleteOrderDialog
+          order={toDelete}
+          busy={deleteOrder.isPending}
+          onCancel={() => setToDelete(null)}
+          onConfirm={reason => deleteOrder.mutate({ bill: toDelete.bill, reason }, { onSuccess: () => { setToDelete(null); setOpenOrder(null); } })}
+        />
       )}
     </>
   );

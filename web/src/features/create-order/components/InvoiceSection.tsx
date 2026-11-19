@@ -5,9 +5,10 @@ import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { Button, Card, Icon, Notice, SelectField, TextField } from '@/shared/ui';
 import { CURRENCIES, DUTY_TERMS } from '../constants';
-import { EXPORT_TYPES, RULES, invoiceTotal, lineTotal, copyPreviousPackage, invoicePackageCount, packageGroups, syncPackageItems, emptyInvoiceItem, writeInvoiceItems, type CreateOrderValues } from '@/features/order-form';
+import { DUTY_TERMS_ENABLED, EXPORT_OTHER_MAX, EXPORT_TYPES, OTHER_EXPORT_TYPE, RULES, invoiceTotal, lineTotal, copyPreviousPackage, invoicePackageCount, packageGroups, syncPackageItems, emptyInvoiceItem, writeInvoiceItems, type CreateOrderValues } from '@/features/order-form';
 import { useFieldBinder } from '../hooks/useFieldBinder';
 import { InvoicePaste } from './InvoicePaste';
+import { ResetButton } from './ResetButton';
 import { SectionTitle } from './SectionTitle';
 import { UnitCell } from './UnitCell';
 import { decimalField, onCellArrows } from '../hooks/cellNavigation';
@@ -42,6 +43,9 @@ export function InvoiceSection() {
   const addPasted = (list: ReturnType<typeof emptyInvoiceItem>[], pkg: number) =>
     replace(writeInvoiceItems(getValues('invoice.items') ?? [], list, 'append', perPackage ? Math.min(pkg, count) : undefined));
   const exportType = useWatch({ control, name: 'invoice.exportType' });
+  const otherExport = exportType === OTHER_EXPORT_TYPE;
+  // Bỏ qua invoice — nhân viên Việt An khai hộ (12/11/2026): ẩn bảng mặt hàng, vẫn in & cấp bill được.
+  const byVietAn = useWatch({ control, name: 'invoice.byVietAn' }) === true;
   const exportTypes = [...EXPORT_TYPES, ...(exportType && !EXPORT_TYPES.some(o => o.value === exportType) ? [{ value: exportType, label: exportType }] : [])];
   const currencies = CURRENCIES.some(c => c === currency) || !currency ? CURRENCIES : [...CURRENCIES, currency];
   const fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
@@ -74,25 +78,25 @@ export function InvoiceSection() {
   // 1 dòng mặt hàng: `no` = số thứ tự hiển thị (trong kiện khi khai riêng từng kiện); `removable` = còn dòng khác thì cho xóa.
   const row = (i: number, no: number, removable: boolean) => (
     <tr key={fields[i]?.id ?? i}>
-      <td className={styles.rowNo}>{no}</td>
-      <td>
+      <td className={cx(styles.rowNo, styles.rowHead)} data-label={t('Mặt hàng')}>{no}</td>
+      <td className={styles.spanAll} data-label={`${t('Mô tả hàng hóa')} *`}>
         <div className={styles.stack}>
           {area(i, 'descEn', { placeholder: t('Tên tiếng Anh'), 'aria-label': t('Tên EN mặt hàng {n}', { n: i + 1 }) })}
           {area(i, 'descVi', { placeholder: t('Tên tiếng Việt'), 'aria-label': t('Tên VN mặt hàng {n}', { n: i + 1 }) })}
           {area(i, 'manufacturer', { placeholder: t('Nhà sản xuất, địa chỉ'), 'aria-label': t('Nhà sản xuất mặt hàng {n}', { n: i + 1 }) })}
         </div>
       </td>
-      <td>{cell(i, 'origin', { 'aria-label': t('Xuất xứ mặt hàng {n}', { n: i + 1 }) })}</td>
-      <td>{cell(i, 'hs', { placeholder: '6204.43', 'aria-label': t('Mã HS mặt hàng {n}', { n: i + 1 }) })}</td>
-      <td>
+      <td data-label={t('Xuất xứ')}>{cell(i, 'origin', { 'aria-label': t('Xuất xứ mặt hàng {n}', { n: i + 1 }) })}</td>
+      <td className={styles.span4} data-label={t('Mã HS')}>{cell(i, 'hs', { placeholder: '6204.43', 'aria-label': t('Mã HS mặt hàng {n}', { n: i + 1 }) })}</td>
+      <td className={styles.span4} data-label={`${t('SL')} * / ${t('ĐVT')}`}>
         <div className={styles.qtyUnit}>
           {cell(i, 'qty', { 'aria-label': t('Số lượng mặt hàng {n}', { n: i + 1 }) }, true)}
           <UnitCell index={i} error={err(i, 'unit')} />
         </div>
       </td>
-      <td>{cell(i, 'price', { 'aria-label': t('Đơn giá mặt hàng {n}', { n: i + 1 }) }, true, RULES.priceDecimals)}</td>
-      <td><span className={styles.readBox}>{items[i] ? fmt.format(lineTotal(items[i])) : 0} <small>{currency}</small></span></td>
-      <td>
+      <td data-label={`${t('Đơn giá')} *`}>{cell(i, 'price', { 'aria-label': t('Đơn giá mặt hàng {n}', { n: i + 1 }) }, true, RULES.priceDecimals)}</td>
+      <td className={styles.spanAll} data-label={t('Thành tiền')}><span className={styles.readBox}>{items[i] ? fmt.format(lineTotal(items[i])) : 0} <small>{currency}</small></span></td>
+      <td className={styles.rowDel}>
         <Button size="sm" iconOnly variant="ghost" aria-label={t('Xóa mặt hàng {n}', { n: i + 1 })} disabled={!removable} onClick={() => remove(i)}>
           <Icon name="trash" size={15} />
         </Button>
@@ -101,24 +105,41 @@ export function InvoiceSection() {
   );
 
   return (
-    <Card accent className={styles.cleanCard} title={<SectionTitle icon="file" title="Invoice" sub="Khai báo hải quan" />}>
+    <Card accent className={styles.cleanCard} title={<SectionTitle icon="file" title="Invoice" sub="Khai báo hải quan" />}
+      actions={<ResetButton section="invoice" />}>
       {type === 'DOC' ? (
         <p className={styles.hint}>{t('Đơn chứng từ (DOC) không cần khai invoice. Chỉ khai shipping fee bên dưới nếu có.')}</p>
       ) : (
         <>
-          {/* Xuất khẩu · chịu thuế (rộng) · tiền tệ (hẹp) trên 1 hàng, nhãn phía trên */}
-          <div className={styles.invoiceHead}>
+          {/* Xuất khẩu · (khác) · chịu thuế (rộng) · tiền tệ (hẹp) trên 1 hàng, nhãn phía trên. Ô chịu thuế bật / tắt: DUTY_TERMS_ENABLED. */}
+          <div className={cx(styles.invoiceHead, DUTY_TERMS_ENABLED && styles.invoiceHeadDuty, otherExport && styles.invoiceHeadOther)}>
             <SelectField label="Hình thức xuất khẩu" required placeholder="Chọn hình thức xuất khẩu" options={exportTypes} {...bind('invoice.exportType')} />
-            <SelectField label="Hình thức chịu thuế" required placeholder="Chọn hình thức chịu thuế" options={DUTY_TERMS} {...bind('invoice.dutyTerms')} />
+            {/* Chọn "khác": nhập nội dung riêng ngay cạnh (in lên invoice, lưu MaVanDon.Ly_Do_Xuat_Hang) */}
+            {otherExport && (
+              <TextField label="Hình thức xuất khẩu khác" required maxLength={EXPORT_OTHER_MAX} placeholder="VD: Personal effects, Return goods"
+                {...bind('invoice.exportOther')} />
+            )}
+            {DUTY_TERMS_ENABLED && (
+              <SelectField label="Hình thức chịu thuế" required placeholder="Chọn hình thức chịu thuế" options={DUTY_TERMS} {...bind('invoice.dutyTerms')} />
+            )}
             <SelectField label="Tiền tệ" required placeholder="Tiền tệ" options={currencies} {...bind('invoice.currency')} />
           </div>
+          <label className={styles.skipInvoice}>
+            <input type="checkbox" {...register('invoice.byVietAn', { onChange: () => void trigger('invoice') })} />
+            {t('Bỏ qua invoice — nhân viên Việt An sẽ khai hộ')}
+          </label>
+          {byVietAn ? (
+            <p className={styles.notice}>
+              {t('Không cần khai mặt hàng: đơn vẫn tạo và in bill được, chưa kèm invoice. Nhân viên Việt An sẽ khai invoice giúp bạn.')}
+            </p>
+          ) : (<>
           {perPackage && (
             <p className={styles.notice}>
               {t('Tuyến này khai invoice riêng từng kiện: {count} kiện = {count} invoice. Số invoice tự đổi theo tổng kiện ở "Chi tiết kiện hàng".', { count })}
             </p>
           )}
           <div className={cx(styles.tableScroll, styles.tableClean, styles.spaced)}>
-            <table className={cx(styles.table, styles.invoiceTable)} onKeyDown={onCellArrows}>
+            <table className={cx(styles.table, styles.invoiceTable, styles.cardRows)} onKeyDown={onCellArrows}>
               <thead>
                 <tr>
                   <th className={styles.colNo}>#</th>
@@ -185,6 +206,7 @@ export function InvoiceSection() {
             )}
           </div>
           {pasting && <InvoicePaste onItems={addPasted} packageCount={perPackage ? count : undefined} onClose={() => setPasting(false)} />}
+          </>)}
         </>
       )}
 
@@ -192,7 +214,7 @@ export function InvoiceSection() {
       {/* Shipping fee bên trái · tổng giá trị invoice in to bên phải, ngăn với bảng bằng đường kẻ */}
       <div className={cx(styles.spaced, styles.feeRow)}>
         <TextField label="Shipping fee (nếu khai)" type="number" min={0} step="any" suffix={currency} {...bind('invoice.shippingFee')} />
-        {type !== 'DOC' && (
+        {type !== 'DOC' && !byVietAn && (
           <div className={styles.invoiceTotal}>
             <span>{t('Tổng giá trị invoice · {n} mặt hàng', { n: items.length })}</span>
             <strong>{fmt.format(invoiceTotal(items, shippingFee))}<small>{currency}</small></strong>

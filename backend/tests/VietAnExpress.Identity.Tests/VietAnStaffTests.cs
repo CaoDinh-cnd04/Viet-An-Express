@@ -43,10 +43,15 @@ public class VietAnStaffTests
     private static VietAnLoginHandler Login(IdentityFixture f, bool development = false)
     {
         f.Environment.SetupGet(e => e.EnvironmentName).Returns(development ? Environments.Development : Environments.Production);
-        return new(f.Customers.Object, f.LoginGuard, f.VietAnOtps, f.Email, new EmailCompany("Việt An Express", null, null, null, null), f.Environment.Object, NullLogger<VietAnLoginHandler>.Instance, f.Sessions, DayPass(f), f.VietAnSessions);
+        return new(f.Customers.Object, f.LoginGuard, f.VietAnOtps, Mailer(f), NullLogger<VietAnLoginHandler>.Instance, f.Sessions, DayPass(f), f.VietAnSessions);
     }
 
-    private static VerifyVietAnOtpHandler Verify(IdentityFixture f) => new(f.Customers.Object, f.Sessions, f.LoginGuard, f.VietAnOtps, DayPass(f));
+    private static VietAnOtpMailer Mailer(IdentityFixture f) =>
+        new(f.VietAnOtps, f.Email, new EmailCompany("Việt An Express", null, null, null, null), f.Environment.Object, NullLogger<VietAnOtpMailer>.Instance);
+
+    private static SetVietAnOtpEmailHandler SetEmail(IdentityFixture f) => new(f.Customers.Object, f.LoginGuard, f.VietAnOtps, Mailer(f));
+
+    private static VerifyVietAnOtpHandler Verify(IdentityFixture f) => new(f.Customers.Object, f.Sessions, f.LoginGuard, f.VietAnOtps, DayPass(f), NullLogger<VerifyVietAnOtpHandler>.Instance);
 
     /// <summary>Mã OTP trong email vừa gửi (dòng "...là: 123456").</summary>
     private static string SentCode(IdentityFixture f) => Regex.Match(f.Email.Sent[^1].Body, @"bạn: (\d{6})").Groups[1].Value;
@@ -207,16 +212,70 @@ public class VietAnStaffTests
     }
 
     [Fact]
-    public async Task Nhan_vien_chua_co_email_thi_khong_dang_nhap_duoc_tren_may_chu()
+    public async Task Nhan_vien_chua_co_email_tu_nhap_email_xac_nhan_bang_ma_roi_luu_vao_USERS()
     {
         await using var f = Fixture();
-        f.Customers.Setup(c => c.FindVietAnUsersAsync("vo.hanh", It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new VietAnUserLogin(AgentId, "vo.hanh", "Võ Hạnh", false, AgentPassword, "chua-co")]);
-        Assert.Equal(VietAnStaffErrors.NoOtpEmail, (await Login(f).Handle(new VietAnLoginCommand("vo.hanh", AgentPassword, false), Ct)).Error);
-        // Dev trên laptop: mã ghi ra log backend, không gửi email.
-        Assert.True((await Login(f, development: true).Handle(new VietAnLoginCommand("vo.hanh", AgentPassword, false), Ct)).IsSuccess);
+        var noEmail = new VietAnUserLogin(AgentId, "vo.hanh", "Võ Hạnh", false, AgentPassword, "chua-co");
+        f.Customers.Setup(c => c.FindVietAnUsersAsync("vo.hanh", It.IsAny<CancellationToken>())).ReturnsAsync([noEmail]);
+        f.Customers.Setup(c => c.GetVietAnUserAsync(AgentId, It.IsAny<CancellationToken>())).ReturnsAsync(noEmail);
+
+        // Đúng mật khẩu: chưa gửi mã, chờ nhập email.
+        var first = (await Login(f).Handle(new VietAnLoginCommand("vo.hanh", AgentPassword, false), Ct)).Value.Challenge!;
+        Assert.True(first.NeedEmail);
         Assert.Empty(f.Email.Sent);
+
+        Assert.Equal(VietAnStaffErrors.InvalidOtpEmail, (await SetEmail(f).Handle(new SetVietAnOtpEmailCommand(first.ChallengeId, "a@b.vn; c@d.vn"), Ct)).Error);
+        var sent = (await SetEmail(f).Handle(new SetVietAnOtpEmailCommand(first.ChallengeId, " hanh.vo@gmail.com "), Ct)).Value;
+        Assert.False(sent.NeedEmail);
+        Assert.Equal(["hanh.vo@gmail.com"], f.Email.Sent[^1].To);
+
+        Assert.True((await Verify(f).Handle(new VerifyVietAnOtpCommand(sent.ChallengeId, SentCode(f)), Ct)).IsSuccess);
+        f.Customers.Verify(c => c.SetVietAnUserEmailAsync(AgentId, "hanh.vo@gmail.com", It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task Xoa_email_trong_USERS_thi_lan_sau_van_hoi_email_du_trinh_duyet_da_nhap_OTP_hom_nay()
+    {
+        await using var f = Fixture();
+        var dayPass = (await SignIn(f)).Value.OtpDayPass!.Token;
+        // Cookie còn hạn, email vẫn như cũ → vào thẳng.
+        Assert.NotNull((await Login(f).Handle(new VietAnLoginCommand("vo.hanh", AgentPassword, false, dayPass), Ct)).Value.Session);
+
+        f.Customers.Setup(c => c.FindVietAnUsersAsync("vo.hanh", It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new VietAnUserLogin(AgentId, "vo.hanh", "Võ Hạnh", false, AgentPassword, null)]);
+        var outcome = (await Login(f).Handle(new VietAnLoginCommand("vo.hanh", AgentPassword, false, dayPass), Ct)).Value;
+        Assert.Null(outcome.Session);
+        Assert.True(outcome.Challenge!.NeedEmail);
+    }
+
+    [Fact]
+    public async Task Tai_khoan_da_co_email_khong_tu_doi_email_va_dang_nhap_thuong_khong_ghi_USERS()
+    {
+        await using var f = Fixture();
+        var challenge = (await Login(f).Handle(new VietAnLoginCommand("vo.hanh", AgentPassword, false), Ct)).Value.Challenge!;
+        Assert.False(challenge.NeedEmail);
+        Assert.Equal(VietAnStaffErrors.OtpEmailAlreadySet,
+            (await SetEmail(f).Handle(new SetVietAnOtpEmailCommand(challenge.ChallengeId, "ke.gian@gmail.com"), Ct)).Error);
+        Assert.True((await Verify(f).Handle(new VerifyVietAnOtpCommand(challenge.ChallengeId, SentCode(f)), Ct)).IsSuccess);
+        f.Customers.Verify(c => c.SetVietAnUserEmailAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("vietan.vax016@vietanexpress.com")]   // email công ty (Outlook / Microsoft 365)
+    [InlineData("sale4@vietanexpress.com.vn")]
+    [InlineData("Hieu.Le@VietAnExpress.com")]
+    [InlineData("nhanvien@outlook.com")]
+    [InlineData("nhanvien@hotmail.com")]
+    [InlineData("ten.ho_99@live.com.vn")]
+    public void Nhan_vien_tu_nhap_email_cong_ty_outlook_deu_hop_le(string email) => Assert.True(VietAnOtp.IsSingleEmail(email));
+
+    [Theory]
+    [InlineData("a@b.vn; c@d.vn")]
+    [InlineData("abc")]
+    [InlineData("abc@")]
+    [InlineData("abc@outlook")]
+    [InlineData("a@@outlook.com")]
+    public void Email_tu_nhap_sai_dang_bi_tu_choi(string email) => Assert.False(VietAnOtp.IsSingleEmail(email));
 
     [Fact]
     public void Che_bot_email_va_lay_dia_chi_dau()
@@ -287,7 +346,7 @@ public class VietAnStaffTests
     public async Task Dang_nhap_may_moi_thi_may_cu_bi_da_ra()
     {
         await using var f = Fixture();
-        VerifyVietAnOtpHandler OneSession() => new(f.Customers.Object, f.Sessions, f.LoginGuard, f.VietAnOtps, DayPass(f), f.VietAnSessions);
+        VerifyVietAnOtpHandler OneSession() => new(f.Customers.Object, f.Sessions, f.LoginGuard, f.VietAnOtps, DayPass(f), NullLogger<VerifyVietAnOtpHandler>.Instance, f.VietAnSessions);
         async Task<AuthSession> SignInOn()
         {
             var challenge = (await Login(f).Handle(new VietAnLoginCommand("vo.hanh", AgentPassword, false), Ct)).Value.Challenge!;
@@ -304,5 +363,38 @@ public class VietAnStaffTests
             (await ActAs(f, deviceA).Handle(new ActAsCustomerCommand(IdentityFixture.CustomerId, deviceA.RefreshToken), Ct)).Error);
         Assert.True((await f.Refresh.Handle(new RefreshSessionCommand(deviceB.RefreshToken), Ct)).IsSuccess);
         Assert.True((await ActAs(f, deviceB).Handle(new ActAsCustomerCommand(IdentityFixture.CustomerId, deviceB.RefreshToken), Ct)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Tai_khoan_dung_chung_khong_hoi_OTP_va_nhieu_may_cung_dang_nhap()
+    {
+        // 13/11/2026: vietan.hue (ghi cứng ở VietAnSharedAccounts) — đúng mật khẩu USERS là vào luôn, máy sau không đá máy trước.
+        await using var f = Fixture();
+        const int hueId = 9;
+        var hue = new VietAnUserLogin(hueId, "vietan.hue", "Việt An Huế", false, "hue-pass", "hue@vietanexpress.com.vn");
+        f.Customers.Setup(c => c.FindVietAnUsersAsync("vietan.hue", It.IsAny<CancellationToken>())).ReturnsAsync([hue]);
+        f.Customers.Setup(c => c.GetVietAnUserAsync(hueId, It.IsAny<CancellationToken>())).ReturnsAsync(hue);
+        f.Customers.Setup(c => c.IsCustomerOfStaffAsync(IdentityFixture.CustomerId, hueId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        async Task<AuthSession> SignInHue()
+        {
+            var outcome = (await Login(f).Handle(new VietAnLoginCommand("vietan.hue", "hue-pass", false), Ct)).Value;
+            Assert.Null(outcome.Challenge);
+            return outcome.Session!;
+        }
+
+        var deviceA = await SignInHue();
+        var deviceB = await SignInHue();
+        Assert.Empty(f.Email.Sent);
+        foreach (var device in new[] { deviceA, deviceB })
+        {
+            Assert.True((await f.Refresh.Handle(new RefreshSessionCommand(device.RefreshToken), Ct)).IsSuccess);
+            Assert.True((await ActAs(f, device).Handle(new ActAsCustomerCommand(IdentityFixture.CustomerId, device.RefreshToken), Ct)).IsSuccess);
+        }
+
+        // Sai mật khẩu vẫn bị từ chối; tài khoản khác vẫn phải OTP.
+        Assert.Equal(AuthErrors.InvalidCredentials, (await Login(f).Handle(new VietAnLoginCommand("vietan.hue", "sai", false), Ct)).Error);
+        Assert.NotNull((await Login(f).Handle(new VietAnLoginCommand("vo.hanh", AgentPassword, false), Ct)).Value.Challenge);
+        Assert.True(VietAnSharedAccounts.IsShared(" VIETAN.HUE "));
+        Assert.False(VietAnSharedAccounts.IsShared("vo.hanh"));
     }
 }

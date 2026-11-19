@@ -21,11 +21,21 @@ internal static class NewCustomerRules
     public static bool IsNew(string? source) => string.Equals(source?.Trim(), Marker, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Khách mới chưa được gán người phụ trách: lúc tạo Staff_ID tạm = người tạo (Reg_ID, cột NOT NULL) — còn bằng nhau là chưa gán.
-    /// (Quản trị / CS tự gán chính mình cho khách mình tạo cũng hiện "chưa gán".)
+    /// Khách mới chưa được gán người phụ trách: lúc tạo Staff_ID tạm = người tạo (Reg_ID, cột NOT NULL) — còn bằng nhau là chưa gán,
+    /// trừ khi quản trị / CS đã gán (<paramref name="assigned"/>, sổ <see cref="NewCustomerAssignments"/>) — gán đúng người tạo vẫn là đã gán.
     /// </summary>
-    public static bool ManagerPending(string? source, int managerId, int? createdBy) =>
-        IsNew(source) && (managerId <= 0 || managerId == createdBy);
+    public static bool ManagerPending(string? source, int managerId, int? createdBy, bool assigned = false) =>
+        IsNew(source) && (managerId <= 0 || (managerId == createdBy && !assigned));
+
+    /// <summary>Vai trò nhân viên kinh doanh — tên in ở mục "NV kinh doanh" trên bill A4 (TCustomer.Staff_ID).</summary>
+    public static readonly IReadOnlySet<string> SalesRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Sale", "Sales" };
+
+    /// <summary>
+    /// Khách mới phải gán nhân viên kinh doanh trước khi cấp bill (19/11/2026): chưa gán và người đứng tên (người tạo) không phải sale
+    /// — CS / quản trị tạo khách mới thì bill sẽ in tên CS ở mục NV kinh doanh. Sale tạo khách mới = tự gán cho chính sale đó.
+    /// </summary>
+    public static bool SalesPending(bool managerPending, IEnumerable<string?> managerRoles) =>
+        managerPending && !managerRoles.Any(n => n is not null && SalesRoles.Contains(n.Trim()));
 
     public static bool CanAssign(IEnumerable<string?> roleNames) =>
         roleNames.Any(n => n is not null && AssignerRoles.Contains(n.Trim()));

@@ -28,7 +28,10 @@ internal sealed record SessionUserDto(
     string? AgentName = null,
     bool NewCustomer = false,
     bool CanAssignManager = false,
-    bool ManagerPending = false);
+    bool ManagerPending = false,
+    bool SalesPending = false,
+    int? ManagerId = null,
+    string? ManagerName = null);
 
 /// <summary>
 /// Loại tài khoản: "customer" = tài khoản chính của khách (admin), "staff" = tài khoản con của nhân viên,

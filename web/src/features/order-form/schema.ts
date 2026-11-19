@@ -1,14 +1,16 @@
 import { z } from 'zod';
 import { fill } from '@/shared/i18n';
 import { isPhone, PHONE_MESSAGE } from '@/shared/lib/phone';
-import { MULTI_CATEGORY, PACKAGE_ITEM_DESCRIPTION, RULES } from './constants';
+import { DUTY_TERMS_ENABLED, MULTI_CATEGORY, PACKAGE_CATEGORY, PACKAGE_ITEM_DESCRIPTION, RULES } from './constants';
 import { DEFAULT_UNIT, qtyError, UNIT_MAX } from './lib/units';
 import { hasMaxDecimals } from './lib/decimal';
 import { euCountryCode } from '@/shared/config/eu';
 import { hasDiacritics } from '@/shared/lib/text';
 import { isPerPackageInvoice, stateRequired } from '@/shared/config/domain';
+import { auPostUnserved } from '@/shared/config/au-post';
 import { invoicePackageCount, packageInvoiceIssues } from './lib/package-invoice';
 import { EORI_MESSAGE, IOSS_MESSAGE, validateEoriNo, validateIossNo } from './lib/eu-tax';
+import { EXPORT_OTHER_MAX, OTHER_EXPORT_TYPE } from './lib/export-type';
 
 /*
  * Schema form tạo đơn — nguồn duy nhất cho kiểu dữ liệu + quy tắc kiểm tra.
@@ -19,6 +21,8 @@ const REQUIRED = 'Bắt buộc';
 const required = (message = REQUIRED) => z.string().trim().min(1, message);
 const optional = z.string().trim();
 const maxLen = (max: number) => fill('Tối đa {n} ký tự', { n: max });
+/** Báo vượt độ dài mà không nêu con số (11/11/2026 người dùng chọn cho ô người liên hệ). */
+const TOO_LONG = 'Vượt quá số ký tự cho phép';
 
 const isNumber = (v: string) => v.trim() !== '' && Number.isFinite(Number(v));
 /** Số (dạng chuỗi) ≥ min; `integer` để bắt số nguyên. */
@@ -62,7 +66,7 @@ export const createOrderSchema = z
       company: required(),
       /** Tên shipper gốc — khách là đơn vị forwarder gửi hộ (dbo.MaVanDon.Ten_Khach_Cua_FWD). Nháp cũ có thể thiếu. */
       originalShipper: optional.max(RULES.originalShipperMax, maxLen(RULES.originalShipperMax)).optional(),
-      contact: required(),
+      contact: required().max(RULES.contactMax, TOO_LONG),
       tel: required().refine(isPhone, PHONE_MESSAGE),
       address: required().max(RULES.shipperAddressMax, maxLen(RULES.shipperAddressMax)),
       taxId: optional,
@@ -89,7 +93,7 @@ export const createOrderSchema = z
       eoriNo: optional.optional(),
       city: required(),
       company: required(),
-      contact: required(),
+      contact: required().max(RULES.contactMax, TOO_LONG),
       tel: required().refine(isPhone, PHONE_MESSAGE),
       /** Mã điện thoại theo nước đến, vd "+1" — tự điền, lưu vào ConsigneePhoneCode. Có thể thiếu ở nháp cũ. */
       phoneCode: z.string().optional(),
@@ -112,10 +116,17 @@ export const createOrderSchema = z
     addons: z.array(z.string()),
     invoice: z.object({
       exportType: z.string(),
-      /** DDU (người nhận chịu thuế) | DDP (người gửi chịu thuế). Nháp cũ có thể thiếu. */
+      /** Nội dung khi chọn "khác" (OTHER) — lưu thay cho chữ "OTHER" (lib/export-type, 18/11/2026). */
+      exportOther: z.string().optional(),
+      /** DDU (người nhận chịu thuế) | DDP (người gửi chịu thuế) — không có cột lưu; nháp cũ có thể thiếu. Bật / tắt: DUTY_TERMS_ENABLED. */
       dutyTerms: z.string().optional(),
       currency: z.string(),
       shippingFee: optionalNumeric,
+      /**
+       * Bỏ qua invoice — nhân viên Việt An khai hộ (12/11/2026): không bắt khai mặt hàng, gửi đơn không kèm dòng invoice
+       * (backend vẫn in & cấp bill — PrintReadiness). Không có cột lưu: mở lại nháp không có dòng hàng thì tự tích lại.
+       */
+      byVietAn: z.boolean().optional(),
       items: z.array(invoiceItemSchema)
     })
   })
@@ -128,6 +139,9 @@ export const createOrderSchema = z
     // Mỹ, Canada, Úc: hãng cần Tỉnh / Bang để giao hàng (cả chứng từ lẫn hàng hóa).
     if (stateRequired(v.receiver.country, v.receiver.countryCode) && !v.receiver.state.trim())
       issue(['receiver', 'state'], 'Nhập tỉnh / bang (bắt buộc với Mỹ, Canada, Úc)');
+    // Hub AU_AuPost chỉ giao mã bưu chính trong danh sách AU Post (19/11/2026, shared/config/au-post.ts).
+    if (auPostUnserved(v.service.hub, v.receiver.countryCode, v.receiver.country, v.receiver.postal))
+      issue(['receiver', 'postal'], 'AU Post không phục vụ mã bưu chính này — chọn hub Úc khác');
 
     if (v.shipment.type === 'DOC') {
       // Chứng từ: chỉ khai số kiện + cân nặng; nội dung mặc định "Document" (như hệ thống cũ)
@@ -145,7 +159,7 @@ export const createOrderSchema = z
     // Hàng hóa (PACK): bắt buộc chi tiết kiện và invoice. Mỗi dòng kiện chọn nhóm hàng;
     // mô tả mặt hàng chỉ cần khi dòng đó chọn "Nhiều loại hàng" (nhóm khác thì tên nhóm là nội dung hàng).
     v.packages.forEach((p, i) => {
-      if (!(p.category ?? '').trim()) issue(['packages', i, 'category'], 'Chọn nhóm hàng hóa');
+      if (PACKAGE_CATEGORY && !(p.category ?? '').trim()) issue(['packages', i, 'category'], 'Chọn nhóm hàng hóa');
       else if (PACKAGE_ITEM_DESCRIPTION && p.category === MULTI_CATEGORY && !(p.description ?? '').trim()) issue(['packages', i, 'description'], 'Nhập mô tả mặt hàng');
     });
     if (!v.packages.length) issue(['packages'], 'Cần ít nhất 1 kiện');
@@ -158,11 +172,20 @@ export const createOrderSchema = z
     v.packages.forEach((p, i) => {
       if (!isNumber(p.qty) || Number(p.qty) < 1 || !Number.isInteger(Number(p.qty))) issue(['packages', i, 'qty'], 'SL ≥ 1');
       if (!p.packaging) issue(['packages', i, 'packaging'], 'Chọn bao bì');
-      if (!isNumber(p.weight) || Number(p.weight) <= 0) issue(['packages', i, 'weight'], 'Nhập cân/kiện');
+      // Cân/kiện không bắt buộc (12/11/2026); đã nhập thì phải là số ≥ 0.
+      const weight = p.weight ?? '';
+      if (weight.trim() !== '' && (!isNumber(weight) || Number(weight) < 0)) issue(['packages', i, 'weight'], 'Số không hợp lệ');
     });
     if (!v.invoice.exportType) issue(['invoice', 'exportType'], 'Chọn hình thức xuất khẩu');
-    if (!v.invoice.dutyTerms) issue(['invoice', 'dutyTerms'], 'Chọn hình thức chịu thuế');
+    if (v.invoice.exportType === OTHER_EXPORT_TYPE) {
+      const other = (v.invoice.exportOther ?? '').trim();
+      if (!other) issue(['invoice', 'exportOther'], 'Nhập hình thức xuất khẩu');
+      else if (other.length > EXPORT_OTHER_MAX) issue(['invoice', 'exportOther'], fill('Tối đa {n} ký tự', { n: EXPORT_OTHER_MAX }));
+    }
+    if (DUTY_TERMS_ENABLED && !v.invoice.dutyTerms) issue(['invoice', 'dutyTerms'], 'Chọn hình thức chịu thuế');
     if (!v.invoice.currency) issue(['invoice', 'currency'], 'Chọn đơn vị tiền tệ');
+    // Nhân viên Việt An khai hộ invoice: bỏ qua phần mặt hàng.
+    if (v.invoice.byVietAn) return;
     if (!v.invoice.items.length) issue(['invoice', 'items'], 'Cần ít nhất 1 mặt hàng');
     // Tuyến khai invoice riêng từng kiện: kiện nào cũng phải có mặt hàng, không còn dòng hàng của kiện đã bớt.
     if (isPerPackageInvoice(v.service.hub)) {
@@ -189,7 +212,7 @@ export type PackageValues = z.infer<typeof packageSchema>;
 export type InvoiceItemValues = z.infer<typeof invoiceItemSchema>;
 
 /**
- * Nhóm trường theo bước wizard — dùng để kiểm tra từng bước trước khi sang bước sau.
+ * Nhóm trường theo phần trên mục lục trang tạo đơn — dùng đánh dấu phần nào còn thiếu ("Còn thiếu").
  * `goods` (mô tả tổng quan hàng hóa) nằm ở khung "Thông tin đơn hàng" của bước đầu.
  */
 export const STEP_FIELDS = [
@@ -210,5 +233,5 @@ export const defaultValues = (): CreateOrderValues => ({
   goods: { category: '', description: '', docContent: '', multi: [] },
   packages: [emptyPackage()],
   addons: [],
-  invoice: { exportType: 'GIFT', dutyTerms: 'DDU', currency: 'USD', shippingFee: '', items: [emptyInvoiceItem()] }
+  invoice: { exportType: 'GIFT', ...(DUTY_TERMS_ENABLED ? { dutyTerms: 'DDU' } : {}), currency: 'USD', shippingFee: '', byVietAn: false, items: [emptyInvoiceItem()] }
 });

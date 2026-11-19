@@ -4,13 +4,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { useToast } from '@/shared/ui';
-import { onBeforeIdleLogout } from '@/features/auth';
+import { onBeforeIdleLogout, useSession } from '@/features/auth';
 import { useIssueAndPrint, useSaveDraft, useUpdateDraft } from '@/features/drafts';
-import { buildDraftPayload, summarizePackages, toNumber, STEP_FIELDS, type CreateOrderValues } from '@/features/order-form';
+import { buildDraftPayload, DUTY_TERMS_ENABLED, summarizePackages, toNumber, type CreateOrderValues } from '@/features/order-form';
 import { useQuote, type ServiceQuote } from '@/features/pricing';
-import { evaluatePackages, hasCritical, type PackageWarning } from '../lib/carrier-limits';
+import { evaluatePackages, type PackageWarning } from '../lib/carrier-limits';
 import { listFormErrors } from '../lib/form-errors';
-import { PACKAGES_STEP } from '../lib/order-sections';
 import { focusFirstError } from '../lib/scroll';
 import type { useOrderPrefill } from './useOrderPrefill';
 
@@ -18,24 +17,22 @@ type Prefill = ReturnType<typeof useOrderPrefill>;
 
 interface Options {
   form: UseFormReturn<CreateOrderValues>;
-  isWizard: boolean;
   draftId: Prefill['draftId'];
   finishAutosave: Prefill['finishAutosave'];
   retainDraft: Prefill['retainDraft'];
-  /** Wizard: nhảy tới bước có lỗi. */
-  goToErrorStep: (step: number) => void;
 }
 
 /**
  * Luồng gửi đơn của trang tạo đơn:
  * Lưu nháp → "Đơn nháp & chưa in". Tạo đơn: kiểm tra form → chặn kiện hãng không nhận → hỏi xác nhận phụ phí / cảnh báo →
- * hỏi Điều khoản dịch vụ → đồng ý: lưu + cấp bill + in; không đồng ý: vẫn lưu (chờ in). Tự đăng xuất: lưu nháp trước.
+ * hỏi Điều khoản dịch vụ → đồng ý: lưu + cấp bill + in; Hủy / đóng: quay lại form, không lưu. Tự đăng xuất: lưu nháp trước.
  */
-export function useOrderSubmit({ form, isWizard, draftId, finishAutosave, retainDraft, goToErrorStep }: Options) {
+export function useOrderSubmit({ form, draftId, finishAutosave, retainDraft }: Options) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const toast = useToast();
   const { t } = useI18n();
+  const session = useSession();
   const saveDraft = useSaveDraft();
   const updateDraft = useUpdateDraft();
   const quote = useQuote();
@@ -96,7 +93,7 @@ export function useOrderSubmit({ form, isWizard, draftId, finishAutosave, retain
         if (saved) navigate('/drafts');
       },
       // Hình thức chịu thuế không có cột trong MaVanDon: chỉ gửi kèm lệnh in để in lên invoice (hàng hóa)
-      values.shipment.type === 'PACK' ? values.invoice.dutyTerms : undefined
+      DUTY_TERMS_ENABLED && values.shipment.type === 'PACK' ? values.invoice.dutyTerms : undefined
     );
   };
 
@@ -106,15 +103,18 @@ export function useOrderSubmit({ form, isWizard, draftId, finishAutosave, retain
     setTermsFor(values);
   };
 
-  /** Trước khi tạo: chặn kiện hãng không nhận; hỏi xác nhận nếu có phụ phí / cảnh báo. */
+  /**
+   * Trước khi tạo: hỏi xác nhận nếu có phụ phí / cảnh báo. Kiện vượt mức hãng nhận không chặn nữa (16/11/2026 người dùng chốt):
+   * vẫn tạo & in bill, chỉ báo đỏ ở bảng kiện là sẽ bị hãng phụ thu thêm phí.
+   */
   const onValid = async (values: CreateOrderValues) => {
-    const isPack = values.shipment.type === 'PACK';
-    const warnings = isPack ? evaluatePackages(values.service.carrier, values.packages) : [];
-    if (hasCritical(warnings)) {
-      if (isWizard) goToErrorStep(PACKAGES_STEP);
-      toast.show('Có kiện vượt giới hạn nhận của hãng — vui lòng chia nhỏ kiện hoặc đổi dịch vụ.', 'error');
+    // Khách mới CS / quản trị tạo: bill in "NV kinh doanh" theo người phụ trách khách → phải gán sale trước (backend cũng chặn).
+    if (session.data?.status === 'authenticated' && session.data.user.salesPending) {
+      toast.show('Khách mới chưa gán nhân viên kinh doanh — bấm "Gán nhân viên" ở khung Thông tin người gửi, chọn sale rồi tạo đơn.', 'error');
       return;
     }
+    const isPack = values.shipment.type === 'PACK';
+    const warnings = isPack ? evaluatePackages(values.service.carrier, values.packages) : [];
 
     let matched: ServiceQuote | null = null;
     if (isPack) {
@@ -135,16 +135,13 @@ export function useOrderSubmit({ form, isWizard, draftId, finishAutosave, retain
       }
     }
 
+    // Kiện vượt mức hãng nhận (critical) chỉ báo đỏ ở bảng kiện, không hiện hộp xác nhận (16/11/2026).
     const notable = warnings.filter(w => w.level === 'warning');
     if (matched?.hasSurcharge || notable.length) setConfirm({ quote: matched, warnings: notable });
     else proceed(values);
   };
 
   const onInvalid = (errors: FieldErrors<CreateOrderValues>) => {
-    if (isWizard) {
-      const firstBad = STEP_FIELDS.findIndex(fields => fields.some(f => errors[f]));
-      if (firstBad >= 0) goToErrorStep(firstBad);
-    }
     // Nói rõ ô nào sai — ô có thể nằm ở phần khách không đang nhìn (vd dữ liệu cũ của đơn nháp: email "=", SĐT lẫn chữ).
     const list = listFormErrors(errors);
     const shown = list.slice(0, 3).map(e => `${t(e.label)}: ${t(e.message)}`).join(' · ');
@@ -175,15 +172,15 @@ export function useOrderSubmit({ form, isWizard, draftId, finishAutosave, retain
     confirm,
     cancelConfirm: () => setConfirm(null),
     acceptConfirm: () => proceed(form.getValues()),
-    /** Hộp Điều khoản dịch vụ: đồng ý → lưu + cấp bill + in; không đồng ý (Hủy / đóng) → vẫn lưu, đơn nằm ở Đơn nháp & chưa in. */
+    /**
+     * Hộp Điều khoản dịch vụ: đồng ý → lưu + cấp bill + in; Hủy / đóng → quay lại form, không lưu gì
+     * (11/11/2026 người dùng: đóng điều khoản mà tự lưu nháp là sai — muốn lưu thì bấm "Lưu nháp").
+     */
     termsOpen: !!termsFor,
     acceptTerms: () => {
       if (termsFor) createAndPrint(termsFor);
       setTermsFor(null);
     },
-    declineTerms: () => {
-      if (termsFor) persist(termsFor, 'ready');
-      setTermsFor(null);
-    }
+    declineTerms: () => setTermsFor(null)
   };
 }

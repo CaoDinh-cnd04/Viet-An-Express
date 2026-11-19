@@ -8,9 +8,12 @@ namespace VietAnExpress.Identity.VietAnStaff;
 /// </summary>
 internal sealed class VietAnOtpStore(TimeProvider clock) : OtpStore<VietAnOtpStore.Verified>(clock)
 {
-    /// <summary>Nhân viên + "ghi nhớ" của lần nhập mật khẩu — dùng cấp phiên khi nhập đúng mã.</summary>
-    public sealed record Verified(int UserId, string UserName, bool Remember);
+    /// <summary>
+    /// Nhân viên + "ghi nhớ" của lần nhập mật khẩu — dùng cấp phiên khi nhập đúng mã.
+    /// <see cref="NewEmail"/> có giá trị = nhân viên chưa có email, đang xác nhận email tự nhập: đúng mã thì ghi vào USERS.EMAIL1.
+    /// </summary>
+    public sealed record Verified(int UserId, string UserName, bool Remember, string? NewEmail = null);
 
-    public (string ChallengeId, string Code) Issue(int userId, string userName, bool remember) =>
-        IssueFor($"vietan:{userId}", new Verified(userId, userName, remember));
+    public (string ChallengeId, string Code) Issue(int userId, string userName, bool remember, string? newEmail = null) =>
+        IssueFor($"vietan:{userId}", new Verified(userId, userName, remember, newEmail));
 }

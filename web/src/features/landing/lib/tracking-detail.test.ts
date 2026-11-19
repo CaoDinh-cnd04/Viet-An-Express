@@ -47,3 +47,4 @@ describe('trackStep', () => {
     expect(trackStep('ok')).toEqual({ current: 3, problem: false });
   });
 });
+

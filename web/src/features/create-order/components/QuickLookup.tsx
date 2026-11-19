@@ -5,12 +5,14 @@ import { useI18n } from '@/shared/i18n';
 import { Icon } from '@/shared/ui';
 import { invoicePackageCount, writeInvoiceItems } from '@/features/order-form';
 import type { CreateOrderValues, InvoiceItemValues } from '@/features/order-form';
+import { CUTOFF_SCHEDULE_URL } from '../constants';
 import { HsLookupDialog } from './HsLookupDialog';
 import { InvoiceToolbar } from './InvoiceToolbar';
 import styles from './QuickLookup.module.css';
 
 /**
- * Khung "Hỗ trợ khách hàng" cạnh form tạo đơn:
+ * Khung "Tiện ích" cạnh form tạo đơn:
+ * - Lịch cutoff Việt An (đầu khung): mở Google Sheet ở tab mới (18/11/2026).
  * - Tra mã HS: mở popup tra mã theo nước nhập khẩu (US / UK / AU).
  * - Khai invoice: thư viện mặt hàng, chép invoice cũ, nhập từ Excel (kèm tải file mẫu) — thêm thẳng vào bảng Invoice.
  */
@@ -37,6 +39,11 @@ export function QuickLookup() {
       <div className={styles.title}>{t('Tiện ích')}</div>
 
       {/* Gọn: mỗi công cụ 1 dòng icon + tên; mô tả ở chú thích khi rê chuột */}
+      {/* Lịch cutoff đầu khung (người dùng 18/11/2026): 1 dòng như các công cụ khai invoice, mở Google Sheet ở tab mới */}
+      <a className={styles.action} href={CUTOFF_SCHEDULE_URL} target="_blank" rel="noopener noreferrer" title={t('Giờ chốt nhận hàng theo tuyến')}>
+        <Icon name="calendar" size={15} />
+        <span><b>{t('Lịch cutoff Việt An')}</b></span>
+      </a>
       <button type="button" className={styles.hsButton} onClick={() => setHsOpen(true)} title={t('Theo nước nhập khẩu: Mỹ, Anh, Úc')}>
         <Icon name="search" size={16} />
         <span><b>{t('Tra mã HS')}</b></span>

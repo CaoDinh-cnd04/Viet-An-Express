@@ -33,10 +33,21 @@ internal sealed class HubEzOptions
     /// </summary>
     public string Hubs { get; set; } = "";
 
-    [Range(1, 60)]
-    public int TimeoutSeconds { get; set; } = 8;
+    /// <summary>
+    /// Đại lý HUB-EZ trong phần mềm cũ (dbo.Suppliers.SupplierID, cách nhau dấu ","): bill khai thác ở dbo.Orders có SupplierID này
+    /// thì tra HUB-EZ theo Orders.ConnectAWB. HUB-EZ là hệ thống tracking của LINEX (Linehaul Express): 30 LINEX SIN, 113 LINEX DXB,
+    /// 1145 LINEX UK, 1154 LINEX AU — đối chiếu dữ liệu thật 13/11/2026 (mã hãng của LINEX SIN / DXB / AU đều tra ra trên HUB-EZ).
+    /// </summary>
+    public string SupplierIds { get; set; } = "";
 
-    /// <summary>Giữ kết quả tracking mỗi mã trong bao lâu trước khi hỏi lại HUB-EZ.</summary>
+    /// <summary>
+    /// Chờ HUB-EZ tối đa (giây), không thử lại khi quá giờ. 18/11/2026 đo PRD: 1 mã mất 10–19 giây → 8 giây cũ gần như luôn quá giờ
+    /// (bill LINEX mất hành trình dù người xem chờ ~16 giây) nên nâng 25.
+    /// </summary>
+    [Range(1, 60)]
+    public int TimeoutSeconds { get; set; } = 25;
+
+    /// <summary>Giữ kết quả tracking mỗi mã trong bao lâu trước khi hỏi lại HUB-EZ (HUB-EZ chậm → giữ lâu, chỉ người xem đầu tiên phải chờ).</summary>
     [Range(1, 1440)]
-    public int CacheMinutes { get; set; } = 10;
+    public int CacheMinutes { get; set; } = 30;
 }

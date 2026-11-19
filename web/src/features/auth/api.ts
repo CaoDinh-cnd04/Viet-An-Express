@@ -3,6 +3,7 @@ import { ApiError, getErrorMessage, http, isNotImplemented, waitForPendingRefres
 import { markLogin } from '@/shared/lib/login-mark';
 import { useToast } from '@/shared/ui';
 import { can } from './lib/permissions';
+import { isVietAnAgent, STAFF_LOGIN_PATH } from './lib/session';
 import type { ActableCustomer, LoginRequest, OtpChallenge, OtpKind, Session, SessionUser, SupportStaff } from './types';
 
 export const sessionKey = ['session'] as const;
@@ -74,12 +75,18 @@ export function useVietAnLogin() {
   });
 }
 
-/** OTP khách lần đầu: email nhận mã + đồng ý xử lý dữ liệu cá nhân → backend gửi mã xác nhận tới email đó. */
-export function useSetOtpEmail() {
+/**
+ * Lần đầu nhập email nhận mã → backend gửi mã xác nhận tới email đó (lưu email khi nhập đúng mã).
+ * Khách: kèm đồng ý xử lý dữ liệu cá nhân. Nhân viên Việt An: USERS chưa có email thì tự nhập (16/11/2026).
+ */
+export function useSetOtpEmail(kind: OtpKind = 'customer') {
   const toast = useToast();
   return useMutation({
     mutationFn: (body: { challengeId: string; email: string; acceptTerms: boolean }) =>
-      http.post<{ data: OtpChallenge }>('/auth/otp-email', { ...body, termsVersion: 'BVDLCN-2026.11' }).then(r => r.data),
+      (kind === 'vietan'
+        ? http.post<{ data: OtpChallenge }>('/auth/vietan/otp-email', { challengeId: body.challengeId, email: body.email })
+        : http.post<{ data: OtpChallenge }>('/auth/otp-email', { ...body, termsVersion: 'BVDLCN-2026.11' })
+      ).then(r => r.data),
     onError: e => toast.show(getErrorMessage(e, 'Không gửi được mã xác nhận'), 'error')
   });
 }
@@ -185,11 +192,14 @@ export function useLogout() {
       return http.post<{ message: string }>('/auth/logout').catch(() => undefined);
     },
     onSettled: (_data, _error, options) => {
+      // Nhân viên Việt An đăng xuất → về link đăng nhập nhân viên.
+      const before = qc.getQueryData<Session>(sessionKey);
+      const login = before?.status === 'authenticated' && isVietAnAgent(before.user) ? STAFF_LOGIN_PATH : '/login';
       qc.clear();
       const session: Session = { status: 'anonymous' };
       qc.setQueryData(sessionKey, session);
       const back = options?.next ?? `${window.location.pathname}${window.location.search}`;
-      window.location.replace(options?.idle ? `/login?idle=1&next=${encodeURIComponent(back)}` : '/login');
+      window.location.replace(options?.idle ? `${login}?idle=1&next=${encodeURIComponent(back)}` : login);
     }
   });
 }

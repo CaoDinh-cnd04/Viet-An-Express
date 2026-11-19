@@ -32,7 +32,7 @@ public class DraftConcurrencySqlServerTests(DraftSqlServerFixture fixture) : ICl
         var remote = new Mock<IRemoteAreaLookup>();
         remote.Setup(r => r.FindAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
-        return new PrintDraftHandler(db, Access(), Numbers(db), remote.Object, geo.Object, TimeProvider.System);
+        return new PrintDraftHandler(db, Access(), Numbers(db), remote.Object, geo.Object, TimeProvider.System, Mock.Of<ICustomersApi>());
     }
 
     private static LegacyOrderNumberAllocator Numbers(ShipmentsDbContext db) =>
@@ -182,7 +182,7 @@ public class LegacyTriggerSqlServerTests(DraftSqlServerFixture fixture) : IClass
     [Fact(Skip = "Set VIETAN_TEST_SQLSERVER to run disposable SQL Server integration tests", SkipUnless = nameof(SqlServerAvailable))]
     public async Task Ghi_don_kien_dong_hang_vao_bang_cu_co_trigger()
     {
-        var id = await fixture.AddReadyDraftAsync();
+        var id = await fixture.AddReadyDraftAsync(withLines: false);
         await using (var db = fixture.CreateDb())
         {
             db.LegacyPackageLines.Add(new LegacyPackageLine { OrderId = (int)id, Quantity = 1, PackType = "PACK", LengthCm = 10, WidthCm = 10, HeightCm = 10, WeightKg = 1.5m });
@@ -243,17 +243,23 @@ public sealed class DraftSqlServerFixture : IAsyncLifetime
         .Options);
 
     /// <summary>1 đơn nháp đủ thông tin để in (Status = 0, chưa có số bill).</summary>
-    internal async Task<long> AddReadyDraftAsync()
+    internal async Task<long> AddReadyDraftAsync(bool withLines = true)
     {
         await using var db = CreateDb();
         var draft = new LegacyOrder
         {
             CustomerId = CustomerId, Status = LegacyOrder.DraftStatus, VaBill = "VAHCM",
-            SenderName = "Shop A", ConsigneeName = "Receiver", ConsigneeCountry = "Singapore", ConsigneeCity = "Singapore",
-            ConsigneeAddress1 = "1 Test Road", ConsigneePostalCode = "123456", ServiceName = "DHL|Singapore",
-            WeightKg = 1.5m, Pieces = 1, GoodsName = "Clothes", Currency = "USD"
+            SenderName = "Shop A", SenderContactName = "Ms A", SenderPhone = "0900000000", SenderAddress = "1 Sender St",
+            ConsigneeName = "Receiver", ConsigneeContactName = "Mr B", ConsigneePhone = "6590000000", ConsigneeCountry = "Singapore", ConsigneeCity = "Singapore",
+            ConsigneeAddress1 = "1 Test Road", ConsigneeAddress2 = "Unit 2", ConsigneePostalCode = "123456", ServiceName = "DHL|Singapore",
+            WeightKg = 1.5m, Pieces = 1, GoodsName = "Clothes", Currency = "USD", ExportReason = "Sale"
         };
         db.LegacyOrders.Add(draft);
+        await db.SaveChangesAsync();
+        if (!withLines) return draft.Id;
+        // Từ 04/11/2026 in bill kiểm tra đủ kiện + dòng invoice (PrintReadiness).
+        db.LegacyPackageLines.Add(new LegacyPackageLine { OrderId = (int)draft.Id, Quantity = 1, PackType = "CARTON", LengthCm = 10, WidthCm = 10, HeightCm = 10, WeightKg = 1.5m });
+        db.LegacyInvoiceLines.Add(new LegacyInvoiceLine { OrderId = (int)draft.Id, DescriptionEn = "Clothes", DescriptionVi = "Quần áo", Quantity = 1, Unit = "PCS", UnitPrice = 10, Amount = 10 });
         await db.SaveChangesAsync();
         return draft.Id;
     }

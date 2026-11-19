@@ -5,43 +5,68 @@ export interface TermsClause {
 }
 
 export interface TermsSection {
+  /** "Điều 4. …" (hoặc nhóm phụ lục "A. …"); rỗng = đoạn mở đầu của chương, chưa vào điều nào. */
   heading: string;
+  /** Chương chứa điều này ("CHƯƠNG II. …" / "PHỤ LỤC. …"); rỗng với văn bản không chia chương. */
+  chapter: string;
+  /** Điều đánh dấu đỏ — ảnh hưởng trực tiếp quyền được bồi thường (dòng bắt đầu bằng "!"). */
+  important: boolean;
   clauses: TermsClause[];
 }
 
 export interface TermsDocument {
   title: string;
-  /** Dòng giới thiệu công ty ngay dưới tiêu đề. */
+  /** Dòng giới thiệu ngay dưới tiêu đề (công ty, phiên bản, đoạn mở đầu). */
   intro: string[];
+  /** Khung "Lưu ý quan trọng" (dòng bắt đầu bằng ">"). */
+  notes: string[];
   sections: TermsSection[];
-  /** Dòng kết, vd "— HẾT — Bản ĐKDV-2026.11 · Viet An Express". */
+  /** Dòng kết, vd "— HẾT — Bản ĐKDV-2026.09 · Hiệu lực từ 01/10/2026 · Viet An Express". */
   footer: string;
 }
 
-const SECTION = /^ĐIỀU\s+\d+\./;
+const CHAPTER = /^(CHƯƠNG\s+[IVXLC]+\.|PHỤ LỤC\b)/;
+const ARTICLE = /^(!\s*)?((?:ĐIỀU|Điều)\s+\d+\..*)$/;
+/** Nhóm trong phụ lục: "A. Dịch vụ về hàng hóa và bao bì". */
+const GROUP = /^[A-Z]\.\s+\S/;
 const CLAUSE = /^(\d+\.\d+)\s+(.*)$/;
+const NOTE = /^>\s*(.*)$/;
 const FOOTER = /^—\s*HẾT\s*—/;
 
 /**
- * Đọc văn bản điều khoản (file .txt): dòng 1 là tiêu đề, các dòng tới "ĐIỀU 1." là giới thiệu,
- * mỗi "ĐIỀU n. …" mở 1 mục, dòng "n.m …" là 1 khoản, dòng "— HẾT —" là dòng kết. Dòng trống bỏ qua.
+ * Đọc văn bản điều khoản (file .txt, 13/11/2026 chuyển sang bản đầy đủ chia chương): dòng 1 là tiêu đề; trước chương / điều đầu tiên
+ * là giới thiệu (dòng "> …" vào khung lưu ý); "CHƯƠNG …" / "PHỤ LỤC …" mở chương; "Điều n. …" mở điều ("! Điều n. …" = điều đánh dấu đỏ);
+ * "A. …" là nhóm trong phụ lục; "n.m …" là khoản; dòng "— HẾT —" là dòng kết. Dòng trống bỏ qua. Hàm thuần — có test.
  */
 export function parseTerms(source: string): TermsDocument {
   const lines = source.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const doc: TermsDocument = { title: lines[0] ?? '', intro: [], sections: [], footer: '' };
+  const doc: TermsDocument = { title: lines[0] ?? '', intro: [], notes: [], sections: [], footer: '' };
+  let chapter = '';
   for (const line of lines.slice(1)) {
     if (FOOTER.test(line)) {
       doc.footer = line;
       continue;
     }
-    if (SECTION.test(line)) {
-      doc.sections.push({ heading: line, clauses: [] });
+    if (CHAPTER.test(line)) {
+      chapter = line;
       continue;
     }
-    const current = doc.sections.at(-1);
-    if (!current) {
-      doc.intro.push(line);
+    const article = ARTICLE.exec(line);
+    if (article || (chapter && GROUP.test(line))) {
+      doc.sections.push({ heading: article ? article[2]! : line, chapter, important: !!article?.[1], clauses: [] });
       continue;
+    }
+    let current = doc.sections.at(-1);
+    if (!current && !chapter) {
+      const note = NOTE.exec(line);
+      if (note) doc.notes.push(note[1]!);
+      else doc.intro.push(line);
+      continue;
+    }
+    // Đoạn ngay sau tiêu đề chương, chưa vào điều nào (vd lời dẫn của phụ lục).
+    if (!current || current.chapter !== chapter) {
+      current = { heading: '', chapter, important: false, clauses: [] };
+      doc.sections.push(current);
     }
     const m = CLAUSE.exec(line);
     current.clauses.push(m ? { no: m[1]!, text: m[2]! } : { no: '', text: line });
@@ -49,7 +74,58 @@ export function parseTerms(source: string): TermsDocument {
   return doc;
 }
 
-/** Mã phiên bản ghi ở dòng kết ("Bản ĐKDV-2026.11" → "ĐKDV-2026.11"); không có thì rỗng. */
+/** Mã phiên bản ghi ở dòng kết ("Bản ĐKDV-2026.09" → "ĐKDV-2026.09"); không có thì rỗng. */
 export function termsVersion(doc: TermsDocument): string {
   return /Bản\s+(\S+)/.exec(doc.footer)?.[1] ?? '';
+}
+
+/** Ngày hiệu lực ghi ở dòng kết ("Hiệu lực từ 01/10/2026" → "01/10/2026"); không có thì rỗng. */
+export function termsEffectiveDate(doc: TermsDocument): string {
+  return /Hiệu lực từ\s+([\d/]+)/.exec(doc.footer)?.[1] ?? '';
+}
+
+/** Số điều (không tính nhóm phụ lục / đoạn mở đầu chương). */
+export const termsArticleCount = (doc: TermsDocument): number => doc.sections.filter(s => /^(ĐIỀU|Điều)\s+\d+\./.test(s.heading)).length;
+
+/** Một mục trong mục lục: điều (hoặc nhóm phụ lục) kèm vị trí trong `doc.sections` để cuộn tới. */
+export interface TermsOutlineItem {
+  index: number;
+  heading: string;
+}
+
+/** Một chương trong mục lục: vị trí đoạn đầu chương trong `doc.sections` và các điều con. */
+export interface TermsOutlineChapter {
+  index: number;
+  chapter: string;
+  items: TermsOutlineItem[];
+}
+
+/** Mục lục chương → điều (13/11/2026, khung bên cạnh văn bản điều khoản). Đoạn mở đầu chương không có tiêu đề thì không thành mục. */
+export function termsOutline(doc: TermsDocument): TermsOutlineChapter[] {
+  const chapters: TermsOutlineChapter[] = [];
+  doc.sections.forEach((s, index) => {
+    let current = chapters.at(-1);
+    if (!current || current.chapter !== s.chapter) {
+      current = { index, chapter: s.chapter, items: [] };
+      chapters.push(current);
+    }
+    if (s.heading) current.items.push({ index, heading: s.heading });
+  });
+  return chapters;
+}
+
+/** id phần tử HTML của mục `doc.sections[index]` — dùng chung cho văn bản và mục lục. */
+export const termsSectionId = (index: number): string => `dieu-khoan-muc-${index}`;
+
+/**
+ * Nhãn chương cho mục lục — bỏ viết HOA toàn bộ, giữ số La Mã: "CHƯƠNG II. HÀNG HÓA VÀ …" → "Chương II. Hàng hóa và …",
+ * "PHỤ LỤC. ĐIỀU KHOẢN …" → "Phụ lục. Điều khoản …".
+ */
+export function termsChapterLabel(chapter: string): string {
+  const m = /^(CHƯƠNG\s+([IVXLC]+)\.|PHỤ LỤC\.?)\s*(.*)$/.exec(chapter);
+  if (!m) return chapter;
+  // Văn bản điều khoản chỉ có tiếng Việt → nhãn chương lấy từ văn bản cũng giữ tiếng Việt (không qua t()).
+  const prefix = m[2] ? 'Chương ' + m[2] + '.' : 'Phụ lục.';
+  const rest = m[3]!.toLocaleLowerCase('vi');
+  return rest ? prefix + ' ' + rest.charAt(0).toLocaleUpperCase('vi') + rest.slice(1) : prefix;
 }

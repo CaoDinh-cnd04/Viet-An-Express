@@ -57,7 +57,23 @@
     var css = doc.createElement('style');
     css.textContent = pageCss();
     root.appendChild(css);
-    root.appendChild(clone);
+    // CSS gói trong khung: trang in theo từng đơn gói CSS bill / invoice / CVCK trong .d-bill / .d-inv / .d-cvck ("div.d-bill .slip …"),
+    // shipping mark in kèm bill gói trong .bill-marks. Bản sao tách khỏi khung thì mất hết CSS (17/11/2026: ảnh liên 1 của trang gộp
+    // ra mã vạch / QR to tướng) → bọc lại đúng các khung đó (giữ class, vd no-sender), từ ngoài vào trong.
+    var inner = root;
+    var scopes = [];
+    for (var a = el.parentElement; a && a !== doc.body; a = a.parentElement) {
+      if (a.matches('.d-bill, .d-inv, .d-cvck, .bill-marks')) scopes.unshift(a);
+    }
+    scopes.forEach(function (s) {
+      var frame = s.cloneNode(false);
+      frame.removeAttribute('id');
+      // height 100%: liên (.slip height 100%) lấp đủ khung ảnh như khi nằm thẳng trong root.
+      frame.style.cssText = 'width:auto;height:100%;margin:0;padding:0;background:#fff';
+      inner.appendChild(frame);
+      inner = frame;
+    });
+    inner.appendChild(clone);
     root.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
     var xhtml = new XMLSerializer().serializeToString(root);
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w * SCALE + '" height="' + h * SCALE + '" viewBox="0 0 ' + w + ' ' + h + '">' +
@@ -123,9 +139,60 @@
     return b;
   }
 
+  /**
+   * Logo khách thường có sẵn viền trắng trong file (vd 27% bên trái) nên căn góc vẫn trông như ở giữa: cắt viền trắng / trong suốt.
+   * Không đọc được ảnh thì giữ nguyên ảnh gốc.
+   */
+  var TRIM_MIN = 245, TRIM_ALPHA = 16;
+  var trimmed = {};
+  function trimMargins(source) {
+    var c = doc.createElement('canvas');
+    c.width = source.naturalWidth;
+    c.height = source.naturalHeight;
+    if (!c.width || !c.height) return null;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(source, 0, 0);
+    var data = ctx.getImageData(0, 0, c.width, c.height).data;
+    var left = c.width, right = -1, top = c.height, bottom = -1;
+    for (var y = 0; y < c.height; y++) {
+      for (var x = 0; x < c.width; x++) {
+        var i = (y * c.width + x) * 4;
+        if (data[i + 3] <= TRIM_ALPHA || (data[i] >= TRIM_MIN && data[i + 1] >= TRIM_MIN && data[i + 2] >= TRIM_MIN)) continue;
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+    if (right < 0) return null;
+    var w = right - left + 1, h = bottom - top + 1;
+    if (w === c.width && h === c.height) return null;
+    var out = doc.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    out.getContext('2d').drawImage(c, left, top, w, h, 0, 0, w, h);
+    return out.toDataURL('image/png');
+  }
+  doc.querySelectorAll('img.logo-custom').forEach(function (img) {
+    var apply = function () {
+      try {
+        var src = img.getAttribute('src');
+        if (!(src in trimmed)) trimmed[src] = trimMargins(img);
+        if (trimmed[src]) img.src = trimmed[src];
+      } catch (e) { /* giữ ảnh gốc */ }
+    };
+    if (img.complete) apply();
+    else img.addEventListener('load', apply, { once: true });
+  });
+
   var LIEN = ['Liên 1 (người gửi lưu)', 'Liên 2 (bưu cục gốc)', 'Liên 3 (bưu cục phát)'];
   var slipNo = 0;
-  doc.querySelectorAll('section.page').forEach(function (page, i) {
+  // Shipping mark in kèm bill A4: mỗi tờ .mark-sheet có 2 nhãn cạnh nhau — 1 thanh nút trên tờ (copy cả tờ + từng nhãn);
+  // chèn thanh vào giữa 2 nhãn sẽ làm vỡ tờ.
+  var pageNo = 0;
+  doc.querySelectorAll('section.page, .mark-sheet').forEach(function (page) {
+    if (page.closest('.mark-sheet') && page.classList.contains('page')) return;
+    var i = pageNo++;
     var bar = doc.createElement('div');
     bar.className = 'cp-bar';
     bar.style.width = page.offsetWidth + 'px';
@@ -134,8 +201,18 @@
     // Bill A4: mỗi tờ có 1–2 liên (.slip) — copy riêng từng liên.
     if (page.classList.contains('sheet')) {
       page.querySelectorAll(':scope > .slip').forEach(function (slip) {
-        var name = LIEN[slipNo++ % 3];
+        // Số liên ghi ở data-slip (bill bỏ liên 1 chỉ có liên 2-3, 11/11/2026); bản cũ không có thì đếm lần lượt.
+        var no = +slip.getAttribute('data-slip');
+        var name = no ? LIEN[no - 1] : LIEN[slipNo % 3];
+        slipNo++;
         bar.appendChild(button('Copy ' + name.split(' (')[0].toLowerCase(), slip, name));
+      });
+    }
+    if (page.classList.contains('mark-sheet')) {
+      page.querySelectorAll('section.page').forEach(function (mark) {
+        var label = mark.querySelector('.awb-no');
+        var name = 'nhãn ' + (label ? label.textContent.replace(/\s+/g, '') : '');
+        bar.appendChild(button('Copy ' + name, mark, name));
       });
     }
     page.parentNode.insertBefore(bar, page);

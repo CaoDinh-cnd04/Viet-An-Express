@@ -9,6 +9,8 @@ internal static class LegacyOrderProjections
     {
         Id = o.Id, OrderNumber = o.OrderNumber, VaBill = o.VaBill, CustomerBill = o.CustomerBill, BillConnect = o.BillConnect,
         CustomerId = o.CustomerId, CustomerName = o.CustomerName, CreateUser = o.CreateUser, CustomerStaffId = o.CustomerStaffId,
+        // Người / ngày xóa của mục "Đơn đã xóa" (12/11/2026).
+        ModifyUser = o.ModifyUser, ModifyDate = o.ModifyDate,
         SenderName = o.SenderName,
         ConsigneeName = o.ConsigneeName, ConsigneeContactName = o.ConsigneeContactName,
         ConsigneePhone = o.ConsigneePhone, ConsigneeCountry = o.ConsigneeCountry,

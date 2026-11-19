@@ -17,5 +17,8 @@ export const NO_TRANSLATE: ReadonlySet<string> = new Set([
   'Khách hàng nhắc CS xử lý yêu cầu.',
   // Chữ ghi vào nội dung yêu cầu gửi CS (support/lib/draft.ts)
   'vận đơn',
-  'Mức hài lòng'
+  'Mức hài lòng',
+  // Nhãn chương trong mục lục Điều khoản dịch vụ — văn bản điều khoản chỉ có tiếng Việt (features/terms/lib/parse-terms.ts)
+  'Chương ',
+  'Phụ lục.'
 ]);

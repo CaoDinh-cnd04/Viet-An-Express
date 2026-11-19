@@ -43,7 +43,7 @@ internal sealed class AuthController(IOptions<JwtOptions> jwt) : ApiControllerBa
     /// <summary>OTP khách, lần đăng nhập đầu: email nhận mã + đồng ý xử lý dữ liệu cá nhân → gửi mã xác nhận tới email đó.</summary>
     [HttpPost("otp-email")]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Login)]
+    [EnableRateLimiting(RateLimitPolicies.Otp)]
     [ProducesResponseType<ApiResponse<CustomerOtpChallengeDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> OtpEmail(SetOtpEmailRequest body, CancellationToken ct)
     {
@@ -54,7 +54,7 @@ internal sealed class AuthController(IOptions<JwtOptions> jwt) : ApiControllerBa
     /// <summary>Bước 2 khi bật OTP khách: nhập mã OTP đã gửi email → phiên (cookie, hoặc body khi ?useCookies=false).</summary>
     [HttpPost("verify-otp")]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Login)]
+    [EnableRateLimiting(RateLimitPolicies.Otp)]
     [ProducesResponseType<ApiResponse<SessionUserDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> VerifyOtp(VerifyCustomerOtpRequest body, [FromQuery] bool useCookies = true, CancellationToken ct = default)
     {
@@ -65,7 +65,7 @@ internal sealed class AuthController(IOptions<JwtOptions> jwt) : ApiControllerBa
     /// <summary>Làm mới phiên. Refresh token lấy từ body, nếu không có thì từ cookie.</summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Login)]
+    [EnableRateLimiting(RateLimitPolicies.Refresh)]
     [ProducesResponseType<ApiResponse<SessionUserDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Refresh(RefreshRequest? body, CancellationToken ct)
     {

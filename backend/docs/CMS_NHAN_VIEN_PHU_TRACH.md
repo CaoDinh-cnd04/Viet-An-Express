@@ -29,7 +29,7 @@ Khi khách gửi yêu cầu (`dbo.TContact`, `FormType` = "Portal - …"), email
 
 ### 3. CMS: nhân viên chỉ thấy khách mình phụ trách
 Đăng nhập CMS bằng `dbo.USERS`. Phạm vi dữ liệu:
-- CS có thêm vai trò `ALL` → mọi khách (08/11/2026). Sale / vai trò khác: chỉ `TCustomer.Staff_ID` = mình, kể cả có `ALL`. CS không có `ALL`: `Staff_ID` **hoặc** ID mình trong `TCustomer.SubTer` (dạng "1158|1157|1159|" — CS được CMS gán qua cột này, CMS lọc danh sách khách theo nó; 06/11/2026).
+- Từ 09/11/2026 chỉ sale bị giới hạn: vai trò `Sale` / `Sales` (không kiêm Administrator / CS) chỉ thấy `TCustomer.Staff_ID` = mình, kể cả có `ALL`. CS và các vai trò khác → mọi khách. Nhân viên chưa có vai trò nào cũng chỉ theo `Staff_ID`.
 - Vai trò `Administrator` (`ACL_ROLES_USERS` → `ACL_ROLES`) → mọi khách (06/11/2026: không dùng `IS_ADMIN` / `VIEW_CUSTOMER_ALL` — dữ liệu cũ bật cho cả sale).
 - Còn lại → khách có `TCustomer.Staff_ID = USERS.ID`.
 

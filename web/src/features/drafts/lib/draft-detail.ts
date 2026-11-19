@@ -1,4 +1,4 @@
-import { EXPORT_TYPES, invoiceTotal, summarizePackages, type CreateOrderValues } from '@/features/order-form';
+import { DUTY_TERMS_ENABLED, EXPORT_TYPES, invoiceTotal, summarizePackages, type CreateOrderValues } from '@/features/order-form';
 
 export type DetailRows = ReadonlyArray<[label: string, value: string]>;
 
@@ -92,7 +92,7 @@ export function draftDetail(payload: unknown): DraftDetail {
       ['Cân nặng', isDoc ? (text(sh.grossWeight) ? `${text(sh.grossWeight)} kg` : '') : sum ? `${sum.chargeableWeight} kg` : ''],
       ['Nội dung hàng', content],
       ['Tùy chọn dịch vụ', (v.addons ?? []).join(', ') || 'Không sử dụng dịch vụ'],
-      ...(!isDoc ? [['Chịu thuế', text(inv.dutyTerms) === 'DDP' ? 'DDP — người gửi chịu thuế' : 'DDU — người nhận chịu thuế'] as [string, string]] : [])
+      ...(DUTY_TERMS_ENABLED && !isDoc ? [['Chịu thuế', text(inv.dutyTerms) === 'DDP' ? 'DDP — người gửi chịu thuế' : 'DDU — người nhận chịu thuế'] as [string, string]] : [])
     ],
     packages: packages.map(p => ({
       qty: text(p.qty),

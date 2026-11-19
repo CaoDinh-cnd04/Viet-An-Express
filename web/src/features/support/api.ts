@@ -12,7 +12,7 @@ export const supportKeys = {
   detail: (id: string) => ['troubles', 'detail', id] as const
 };
 
-/** `enabled` false: không tải (vd trang đơn khách phụ trách của nhân viên Việt An — không có yêu cầu hỗ trợ của khách đang chọn). */
+/** `enabled` false: không tải (vd trang Đơn các khách hàng của nhân viên Việt An — không có yêu cầu hỗ trợ của khách đang chọn). */
 export function useSupportTickets(enabled = true) {
   return useQuery({
     enabled,

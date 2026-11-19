@@ -31,8 +31,22 @@ export interface SearchTag {
 
 const FIELDS: readonly OrderSearchField[] = ['all', 'cnee', 'bill', 'ref', 'ct', 'svc', 'kh'];
 
-/** Ký tự chốt từ khóa đang gõ thành thẻ: chỉ dấu phẩy (dấu cách thuộc từ khóa, vd tên người nhận). */
+/** Ký tự chốt từ khóa đang gõ thành thẻ: dấu phẩy (dấu cách thuộc từ khóa, vd tên người nhận — trừ mã bill, xem billsBySpace). */
 export const TAG_SEPARATOR = /^,$/;
+
+/** Mã giống số bill: liền (không dấu cách), có ít nhất 1 chữ số — "6900021", "VA123", "1Z999AA1". */
+const BILL_LIKE = /^(?=[^\s]*\d)[A-Za-z0-9._/-]+$/;
+
+/**
+ * Dấu cách tách mã bill (17/11/2026): trường Bill luôn tách theo dấu cách; trường "Tất cả" chỉ khi mọi đoạn đều giống mã bill
+ * (tên người nhận "HONG AN DUONG" không có số → giữ nguyên). Trả các mã, null = không tách. Hàm thuần — có test.
+ */
+export function billsBySpace(field: OrderSearchField, text: string): string[] | null {
+  const parts = text.split(/[\s,]+/).filter(Boolean);
+  if (!parts.length) return null;
+  if (field === 'bill') return parts;
+  return field === 'all' && parts.every(p => BILL_LIKE.test(p)) ? parts : null;
+}
 
 const LINE_BREAK = /\r?\n/;
 const PASTE_BREAK = /[\r\n\t]+/;
@@ -87,6 +101,12 @@ export function addTags(tags: readonly SearchTag[], field: OrderSearchField, val
 }
 
 /** Dán từ Excel: mỗi dòng / mỗi ô là 1 thẻ (giữ khoảng trắng trong tên). Null = dán 1 dòng bình thường. */
+/**
+ * Chép lại các thẻ (bôi đen / Ctrl+A rồi Ctrl+C / nút chép): mỗi từ khóa 1 dòng — dán vào Excel hoặc dán lại vào ô tìm
+ * (pastedValues tách theo dòng) đều được. Hàm thuần — có test.
+ */
+export const tagsText = (tags: readonly SearchTag[]): string => tags.map(t => t.value).join('\n');
+
 export function pastedValues(text: string): string[] | null {
   if (!/[\r\n\t]/.test(text.trim())) return null;
   return text.split(PASTE_BREAK).map(v => v.trim()).filter(Boolean);

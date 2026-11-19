@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
-import { COMPANY, CONTACTS, NAV, SERVICES } from '../constants';
+import { COMPANY, CONTACTS, NAV, SERVICES, TERMS_PATH } from '../constants';
 import { copyrightRange } from '../lib/company';
 import styles from './SiteFooter.module.css';
 
@@ -23,6 +24,9 @@ export function SiteFooter() {
                 <a href={`#${n.id}`}>{t(n.label)}</a>
               </li>
             ))}
+            <li>
+              <Link to={TERMS_PATH}>{t('Điều khoản dịch vụ')}</Link>
+            </li>
           </ul>
         </nav>
         <div>

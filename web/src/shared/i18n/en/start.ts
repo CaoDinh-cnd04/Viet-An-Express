@@ -12,8 +12,8 @@ export const start: Record<string, string> = {
   'Chưa kết nối máy chủ đăng nhập': 'Sign-in server not connected yet',
   'Bạn có thể vào portal để dùng thử trong lúc chờ kết nối.': 'You can try the portal while the connection is being set up.',
   'Ghi nhớ đăng nhập trên thiết bị này': 'Keep me signed in on this device',
-  'Bấm tên bước để chuyển tới bước đó; bước còn thiếu thông tin được đánh dấu "Còn thiếu".': 'Click a step name to go to it; steps with missing information are marked "Missing".',
-  'Nhân viên Việt An đăng nhập': 'Viet An staff sign-in',
+  'Hiện mật khẩu': 'Show password',
+  'Ẩn mật khẩu': 'Hide password',
   'Hiện {n} khách đầu — gõ mã, tên hoặc tên đăng nhập để tìm khách khác': 'Showing the first {n} customers — type a code, name or username to find others',
   'Đang làm': 'Current',
   'Nhân viên Việt An': 'Viet An staff',
@@ -26,6 +26,8 @@ export const start: Record<string, string> = {
   'Không gửi được mã xác nhận': 'Could not send the confirmation code',
   'Nhập đúng 1 địa chỉ email': 'Enter one valid email address',
   'Đăng ký email nhận mã đăng nhập': 'Register an email for sign-in codes',
+  'Tài khoản nhân viên chưa có email nhận mã OTP. Nhập email của bạn — từ lần sau mã đăng nhập sẽ gửi tới email này.':
+    'This staff account has no email for OTP codes yet. Enter your email — from now on login codes will be sent there.',
   'Lần đầu đăng nhập: nhập email nhận mã OTP. Từ lần sau, mỗi lần đăng nhập bằng mật khẩu, mã sẽ gửi tới email này.':
     'First sign-in: enter the email that will receive your one-time codes. From now on, every password sign-in sends a code to this email.',
   'Email nhận mã': 'Email for codes',
@@ -89,8 +91,6 @@ export const start: Record<string, string> = {
   'Chào mừng đến Portal Việt An Express': 'Welcome to the Viet An Express portal',
   'Mất khoảng 1 phút để xem nhanh các chức năng chính. Bạn có thể bỏ qua và xem lại bất cứ lúc nào trong menu tài khoản (góc trên bên phải).':
     'A 1-minute tour of the main features. You can skip it and replay it any time from the account menu (top right).',
-  'Có 3 cách: "Tạo đơn từng bước" dẫn bạn qua từng phần, "Tạo đơn 1 trang" cho người đã quen, "Tạo đơn từ Excel" để tạo nhiều đơn một lần bằng file mẫu. Thông tin người gửi được điền sẵn theo tài khoản của bạn.':
-    'Three ways: "Step-by-step order" guides you through each part, "One-page order" is for experienced users, and "Import orders from Excel" creates many orders at once from the template. Shipper details are prefilled from your account.',
   'Đơn vừa tạo nằm ở "Đơn nháp & chưa in" — bấm In để được cấp số vận đơn. Sau đó đơn chuyển sang "Đơn hàng của tôi": theo dõi hành trình, in bill / invoice / nhãn, xuất bảng kê Excel.':
     'New orders go to "Drafts & unprinted" — click Print to get a bill number. The order then moves to "My orders": track it, print bill / invoice / labels, export an Excel manifest.',
   'Số màu đỏ là thông báo chưa đọc: thay đổi phụ phí, lịch nghỉ lễ, cập nhật đơn hàng.':
@@ -105,6 +105,7 @@ export const start: Record<string, string> = {
   'Ủy quyền Việt An': 'Viet An authorized',
   'Tự chọn': 'Custom',
   'Sin (Đông Lạnh)': 'Sin (Frozen)',
+  'Singapore (Tiết Kiệm)': 'Singapore (Economy)',
   'AU_Toll (T.Phẩm/M.Phẩm)': 'AU_Toll (Food/Cosmetics)',
   'AU_Toll Vip (Hàng thường)': 'AU_Toll Vip (General cargo)',
   'Trình duyệt không cho phép sao chép': 'Your browser does not allow copying',
@@ -112,11 +113,10 @@ export const start: Record<string, string> = {
   'Hướng dẫn trang này': 'Guide for this page',
   'Bấm ô trạng thái để lọc, chọn được nhiều ô cùng lúc. Bên cạnh là tổng số đơn, số kiện và cân của kết quả.': 'Click a status tile to filter; you can select several at once. Next to them are the total orders, pieces and weight of the results.',
   'Bộ lọc': 'Filters',
-  'Chuyển qua lại giữa 2 cách tạo đơn bất cứ lúc nào, thông tin đã nhập vẫn giữ nguyên.': 'Switch between the 2 ways of creating an order at any time; what you have entered is kept.',
   'Chọn "Hỗ trợ & sự cố" (sự cố đơn hàng, tracking, cước, sửa thông tin…) hoặc "Góp ý". Nhập mã vận đơn nếu có, nội dung, đính kèm tệp nếu cần; tick "Cần xử lý gấp" khi cần CS ưu tiên.': 'Choose "Support & issues" (order issues, tracking, charges, info changes…) or "Feedback". Enter the bill number if any, the details, attach a file if needed; tick "Urgent" when CS should prioritise it.',
   'Chọn chứng từ (DOC) hoặc hàng hóa (PACK), nhập số kiện và cân nặng. Chứng từ trên 2kg tự chuyển sang hàng hóa.': 'Choose documents (DOC) or goods (PACK), enter pieces and weight. Documents over 2kg switch to goods automatically.',
   'Chọn các kênh (Zalo, điện thoại, Facebook…) để người nhận liên hệ bạn từ trang tra cứu.': 'Choose channels (Zalo, phone, Facebook…) so receivers can contact you from the tracking page.',
-  'Chọn dịch vụ cộng thêm nếu cần: khai giá / bảo hiểm, đóng thuế hộ (DDP), dán nhãn dễ vỡ…': 'Choose add-on services if needed: declared value / insurance, duties paid (DDP), fragile label…',
+  'Chọn dịch vụ cộng thêm nếu cần: khai giá / bảo hiểm, dán nhãn dễ vỡ…': 'Choose add-on services if needed: declared value / insurance, fragile label…',
   'Chọn dịch vụ và hub. Số tham chiếu là mã đơn hàng của bạn (không bắt buộc), dùng để tìm đơn sau này.': 'Choose the service and hub. Reference is your own order number (optional), used to find the order later.',
   'Chọn màu chủ đạo của trang tra cứu cho hợp nhận diện công ty bạn.': 'Choose the main colours of the tracking page to match your brand.',
   'Chọn tìm theo trường nào, gõ từ khóa rồi bấm dấu phẩy hoặc Enter để thành thẻ. Dán cả danh sách mã từ Excel để tìm nhiều đơn một lần.': 'Choose the field to search, type a keyword then press comma or Enter to make a tag. Paste a whole list of numbers from Excel to find many orders at once.',
@@ -131,7 +131,6 @@ export const start: Record<string, string> = {
   'Link tra cứu công khai': 'Public tracking link',
   'Link tra hành trình vận đơn trên trang Việt An và trang của hãng.': 'Links to track the shipment on the Viet An site and the carrier site.',
   'Lưu nháp / Tạo đơn & in bill': 'Save draft / Create & print bill',
-  'Lần đầu vào các trang Tạo đơn 1 trang, Đơn hàng của tôi, Hỗ trợ, MyTracking, Tài khoản nhân viên sẽ có hướng dẫn từng nút của trang đó; xem lại bằng nút dấu hỏi trên thanh trên cùng. Góp ý, báo lỗi: vào "Hỗ trợ & góp ý". Cần hỗ trợ ngay? Liên hệ qua Zalo 0866709826.': 'The first time you open One-page order, My orders, Support, MyTracking or Staff accounts, a guide explains each button on that page; reopen it with the question-mark button on the top bar. For feedback or bug reports, go to "Support & feedback". Need help now? Contact us on Zalo 0866709826.',
   'Lọc nhân viên': 'Filter staff',
   'Lọc theo ngày gửi, loại hàng, khoảng cân. "Xóa lọc" để về mặc định.': 'Filter by ship date, shipment type and weight range. "Clear filters" resets them.',
   'MyTracking cá nhân: trang tra cứu mang thương hiệu của bạn để gửi người nhận. Tài khoản nhân viên: tạo đăng nhập riêng cho từng nhân viên.': 'Personal MyTracking: a tracking page with your branding to share with receivers. Staff accounts: create a separate login for each staff member.',
@@ -147,17 +146,16 @@ export const start: Record<string, string> = {
   'Thao tác khác': 'Other actions',
   'Thay đổi chỉ hiện trên link công khai sau khi bấm Lưu. "Khôi phục mặc định" đưa trang về mẫu ban đầu.': 'Changes appear on the public link only after you click Save. "Restore defaults" resets the page to the original template.',
   'Tiêu đề và mô tả ngắn hiện trên trang, ví dụ lời chào hoặc chương trình ưu đãi.': 'A title and short description shown on the page, e.g. a greeting or a promotion.',
-  'Tra mã HS theo nước nhập khẩu, chọn hàng từ thư viện mặt hàng đã lưu, chép invoice từ đơn trước hoặc nhập invoice từ file Excel mẫu.': 'Look up HS codes by importing country, pick items from your saved product library, copy the invoice from a previous order or import it from the Excel template.',
+  'Xem lịch cutoff Việt An, tra mã HS theo nước nhập khẩu, chọn hàng từ thư viện mặt hàng đã lưu, chép invoice từ đơn trước hoặc nhập invoice từ file Excel mẫu.': 'See the Viet An cutoff schedule, look up HS codes by importing country, pick items from your saved product library, copy the invoice from a previous order or import it from the Excel template.',
   'Tên công ty, điện thoại, địa chỉ, website và logo hiển thị trên trang tra cứu.': 'Company name, phone, address, website and logo shown on the tracking page.',
   'Tìm đơn': 'Find orders',
   'Tải file Excel các đơn của trang đang xem hoặc toàn bộ kết quả lọc.': 'Download an Excel file of the orders on this page or of all filtered results.',
-  'Từng bước / 1 trang': 'Step by step / One page',
   'Xem chi tiết đơn, ảnh kiện hàng, copy đơn để tạo đơn mới tương tự, báo sự cố cho CS.': 'View order details and package photos, copy the order to create a similar one, report an issue to CS.',
   'Xem nhân viên đang hoạt động hoặc đã khóa; ô tìm bên phải tìm theo tên, tên đăng nhập, email.': 'View active or locked staff; the search box on the right finds by name, username or email.',
   'Xem trang tra cứu trên máy tính và điện thoại trước khi lưu.': 'Preview the tracking page on desktop and mobile before saving.',
   'Xem trước': 'Preview',
   'Xem điều khoản dịch vụ của Việt An Express bất cứ lúc nào. Khi tạo đơn & in bill, bạn cần đồng ý điều khoản này.': 'Read the Viet An Express terms of service at any time. You need to accept them when you create & print a bill.',
-  '"Lưu nháp" giữ đơn để làm tiếp. "Tạo đơn & in bill" hiện điều khoản dịch vụ: đồng ý thì cấp số vận đơn và in ngay; không đồng ý thì đơn nằm ở Đơn nháp & chưa in.': '"Save draft" keeps the order to finish later. "Create & print bill" shows the terms of service: accept to get a bill number and print right away; otherwise the order stays in Drafts & unprinted.',
+  '"Lưu nháp" giữ đơn để làm tiếp. "Tạo đơn & in bill" hiện điều khoản dịch vụ: đồng ý thì cấp số vận đơn và in ngay; bấm Hủy thì quay lại form, đơn chưa được lưu.': '"Save draft" keeps the order to finish later. "Create & print bill" shows the terms of service: accept to get a bill number and print right away; Cancel returns to the form without saving the order.',
   '"Sổ địa chỉ" chọn người nhận từ các đơn đã gửi. "Làm mới" xóa toàn bộ thông tin người nhận để nhập lại.': '"Address book" picks a receiver from past orders. "Reset" clears all receiver details to start again.',
   'Điền sẵn theo hồ sơ tài khoản. Chọn chi nhánh gửi hàng; bấm mũi tên hoặc vào khung thông tin để sửa người liên hệ, điện thoại cho đơn này. Đổi tên công ty / địa chỉ: bấm "Sửa hồ sơ người gửi" để gửi yêu cầu cho CS.': 'Pre-filled from your account profile. Choose the sending branch; click the arrow or the info box to edit the contact or phone for this order. To change the company name / address, click "Update sender profile" to send a request to CS.',
   // Nhân viên Việt An — khách mới, gán người phụ trách
@@ -174,5 +172,9 @@ export const start: Record<string, string> = {
   'Gán nhân viên phụ trách': 'Assign account manager',
   'Đã gán nhân viên phụ trách': 'Account manager assigned',
   'Không gán được nhân viên': 'Could not assign the staff member',
-  'Khách mới: thông tin người gửi sẽ lưu vào hồ sơ khách khi lưu nháp / in, CS hoàn thiện sau ở CMS.': 'New customer: the sender details are saved to the customer profile when you save the draft / print; CS completes the profile later in the CMS.'
+  'Khách mới: thông tin người gửi sẽ lưu vào hồ sơ khách khi lưu nháp / in, CS hoàn thiện sau ở CMS.': 'New customer: the sender details are saved to the customer profile when you save the draft / print; CS completes the profile later in the CMS.',
+  'Có 2 cách: "Tạo đơn mới" điền mọi phần của đơn trên 1 trang, "Tạo đơn từ Excel" để tạo nhiều đơn một lần bằng file mẫu. Thông tin người gửi được điền sẵn theo tài khoản của bạn.': 'Two ways: "New order" fills in every part of the order on one page, "Create orders from Excel" creates many orders at once from the template file. Sender details are pre-filled from your account.',
+  'Lần đầu vào các trang Tạo đơn, Đơn hàng của tôi, Hỗ trợ, MyTracking, Tài khoản nhân viên sẽ có hướng dẫn từng nút của trang đó; xem lại bằng nút dấu hỏi trên thanh trên cùng. Góp ý, báo lỗi: vào "Hỗ trợ & góp ý". Cần hỗ trợ ngay? Liên hệ qua Zalo 0866709826.': 'The first time you open Create order, My orders, Support, MyTracking or Staff accounts, a guide explains each button on that page; replay it with the question-mark button in the top bar. Feedback and bug reports: go to "Support & feedback". Need help now? Contact us on Zalo 0866709826.',
+  'Các phần của đơn': 'Order sections',
+  'Bấm tên phần để cuộn tới phần đó; phần còn thiếu thông tin được đánh dấu "Còn thiếu".': 'Click a section name to scroll to it; sections with missing information are marked "Missing".'
 };

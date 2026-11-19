@@ -1,5 +1,13 @@
 /** Tiếng Anh — trang giới thiệu (trang ngoài) và trang tra cứu vận đơn công khai. */
 export const landing: Record<string, string> = {
+  // Trang công khai Điều khoản dịch vụ /dieu-khoan (13/11/2026)
+  'Điều khoản': 'Terms',
+  'Mục lục': 'Contents',
+  'Mục lục điều khoản': 'Terms contents',
+  'Bản đầy đủ áp dụng cho mọi vận đơn của Việt An Express — là bộ phận không tách rời của vận đơn.':
+    'The full version applies to every Viet An Express waybill and forms an integral part of it.',
+  'Phiên bản': 'Version',
+  'Hiệu lực từ': 'Effective from',
   // Thanh trên & chân trang
   'Điều hướng chính': 'Main navigation',
   'Dịch vụ': 'Service',
@@ -93,7 +101,6 @@ export const landing: Record<string, string> = {
   'Hệ thống cấp mã vận đơn.': 'The system issues a bill number.',
   'Theo dõi': 'Track',
   'Xem hành trình và ảnh kiện.': 'View tracking history and package photos.',
-  'Tạo đơn từng bước hoặc 1 trang': 'Step-by-step or one-page orders',
   'Tự quy đổi cân thể tích, cảnh báo kiện quá khổ, quá tải theo từng hãng.': 'Automatic volumetric weight, oversize and overweight warnings per carrier.',
   'Nhập hàng loạt tới 100 đơn mỗi lần theo file mẫu có sẵn.': 'Import up to 100 orders at a time using the template.',
   'In bill & nhãn': 'Print bills & labels',
@@ -162,7 +169,7 @@ export const landing: Record<string, string> = {
   'Đã tạo vận đơn': 'Bill created',
   'Rời kho Việt An': 'Left Viet An warehouse',
   'Không rõ ngày': 'Unknown date',
-  'Mã vận đơn Việt An': 'Viet An bill number',
+  'Chi tiết vận đơn': 'Shipment details',
   'Sao chép mã vận đơn': 'Copy bill number',
   'Đã sao chép mã vận đơn': 'Bill number copied',
   'Mã hãng:': 'Carrier number:',
@@ -171,7 +178,6 @@ export const landing: Record<string, string> = {
   'Gửi từ': 'From',
   'Gửi đến': 'To',
   'Dự kiến giao': 'Estimated delivery',
-  'Số kiện / cân': 'Pieces / weight',
   'Hành trình vận đơn': 'Shipment history',
   '{n} cập nhật': '{n} updates',
   'Chưa có cập nhật hành trình. Thông tin sẽ hiện khi hàng được xử lý tại kho.': 'No tracking updates yet. Information appears once the goods are processed at the warehouse.',
@@ -211,5 +217,6 @@ export const landing: Record<string, string> = {
   'nhận báo giá miễn phí': 'get a free quote',
   'Đại lý': 'Agent for',
   'Đại lý gom hàng của DHL, FedEx, UPS, TNT — lấy hàng tận nơi, đóng gói miễn phí, cập nhật hành trình liên tục.': 'Consolidation agent for DHL, FedEx, UPS, TNT — door pickup, free packing and continuous tracking updates.',
-  'Chat Zalo': 'Chat on Zalo'
+  'Chat Zalo': 'Chat on Zalo',
+  'Tạo đơn trên 1 trang': 'Create orders on one page'
 };

@@ -54,6 +54,7 @@ public static class IdentityModule
         services.AddSingleton<RevokedTokenStore>();
         services.AddSingleton<LoginAttemptGuard>();
         services.AddSingleton<VietAnOtpStore>();
+        services.AddScoped<VietAnOtpMailer>();
         services.AddSingleton<VietAnSessionRegistry>();
         // OTP đăng nhập của khách — mặc định tắt (CustomerOtp:Mode = off), bật "email-only" trong cấu hình.
         services.AddOptions<CustomerOtpOptions>().Bind(configuration.GetSection(CustomerOtpOptions.Section));
@@ -64,6 +65,8 @@ public static class IdentityModule
         services.AddSingleton<VietAnOtpDayPass>();
         services.AddHttpContextAccessor();
         services.AddSingleton<MyTrackingImageStore>();
+        services.AddMemoryCache();
+        services.AddHttpClient<IShippingMarkLogos, ShippingMarkLogos>(c => c.Timeout = TimeSpan.FromSeconds(3));
         // Ảnh tin trong thông báo (Upload/ThongBao) và việc gửi email thông báo hẹn giờ khi tới giờ đăng.
         services.AddSingleton<NotificationImageStore>();
         services.AddHostedService<NotificationEmailScheduler>();

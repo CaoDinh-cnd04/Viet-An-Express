@@ -59,3 +59,27 @@ export function receiverFields(r: RecentReceiver): Array<[ReceiverField, string]
     ['eoriNo', v(r.eoriNo)]
   ];
 }
+
+/** Ô người nhận xóa khi đổi sang người nhận mới — giữ tên công ty vừa gõ và nước đến (nước quyết định dịch vụ / hub đã chọn). */
+export const NEW_RECEIVER_CLEARED_FIELDS = [
+  'contact', 'tel', 'email', 'taxId', 'iossNo', 'eoriNo', 'postal', 'city', 'state', 'addr1', 'addr2', 'addr3'
+] as const;
+
+const sameCompany = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === (b ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Đổi tên công ty người nhận (vd chép đơn cũ rồi gõ người nhận khác, 12/11/2026): có hỏi xóa thông tin người nhận cũ không.
+ * Hỏi khi tên trước đó có, tên mới khác (bỏ hoa thường / khoảng trắng thừa), còn ô cũ đang có dữ liệu và tên mới không trùng
+ * người nhận cũ nào (`matches` = kết quả tìm người nhận theo tên mới). Hàm thuần — có test.
+ */
+export function shouldOfferNewReceiver(
+  previousCompany: string,
+  nextCompany: string,
+  receiver: Partial<Record<(typeof NEW_RECEIVER_CLEARED_FIELDS)[number], string>>,
+  matches: readonly Pick<RecentReceiver, 'company'>[]
+): boolean {
+  if (!previousCompany.trim() || !nextCompany.trim() || sameCompany(previousCompany, nextCompany)) return false;
+  if (!NEW_RECEIVER_CLEARED_FIELDS.some(f => (receiver[f] ?? '').trim() !== '' && (receiver[f] ?? '').trim() !== '.')) return false;
+  return !matches.some(m => sameCompany(m.company, nextCompany));
+}

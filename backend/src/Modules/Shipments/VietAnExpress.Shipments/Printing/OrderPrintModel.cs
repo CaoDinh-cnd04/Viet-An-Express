@@ -28,9 +28,18 @@ internal sealed record OrderPrintModel(LegacyOrder Order, IReadOnlyList<PrintIte
     /// <summary>DDU / DDP khi lệnh in lúc tạo đơn gửi kèm (không lưu database) — in lên invoice; null = không in dòng này.</summary>
     public string? DutyTerms { get; init; }
 
+    /// <summary>NV kinh doanh in trên bill / vận đơn nhãn: họ + tên của TCustomer.Staff_ID (USERS), lấy lúc in như hệ thống cũ.</summary>
+    public string? SalesName { get; init; }
+
+    /// <summary>Tên ngắn trên shipping mark: USERS.LAST_NAME, in dạng [Thúy Kiều (Sale)] như hệ thống cũ; LAST_NAME trống thì FIRST_NAME, chỉ là phần trong ngoặc thì FIRST_NAME + LAST_NAME (19/11/2026).</summary>
+    public string? SalesShortName { get; init; }
+
+    /// <summary>Logo riêng của khách (data URL) thay logo Việt An trên shipping mark; null = dùng logo Việt An.</summary>
+    public string? ShippingMarkLogo { get; init; }
+
     /// <summary>
-    /// Mã dịch vụ in dưới số bill (TBaseCode.Option2 như bill cũ, vd "CT-Au_Toll (Tp/Mp)") — điền ở PrintOrdersHandler
-    /// (<see cref="Services.ServiceHubRules.PrintCode"/>); null (chưa tra danh mục) → "Hãng - Hub".
+    /// Mã dịch vụ in dưới số bill (TBaseCode.Option2 như bill cũ, vd "CT-Au_Toll (Tp/Mp)") — điền ở PrintOrdersHandler bằng đúng câu SQL
+    /// của proc in bill cũ (<see cref="LegacyServiceCodeReader"/>); null (không khớp danh mục) → "Hãng - Hub".
     /// </summary>
     public string? ServiceCode { get; init; }
 
@@ -62,24 +71,21 @@ internal sealed record OrderPrintModel(LegacyOrder Order, IReadOnlyList<PrintIte
 
     /// <summary>Dòng kiện tách thành từng kiện (SL 3 → 3 kiện SL 1), theo thứ tự: kiện số n là phần tử thứ n - 1.</summary>
     public IReadOnlyList<PrintPackage> SinglePackages =>
-        [.. Packages.SelectMany(p => Enumerable.Repeat(p with { Qty = 1, StoredVolumeKg = p.Qty > 0 && p.StoredVolumeKg is { } v ? v / p.Qty : null },
+        [.. Packages.SelectMany(p => Enumerable.Repeat(p with { Qty = 1, StoredVolumeKg = p.Qty > 0 && p.StoredVolumeKg is { } v ? v / p.Qty : null,
+            StoredChargeableKg = p.Qty > 0 && p.StoredChargeableKg is { } cw ? cw / p.Qty : null },
             Math.Max(0, p.Qty)))];
 
-    /// <summary>Không có chi tiết hàng (đơn hệ thống cũ) → 1 dòng từ tên hàng, số kiện, giá trị tổng.</summary>
-    public IReadOnlyList<PrintItem> InvoiceLines
-    {
-        get
-        {
-            if (Items.Count > 0) return Items;
-            var qty = Math.Max(1, Order.Pieces ?? 1);
-            var total = Order.GoodsValue ?? 0;
-            return [new PrintItem(Order.GoodsName ?? "Goods", qty, "PCS", decimal.Round(total / qty, 2), null, "Vietnam")];
-        }
-    }
+    /// <summary>
+    /// Dòng hàng in trên invoice / CVCK = đúng dòng đã khai. Chưa khai thì không tự điền dòng nào — bảng in trống để ghi tay
+    /// (11/11/2026; trước tự tạo 1 dòng từ tên hàng + giá trị đơn, người dùng: "không nhập gì mà vẫn hiển thị invoice").
+    /// </summary>
+    public IReadOnlyList<PrintItem> InvoiceLines => Items;
 }
 
 /// <summary>1 dòng kiện (từ form đơn portal): số kiện cùng kích thước, D×R×C (cm), cân 1 kiện (kg).</summary>
-internal sealed record PrintPackage(int Qty, decimal Length, decimal Width, decimal Height, decimal WeightKg, decimal? StoredVolumeKg = null)
+/// <param name="StoredChargeableKg">Cân tính cước cả dòng đã lưu (MaVanDon_PCS_DIM.ChargeWeight × SL) — in ô "TL tính cước" của bill A4.</param>
+internal sealed record PrintPackage(int Qty, decimal Length, decimal Width, decimal Height, decimal WeightKg, decimal? StoredVolumeKg = null,
+    decimal? StoredChargeableKg = null)
 {
     public decimal GrossKg => Qty * WeightKg;
     /// <summary>Cân quy đổi = D×R×C / 5000 cho mỗi kiện.</summary>

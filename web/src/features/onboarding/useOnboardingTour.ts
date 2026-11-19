@@ -22,7 +22,7 @@ const dialogOpen = () => !!document.querySelector('dialog[open]');
 
 /**
  * Hướng dẫn tự mở 1 lần cho mỗi khách (nhớ trên trình duyệt): lần đầu đăng nhập là hướng dẫn tổng quát,
- * xem xong thì lần đầu vào trang có hướng dẫn riêng (Tạo đơn 1 trang, Đơn hàng…) sẽ hiện hướng dẫn trang đó.
+ * xem xong thì lần đầu vào trang có hướng dẫn riêng (Tạo đơn, Đơn hàng…) sẽ hiện hướng dẫn trang đó.
  * Mở lại bằng start() (tổng quát) / startPage() (trang đang mở).
  * @param customerCode mã khách đang đăng nhập; chưa có (đang tải phiên) thì chưa tự mở.
  */

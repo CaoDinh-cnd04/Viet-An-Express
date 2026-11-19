@@ -37,6 +37,11 @@ public static class ProblemDetailsMapper
         DomainException e => Create(http, StatusCodes.Status422UnprocessableEntity, e.Code, e.Message),
         DbUpdateConcurrencyException => Create(http, StatusCodes.Status409Conflict, "CONCURRENCY_CONFLICT", "Dữ liệu vừa được người khác thay đổi, vui lòng tải lại rồi thử lại"),
         OperationCanceledException => Create(http, 499, "REQUEST_CANCELLED", "Yêu cầu đã bị huỷ"),
+        // Request hỏng / quá lớn (vd body vượt giới hạn 16 KB của form liên hệ): trả đúng mã máy chủ web báo (413 / 400…),
+        // không phải 500 — kiểm thử tấn công 11/11/2026.
+        BadHttpRequestException e => Create(http, e.StatusCode,
+            e.StatusCode == StatusCodes.Status413PayloadTooLarge ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST",
+            e.StatusCode == StatusCodes.Status413PayloadTooLarge ? "Dữ liệu gửi lên quá lớn" : "Yêu cầu không hợp lệ"),
         _ => Create(http, StatusCodes.Status500InternalServerError, "INTERNAL_ERROR", "Có lỗi hệ thống, vui lòng thử lại sau")
     };
 
@@ -71,6 +76,7 @@ public static class ProblemDetailsMapper
             403 => "Không có quyền",
             404 => "Không tìm thấy",
             409 => "Xung đột dữ liệu",
+            413 => "Dữ liệu quá lớn",
             422 => "Vi phạm quy tắc nghiệp vụ",
             429 => "Gửi yêu cầu quá nhiều",
             499 => "Yêu cầu đã huỷ",

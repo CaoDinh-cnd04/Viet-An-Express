@@ -11,6 +11,18 @@ public class OrderListFilterTests
     private static readonly DateTime Today = new(2026, 9, 30);
 
     [Fact]
+    public void Dan_nhieu_ma_o_o_Tat_ca_tra_dung_ma_tu_khoa_thuong_thi_khong()
+    {
+        Assert.True(OrderListFilter.UsesExactBills("all", ["6166940", "6166941/2", "VAHCM6010532US", "1Z999AA10123456784"]));
+        Assert.True(OrderListFilter.UsesExactBills("bill", ["abc", "def"]));
+        Assert.False(OrderListFilter.UsesExactBills("all", ["6166940"])); // 1 mã vẫn tìm 1 phần
+        Assert.False(OrderListFilter.UsesExactBills("all", ["6166940", "Ms Uyen 2"])); // lẫn tên người nhận
+        Assert.False(OrderListFilter.UsesExactBills("all", ["Singapore", "Taiwan"]));
+        Assert.False(OrderListFilter.UsesExactBills("all", ["6010", "6011"])); // số ngắn: tìm 1 phần
+        Assert.False(OrderListFilter.UsesExactBills("cnee", ["6166940", "6166941"]));
+    }
+
+    [Fact]
     public void SearchTerms_tach_theo_dong_bo_trong_bo_trung()
     {
         Assert.Equal(["6010839", "6010532", "LINEX CO., LTD"], OrderListFilter.SearchTerms("6010839\r\n 6010532 \n\n6010839\nLINEX CO., LTD"));

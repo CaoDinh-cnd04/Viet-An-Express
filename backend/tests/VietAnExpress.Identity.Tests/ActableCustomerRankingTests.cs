@@ -34,5 +34,20 @@ public class ActableCustomerRankingTests
         Assert.True(NewCustomerRules.ManagerPending(NewCustomerRules.Marker, 0, 9));
         Assert.False(NewCustomerRules.ManagerPending(NewCustomerRules.Marker, 7, 9));
         Assert.False(NewCustomerRules.ManagerPending("Tự tìm", 9, 9));
+        // Quản trị / CS đã gán đúng người tạo (vd sale tự tạo khách, CS gán lại cho chính sale đó) → đã gán, không "Chưa gán".
+        Assert.False(NewCustomerRules.ManagerPending(NewCustomerRules.Marker, 9, 9, assigned: true));
+    }
+
+    [Fact]
+    public void Khach_moi_CS_tao_chua_gan_sale_thi_phai_gan_truoc_khi_in()
+    {
+        // CS / quản trị tạo, chưa gán → bill sẽ in tên CS ở mục NV kinh doanh.
+        Assert.True(NewCustomerRules.SalesPending(true, ["CS", "ALL"]));
+        Assert.True(NewCustomerRules.SalesPending(true, ["Administrator"]));
+        // Sale tự tạo khách mới = mặc định gán cho chính sale đó.
+        Assert.False(NewCustomerRules.SalesPending(true, ["Sale", "ALL"]));
+        Assert.False(NewCustomerRules.SalesPending(true, ["sales"]));
+        // Đã gán (kể cả gán CS) thì không chặn.
+        Assert.False(NewCustomerRules.SalesPending(false, ["CS"]));
     }
 }

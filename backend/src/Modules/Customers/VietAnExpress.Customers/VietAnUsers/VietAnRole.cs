@@ -27,16 +27,18 @@ internal static class VietAnRoles
     // ACL_ROLES.NAME, không phân biệt hoa thường.
     public const string Administrator = "Administrator";
     public const string Cs = "CS";
-    public const string All = "ALL";
+    public const string Sale = "Sale";
+    public const string Sales = "Sales";
 
     /// <summary>
-    /// Xem mọi khách (08/11/2026 người dùng chốt): Administrator, hoặc CS có thêm vai trò ALL.
-    /// ALL một mình không đủ — hầu hết sale cũng có ALL (quyền menu CMS) nhưng sale chỉ thấy khách theo Staff_ID.
+    /// Xem mọi khách (09/11/2026 người dùng chốt): chỉ sale bị giới hạn theo Staff_ID, kể cả sale có vai trò ALL (quyền menu CMS).
+    /// Administrator / CS luôn xem hết, kể cả khi kiêm sale. Chưa có vai trò nào (laptop chưa nạp bảng ACL) thì không mở hết.
     /// </summary>
     public static bool SeesAllCustomers(IEnumerable<string?> roleNames)
     {
-        var roles = roleNames.ToList();
-        return Has(roles, Administrator) || (Has(roles, Cs) && Has(roles, All));
+        var roles = roleNames.Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+        if (roles.Count == 0) return false;
+        return Has(roles, Administrator) || Has(roles, Cs) || !(Has(roles, Sale) || Has(roles, Sales));
     }
 
     /// <summary>CS được giao khách qua TCustomer.SubTer; sale và vai trò khác chỉ theo Staff_ID.</summary>

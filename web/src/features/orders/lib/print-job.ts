@@ -7,7 +7,7 @@
 /**
  * Đơn cần in + loại chứng từ (vd "bill-a4,invoice,label-a6"); `cancel` = hủy (cấp bill lỗi), tab in tự đóng.
  * `duty` (DDU / DDP): hình thức chịu thuế khách chọn lúc tạo đơn — chỉ in lên invoice, không lưu database.
- * `managed`: in từ trang "Đơn khách phụ trách" của nhân viên Việt An → gọi /vietan/orders/print.
+ * `managed`: in từ trang "Đơn các khách hàng" của nhân viên Việt An → gọi /vietan/orders/print.
  */
 export type PrintJob = { bills: string[]; doc: string; duty?: string; managed?: true } | { cancel: true };
 

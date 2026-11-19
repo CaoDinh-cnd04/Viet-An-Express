@@ -52,8 +52,8 @@ it('mỗi khách một khoá lưu riêng; hướng dẫn tổng quát giữ kho�
 });
 
 it('chọn hướng dẫn theo trang đang mở', () => {
-  expect(pageTourId('/orders/new/quick')).toBe('create-quick');
+  expect(pageTourId('/orders/new')).toBe('create-quick');
   expect(pageTourId('/orders/')).toBe('orders');
-  expect(pageTourId('/orders/new')).toBeUndefined();
+  expect(pageTourId('/orders/new/quick')).toBeUndefined(); // đường dẫn cũ, tự chuyển về /orders/new
   expect(pageTourId('/')).toBeUndefined();
 });

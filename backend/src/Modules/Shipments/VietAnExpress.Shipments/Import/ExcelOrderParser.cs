@@ -13,7 +13,15 @@ namespace VietAnExpress.Shipments.Import;
 internal static partial class ExcelOrderParser
 {
     public const int AddressMax = 30;
-    public const int DescriptionMax = 50;
+    /// <summary>Mô tả hàng — như ô "Mô tả hàng hóa" của form tạo đơn (cột MaVanDon.Ten_hang, RULES.contentMax); mẫu cũ ghi 50.</summary>
+    public const int DescriptionMax = 150;
+    /// <summary>Địa chỉ lấy hàng người gửi — như form tạo đơn (RULES.shipperAddressMax).</summary>
+    public const int ShipperAddressMax = 60;
+
+    /// <summary>Hình thức xuất khẩu như ô chọn của form (EXPORT_TYPES): GIFT / SAMPLE / OTHER.</summary>
+    private static readonly string[] ExportTypes = ["GIFT", "SAMPLE", "OTHER"];
+    /// <summary>Người liên hệ gửi / nhận — độ dài cột MaVanDon.SenderContactName / ConsigneeContactName (form tạo đơn cùng giới hạn).</summary>
+    public const int ContactMax = 100;
     public const int MaxProducts = 50;
 
     /// <summary>ĐVT có sẵn của portal (đếm được) — số lượng phải là số nguyên; khớp PRESET_UNITS ở frontend (lib/units.ts).</summary>
@@ -49,6 +57,15 @@ internal static partial class ExcelOrderParser
         var shipperTel = Coalesce(row["shipper_tel"], ctx.Customer.Phone);
         if (shipperContact.Length == 0) errors.Add("Thiếu Shipper_att");
         if (shipperTel.Length == 0) errors.Add("Thiếu Shipper_Tel");
+        // Địa chỉ lấy hàng: cột Shipper_Address, trống thì theo hồ sơ khách (cắt 60 ký tự như form tạo đơn) — trước đây đơn import
+        // không có địa chỉ người gửi (11/11/2026).
+        var shipperAddress = row["shipper_address"].Length > 0 ? row["shipper_address"] : Clip(ctx.Customer.Address, ShipperAddressMax);
+        if (shipperAddress.Length == 0) errors.Add("Thiếu Shipper_Address (hồ sơ khách chưa có địa chỉ)");
+        else if (shipperAddress.Length > ShipperAddressMax) errors.Add($"Shipper_Address dài {shipperAddress.Length} ký tự, tối đa {ShipperAddressMax}");
+        // Vượt độ dài cột: báo lỗi thay vì cắt bớt khi lưu (11/11/2026).
+        if (shipperContact.Length > ContactMax) errors.Add($"Shipper_att dài {shipperContact.Length} ký tự, tối đa {ContactMax}");
+        if (row["cnee_contact_name"].Length > ContactMax)
+            errors.Add($"{DisplayName("cnee_contact_name")} dài {row["cnee_contact_name"].Length} ký tự, tối đa {ContactMax}");
 
         // ---------- Người nhận ----------
         var code = row["cnee_country_code"].ToUpperInvariant();
@@ -65,6 +82,8 @@ internal static partial class ExcelOrderParser
             if (row[c].Length > AddressMax) errors.Add($"{DisplayName(c)} dài {row[c].Length} ký tự, tối đa {AddressMax}");
         var email = row["cnee_email"];
         if (email.Length > 0 && !EmailPattern().IsMatch(email)) errors.Add($"Cnee_Email \"{email}\" không hợp lệ");
+        var shipperEmail = Coalesce(row["shipper_email"], ctx.Customer.Email);
+        if (row["shipper_email"].Length > 0 && !EmailPattern().IsMatch(row["shipper_email"])) errors.Add($"Shipper_Email \"{row["shipper_email"]}\" không hợp lệ");
 
         // ---------- Vận chuyển ----------
         var typeText = row["type"].ToUpperInvariant();
@@ -80,6 +99,9 @@ internal static partial class ExcelOrderParser
         Required("currency", currency);
         if (currency.Length > 0 && !CurrencyPattern().IsMatch(currency)) errors.Add($"Currency \"{row["currency"]}\" không hợp lệ (3 chữ cái, vd USD)");
         Required("export_type", row["export_type"]);
+        var exportType = ExportType(row["export_type"]);
+        if (row["export_type"].Length > 0 && exportType is null)
+            errors.Add($"Export_Type \"{row["export_type"]}\" không hợp lệ — chỉ nhận GIFT, SAMPLE hoặc OTHER");
 
         var invoiceValue = OptionalNumber(row, "invoice_value", errors);
         var shippingFee = OptionalNumber(row, "shipping_fee", errors);
@@ -158,7 +180,8 @@ internal static partial class ExcelOrderParser
             Shipper = new OrderPayload.ShipperPart
             {
                 Company = ctx.Customer.CompanyName, Contact = shipperContact, Tel = shipperTel,
-                TaxId = row["shipper_tax"], Email = Coalesce(row["shipper_email"], ctx.Customer.Email), Country = "Vietnam", Branch = ctx.Branch
+                Address = shipperAddress, TaxId = Coalesce(row["shipper_tax"], ctx.Customer.TaxCode), Email = shipperEmail, Country = "Vietnam",
+                Branch = ctx.Branch
             },
             Service = new OrderPayload.ServicePart { Carrier = service, Hub = hub, Reference = row["ref_no"] },
             Shipment = new OrderPayload.ShipmentPart { Type = isDoc ? "DOC" : "PACK", Pieces = Text(Math.Max(1, pieces)), GrossWeight = Text(gross) },
@@ -166,16 +189,21 @@ internal static partial class ExcelOrderParser
             {
                 Country = country?.Name ?? code, City = row["cnee_city"], State = row["cnee_state"], Postal = row["cnee_postalcode"],
                 Company = row["cnee_company"], Contact = row["cnee_contact_name"], Tel = row["cnee_tel"], PhoneCode = country?.DialCode ?? "",
-                TaxId = row["cnee_taxid"], Email = email, Addr1 = row["add1"], Addr2 = row["add2"], Addr3 = row["add3"]
+                TaxId = row["cnee_taxid"], Email = email, Addr1 = row["add1"], Addr2 = row["add2"], Addr3 = row["add3"],
+                CountryCode = country?.Code ?? code, IossNo = row["cnee_ioss"].ToUpperInvariant(), EoriNo = row["cnee_eori"].ToUpperInvariant()
             },
             Goods = new OrderPayload.GoodsPart { Description = isDoc ? "" : description, DocContent = isDoc ? description : "" },
             Packages = packages,
             Invoice = new OrderPayload.InvoicePart
             {
-                ExportType = row["export_type"], Currency = currency, ShippingFee = shippingFee > 0 ? Text(shippingFee) : "",
+                ExportType = exportType ?? row["export_type"], Currency = currency, ShippingFee = shippingFee > 0 ? Text(shippingFee) : "",
                 DeclaredValue = value > 0 ? Text(value) : "", Items = items
             }
         };
+
+        // IOSS / EORI (nước EU): cùng quy tắc với form tạo đơn.
+        foreach (var e in new ReceiverTaxValidator().Validate(payload.Receiver).Errors)
+            errors.Add($"{(e.PropertyName == nameof(OrderPayload.ReceiverPart.IossNo) ? "Cnee_IOSS" : "Cnee_EORI")}: {e.ErrorMessage}");
 
         return new ImportedRow(row.Line, payload, errors.Distinct().ToList(), warnings)
         {
@@ -231,6 +259,20 @@ internal static partial class ExcelOrderParser
     private static decimal Num(string text) => TryNumber(text, out var n) ? n : 0;
 
     private static string Text(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    /// <summary>"gift" / "GIFT (no commercial value)" → GIFT; "khác" → OTHER; giá trị lạ → null.</summary>
+    internal static string? ExportType(string text)
+    {
+        var t = text.Trim().ToUpperInvariant();
+        if (t is "KHÁC" or "KHAC") return "OTHER";
+        return ExportTypes.FirstOrDefault(x => t == x || t.StartsWith(x + " ", StringComparison.Ordinal) || t.StartsWith(x + "(", StringComparison.Ordinal));
+    }
+
+    private static string Clip(string? text, int max)
+    {
+        var t = (text ?? "").Trim();
+        return t.Length > max ? t[..max].TrimEnd() : t;
+    }
 
     private static string Coalesce(string? first, string? fallback) =>
         string.IsNullOrWhiteSpace(first) ? fallback?.Trim() ?? "" : first.Trim();

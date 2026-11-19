@@ -117,6 +117,36 @@
   pointer-events: none;
 }
 
+/* Nút cuối ô (vd con mắt hiện / ẩn mật khẩu): vùng bấm cao bằng ô, rộng 44px. */
+.action {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  height: var(--control-h);
+}
+
+.action > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  border: 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.action > button:hover {
+  color: var(--color-text);
+}
+
+.action > button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .suffix {
   position: absolute;
   right: var(--space-3);

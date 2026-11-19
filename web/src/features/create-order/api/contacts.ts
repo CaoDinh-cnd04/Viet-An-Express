@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import type { RecentReceiver } from '../lib/recent-receivers';
 import type { RecentSender } from '../lib/recent-senders';
@@ -14,6 +14,15 @@ export function useRecentReceivers(query: string | null) {
     staleTime: 60_000,
     placeholderData: previous => previous,
     retry: false
+  });
+}
+
+/** Tra người nhận cũ theo tên ngay lúc cần (rời ô tên công ty) — dùng chung bộ đệm với useRecentReceivers. */
+export function fetchRecentReceivers(client: QueryClient, query: string): Promise<RecentReceiver[]> {
+  return client.fetchQuery({
+    queryKey: ['orders', 'receivers', query],
+    queryFn: () => http.get<{ data: RecentReceiver[] }>('/orders/receivers', { q: query }).then(r => r.data),
+    staleTime: 60_000
   });
 }
 

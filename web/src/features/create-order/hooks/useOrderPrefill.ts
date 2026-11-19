@@ -6,7 +6,7 @@ import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { useToast } from '@/shared/ui';
 import { useDrafts } from '@/features/drafts';
 import { useOrderCopy } from '../api';
-import { cleanLoadedContacts, copyOrderValues } from '../lib/copy-order';
+import { cleanLoadedContacts, copyOrderValues, withFreshPackages } from '../lib/copy-order';
 import { defaultValues, useServiceCatalog, type CreateOrderValues } from '@/features/order-form';
 
 /**
@@ -27,7 +27,26 @@ export function draftAutosaveKey(storageKey: string, draftId: string): string {
 
 export const copyAutosaveKey = (storageKey: string, bill: string): string => `${storageKey}:copy:${bill}`;
 
-/** Bản tự lưu trong phiên (sessionStorage) — giữ dữ liệu khi đổi chế độ Từng bước / 1 trang hoặc tải lại trang. */
+/** Khóa ghi tham số đơn đang làm dở gần nhất ("draft=…" / "from=…") — xem useOrderPrefill. */
+export const lastWorkKey = (storageKey: string): string => `${storageKey}:last`;
+
+/**
+ * Tham số URL để mở lại đơn copy / nháp đang làm dở khi vào "Tạo đơn" không tham số; null = không có hoặc bản tự lưu đã mất
+ * (đơn đã tạo / nháp đã xóa) — khi đó xóa luôn dấu nhớ. Hàm có test.
+ */
+export function resumeTarget(storageKey: string): string | null {
+  try {
+    const last = window.sessionStorage.getItem(lastWorkKey(storageKey));
+    const m = last ? /^(draft|from)=(.+)$/.exec(last) : null;
+    if (!m) return null;
+    const saved = m[1] === 'draft' ? draftAutosaveKey(storageKey, m[2]!) : copyAutosaveKey(storageKey, m[2]!);
+    if (window.sessionStorage.getItem(saved)) return `${m[1]}=${encodeURIComponent(m[2]!)}`;
+    window.sessionStorage.removeItem(lastWorkKey(storageKey));
+  } catch { /* storage unavailable */ }
+  return null;
+}
+
+/** Bản tự lưu trong phiên (sessionStorage) — giữ dữ liệu khi tải lại trang hoặc rời trang rồi quay lại. */
 export function readAutosave(key: string): CreateOrderValues | undefined {
   try {
     const raw = window.sessionStorage.getItem(key);
@@ -68,7 +87,12 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
 } {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search, state } = useLocation();
+  /**
+   * Bấm "Copy đơn" ở danh sách / chi tiết đơn (state freshCopy, 12/11/2026): luôn chép lại đúng đơn gốc, bỏ bản đang sửa dở
+   * của lần chép trước (vd đã đổi người nhận). Tải lại trang / vào lại qua menu "Tạo đơn" không có dấu này nên vẫn giữ bản sửa dở.
+   */
+  const freshCopy = (state as { freshCopy?: boolean } | null)?.freshCopy === true;
   const toast = useToast();
   const catalog = useServiceCatalog();
   const draftId = params.get('draft');
@@ -78,8 +102,38 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
   const carrier = params.get('carrier');
   const country = params.get('country');
   const drafts = useDrafts();
-  const source = useOrderCopy(draftId ? null : fromBill);
+  // Copy từ trang "Tất cả đơn hàng" (nhân viên Việt An, 19/11/2026): ?all=1 đọc đơn gốc trong mọi khách phụ trách;
+  // ?newSender=1 = vừa tạo khách mới cho đơn copy → để trống người gửi (người gửi của đơn gốc là khách khác).
+  const source = useOrderCopy(draftId ? null : fromBill, params.get('all') === '1');
+  const blankSender = params.get('newSender') === '1';
   const applied = useRef<string | null>(null);
+  /**
+   * Đơn đang làm dở gần nhất (11/11/2026): đơn copy / đơn nháp đang sửa có bản tự lưu ở khóa riêng (?from= / ?draft=) — rời sang
+   * trang khác rồi bấm menu "Tạo đơn" (không tham số) trước đây chỉ đọc khóa đơn mới nên mất hết (cả người nhận).
+   * Ghi lại tham số của đơn đang làm; vào "Tạo đơn" không tham số thì mở lại đúng đơn đó (còn bản tự lưu).
+   */
+  const lastKey = lastWorkKey(storageKey);
+  const rememberWork = useCallback(() => {
+    try {
+      if (draftId) window.sessionStorage.setItem(lastKey, `draft=${draftId}`);
+      else if (fromBill) window.sessionStorage.setItem(lastKey, `from=${fromBill}`);
+      else window.sessionStorage.removeItem(lastKey);
+    } catch { /* storage unavailable */ }
+  }, [draftId, fromBill, lastKey]);
+  const writeCopy = useCallback((v: unknown) => {
+    try { window.sessionStorage.setItem(key, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    rememberWork();
+  }, [key, rememberWork]);
+
+  // Vào "Tạo đơn" không tham số mà còn đơn copy / nháp đang làm dở trong phiên → mở lại đơn đó.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    resumed.current = true;
+    if (draftId || fromBill || carrier || country || params.has('copyDraft')) return;
+    const target = resumeTarget(storageKey);
+    if (target) navigate(`${pathname}?${target}`, { replace: true });
+  }, [draftId, fromBill, carrier, country, params, storageKey, navigate, pathname]);
 
   // Mở đơn nháp
   useEffect(() => {
@@ -95,6 +149,22 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
     } else if (looksLikeForm(draft.payload)) form.reset(cleanLoadedContacts(copyOrderValues(draft.payload)));
     else form.reset({ ...defaultValues(), receiver: { ...defaultValues().receiver, company: draft.cnee, country: draft.ct }, service: { ...defaultValues().service, reference: draft.ref } });
   }, [draftId, drafts.data, form, storageKey, toast]);
+
+  // Copy đơn nháp thành đơn mới (?copyDraft=<id>, nút Copy ở "Đơn nháp & chưa in", 19/11/2026): chép như Copy đơn đã tạo
+  // (để trống chi tiết kiện), ghi vào bản tự lưu của đơn mới rồi bỏ tham số — từ đó là đơn mới bình thường, nháp gốc giữ nguyên.
+  const copyDraftId = draftId || fromBill ? null : params.get('copyDraft');
+  useEffect(() => {
+    if (!copyDraftId || applied.current === `copyDraft:${copyDraftId}`) return;
+    const draft = drafts.data?.find(d => d.id === copyDraftId);
+    if (!draft) return;
+    applied.current = `copyDraft:${copyDraftId}`;
+    const values = looksLikeForm(draft.payload)
+      ? withFreshPackages(cleanLoadedContacts(copyOrderValues(draft.payload)))
+      : { ...defaultValues(), receiver: { ...defaultValues().receiver, company: draft.cnee, country: draft.ct } };
+    form.reset(values);
+    try { window.sessionStorage.setItem(storageKey, JSON.stringify(values)); } catch { /* storage unavailable */ }
+    navigate(pathname, { replace: true });
+  }, [copyDraftId, drafts.data, form, storageKey, navigate, pathname]);
 
   // Nháp không còn (đã xoá hoặc đã in bill, vd xoá ở "Đơn nháp & chưa in" rồi bấm Back): bỏ ?draft khỏi URL để trang
   // về chế độ tạo đơn mới — không giữ tiêu đề "Sửa đơn nháp" và không gửi cập nhật vào nháp đã mất.
@@ -112,11 +182,15 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
     const appliedKey = `from:${storageKey}:${fromBill}`;
     if (draftId || !fromBill || !source.data || applied.current === appliedKey) return;
     applied.current = appliedKey;
-    const saved = readAutosave(key);
-    const values = saved ? copyOrderValues(saved) : cleanLoadedContacts(copyOrderValues(source.data));
+    const saved = freshCopy ? undefined : readAutosave(key);
+    // Bản đang sửa dở (lưu tạm) giữ nguyên; lần đầu chép thì để trống chi tiết kiện hàng như đơn mới (12/11/2026).
+    const copied = withFreshPackages(cleanLoadedContacts(copyOrderValues(source.data)));
+    const values = saved ? copyOrderValues(saved) : blankSender ? { ...copied, shipper: defaultValues().shipper } : copied;
     form.reset(values);
-    try { window.sessionStorage.setItem(key, JSON.stringify(values)); } catch { /* storage unavailable */ }
-  }, [draftId, fromBill, source.data, form, key, storageKey]);
+    writeCopy(values);
+    // Bỏ dấu "chép mới" khỏi lịch sử trình duyệt: tải lại trang sau đó phải giữ bản đang sửa, không chép lại từ đầu.
+    if (freshCopy) navigate(`${pathname}${search}`, { replace: true, state: null });
+  }, [draftId, fromBill, source.data, form, key, storageKey, writeCopy, freshCopy, navigate, pathname, search, blankSender]);
 
   // Chọn dịch vụ từ trang Giá
   useEffect(() => {
@@ -145,9 +219,12 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
   useEffect(() => {
     if (stopped.current || !form.formState.isDirty) return;
     if (fromBill && !draftId && applied.current === `from:${storageKey}:${fromBill}`) {
-      try { window.sessionStorage.setItem(key, JSON.stringify(form.getValues())); } catch { /* storage unavailable */ }
-    } else save(key, values);
-  }, [values, key, form.formState.isDirty, save, fromBill, draftId, storageKey, form]);
+      writeCopy(form.getValues());
+    } else {
+      save(key, values);
+      rememberWork();
+    }
+  }, [values, key, form.formState.isDirty, save, fromBill, draftId, storageKey, form, writeCopy, rememberWork]);
 
   // Đã lưu đơn: huỷ lần tự lưu còn chờ rồi xoá bản tạm. Nếu không, lần tự lưu còn chờ có thể chạy SAU khi xoá
   // (trang kế tiếp tải chậm nên form cũ vẫn còn) và lần mở "Tạo đơn" sau bị điền sẵn đơn vừa tạo.
@@ -157,6 +234,7 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
     save.cancel();
     clearAutosave(key);
     if (key !== storageKey) clearAutosave(storageKey);
+    clearAutosave(lastWorkKey(storageKey));
     if (opts?.keepEditing) form.reset(opts.keepEditing, { keepValues: true });
     else stopped.current = true;
   }, [save, key, storageKey, form]);

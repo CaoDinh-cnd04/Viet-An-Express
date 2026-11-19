@@ -26,6 +26,7 @@ export const HELP_TOPICS = [
   'Cước & phụ phí',
   'Tra cứu / tracking',
   'Hỗ trợ tạo đơn',
+  'Yêu cầu xóa đơn',
   'Sửa thông tin người gửi',
   'Báo lỗi phần mềm',
   'Khác'
@@ -33,6 +34,9 @@ export const HELP_TOPICS = [
 
 /** Nội dung góp ý — đúng 4 mục ô "Chọn nội dung góp ý" của form "Yêu cầu" (Bill Online cũ); lưu TContact.KeyWord như form cũ. */
 export const FEEDBACK_TOPICS = ['Chỉnh sửa phần mềm', 'Cập nhật thông tin', 'Góp ý nâng cấp', 'Khác'] as const;
+
+/** Chủ đề mở sẵn từ nút "Yêu cầu xóa đơn" (đơn chưa đi ở Đơn hàng của tôi, 12/11/2026) — khách không tự xóa, CS xóa giúp. */
+export const DELETE_REQUEST_TOPIC = 'Yêu cầu xóa đơn';
 
 /** Chủ đề mở sẵn từ nút "Sửa hồ sơ người gửi" (form tạo đơn). */
 export const SENDER_INFO_TOPIC = 'Sửa thông tin người gửi';

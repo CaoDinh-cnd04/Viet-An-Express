@@ -2,26 +2,22 @@ import { useState, type FormEvent } from 'react';
 import { getErrorMessage } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { useTheme } from '@/shared/lib/useTheme';
-import { Button, Card, Icon, Notice, Tabs, TextField } from '@/shared/ui';
-import { adminLogout, getAdminToken, useAdminSupportTickets, useAdminLogin } from '../api';
+import { Button, Card, Icon, Notice, TextField } from '@/shared/ui';
+import { adminLogout, getAdminToken, useAdminLogin, useAdminNotifications } from '../api';
 import { AdminNotifications } from '../components/AdminNotifications';
-import { AdminSupport } from '../components/AdminSupport';
 import styles from './AdminPage.module.css';
-
-type Section = 'support' | 'notifications';
 
 /**
  * Trang quản trị Việt An (/admin) — chỉ tài khoản quản trị cố định trong code đăng nhập được.
- * Tab Hỗ trợ & sự cố: sự cố vận đơn, yêu cầu hỗ trợ, góp ý khách gửi — trả lời / đổi trạng thái (khách nhận thông báo riêng).
- * Tab Thông báo: soạn thông báo gửi mọi khách (tùy chọn gửi email), xem kết quả, xóa.
+ * Chỉ còn Thông báo (13/11/2026 bỏ tab Hỗ trợ & sự cố — CS xử lý yêu cầu của khách ở trang /troubles/manage của portal):
+ * soạn thông báo gửi khách (tùy chọn gửi email), hẹn giờ, ghim, xem lượt đọc, gỡ / xóa.
  */
 export default function AdminPage() {
   const { t } = useI18n();
   const [signedIn, setSignedIn] = useState(() => !!getAdminToken());
-  const [section, setSection] = useState<Section>('support');
-  const supportTickets = useAdminSupportTickets(signedIn);
+  const notifications = useAdminNotifications(signedIn);
   // Token hết hạn (401) → về màn đăng nhập.
-  const expired = signedIn && supportTickets.isError && !getAdminToken();
+  const expired = signedIn && notifications.isError && !getAdminToken();
 
   if (!signedIn || expired) return <AdminLogin onSignedIn={() => setSignedIn(true)} expired={expired} />;
 
@@ -31,7 +27,7 @@ export default function AdminPage() {
         <header className={styles.head}>
           <div>
             <h1 className={styles.title}>{t('Quản trị Việt An Express')}</h1>
-            <p className={styles.muted}>{t('Hỗ trợ & sự cố của khách và thông báo gửi khách')}</p>
+            <p className={styles.muted}>{t('Soạn và quản lý thông báo gửi khách')}</p>
           </div>
           <div className={styles.headActions}>
             <ThemeToggle />
@@ -40,16 +36,7 @@ export default function AdminPage() {
             </Button>
           </div>
         </header>
-        <Tabs
-          ariaLabel="Chức năng quản trị"
-          items={[
-            { key: 'support', label: 'Hỗ trợ & sự cố', count: supportTickets.data?.filter(x => x.ticket.status === 'new').length || undefined },
-            { key: 'notifications', label: 'Thông báo' }
-          ]}
-          value={section}
-          onChange={setSection}
-        />
-        {section === 'support' ? <AdminSupport /> : <AdminNotifications />}
+        <AdminNotifications />
       </div>
     </main>
   );

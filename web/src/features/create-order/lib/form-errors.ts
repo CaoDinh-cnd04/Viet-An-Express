@@ -30,6 +30,7 @@ const LABELS: Record<string, string> = {
   'goods.description': 'Mô tả chi tiết hàng hóa',
   'goods.multi': 'Phân loại nhóm hàng',
   'invoice.exportType': 'Hình thức xuất khẩu',
+  'invoice.exportOther': 'Hình thức xuất khẩu khác',
   'invoice.dutyTerms': 'Hình thức chịu thuế',
   'invoice.currency': 'Đơn vị tiền tệ'
 };

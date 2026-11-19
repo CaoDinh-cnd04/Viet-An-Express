@@ -41,20 +41,41 @@ internal static class LegacyTrackingMapper
 
 
     /// <summary>Vận đơn chỉ có ở dbo.Orders (nhân viên tạo thẳng ở hệ thống cũ, không có dòng MaVanDon) — trang tracking cũ vẫn tra được.</summary>
-    public static PublicTrackResultDto FromOrder(string bill, OrderTrack legacy) =>
+    /// <remarks><paramref name="hubEz"/>: hành trình HUB-EZ khi bill thuộc đại lý LINEX (có sự kiện thì thay hành trình Order_Tracking).</remarks>
+    public static PublicTrackResultDto FromOrder(string bill, OrderTrack legacy, HubEzTrack? hubEz = null) =>
         new(bill, Found: true,
-            legacy.Delivered ? LegacyOrderStatus.Delivered : LegacyOrderStatus.InTransit,
+            legacy.Delivered || hubEz is { Signed: true } ? LegacyOrderStatus.Delivered : LegacyOrderStatus.InTransit,
             legacy.Destination,
             legacy.Service,
-            (legacy.Track?.Events ?? []).Select(e => new PublicTrackEventDto(
+            (Carrier(hubEz, legacy)?.Events ?? []).Select(e => new PublicTrackEventDto(
                 e.Time?.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) ?? "", e.Description, e.Location)).ToList(),
             Origin: "Việt Nam",
             ShipDate: Date(legacy.ShipDate),
             EstimatedDate: Date(legacy.EstimateDate));
 
-    /// <summary>Hành trình hãng: HUB-EZ nếu có sự kiện, không thì hành trình hệ thống cũ (Order_Tracking).</summary>
-    public static HubEzTrack? Carrier(HubEzTrack? hubEz, OrderTrack? legacy) =>
-        hubEz is { Events.Count: > 0 } ? hubEz : legacy?.Track ?? hubEz;
+    /// <summary>
+    /// Hành trình hãng: Order_Tracking (database) ghép HUB-EZ như trang tracking cũ (17/11/2026 — trước chỉ lấy 1 nguồn, database
+    /// có thì bỏ HUB-EZ nên bill DHL → LINEX mất chặng LINEX). Database thắng: mọi sự kiện database giữ nguyên, HUB-EZ chỉ thêm
+    /// sự kiện database chưa có — cùng nội dung và lệch ≤ <see cref="SameEventWindow"/> (2 bên ghi giờ khác múi) coi là trùng, bỏ dòng HUB-EZ.
+    /// Mới nhất trước; "đã giao" khi 1 trong 2 nguồn báo. Chỉ 1 nguồn có sự kiện thì trả nguyên nguồn đó. Hàm thuần — có test.
+    /// </summary>
+    public static HubEzTrack? Carrier(HubEzTrack? hubEz, OrderTrack? legacy)
+    {
+        var database = legacy?.Track;
+        if (hubEz is not { Events.Count: > 0 }) return database ?? hubEz;
+        if (database is not { Events.Count: > 0 }) return hubEz;
+        var extra = hubEz.Events.Where(h => !database.Events.Any(d => SameEvent(d, h)));
+        var events = database.Events.Concat(extra).OrderByDescending(e => e.Time ?? DateTime.MinValue).ToList();
+        return new HubEzTrack(database.HawbNumber, events, database.Signed || hubEz.Signed);
+    }
+
+    private static readonly TimeSpan SameEventWindow = TimeSpan.FromHours(12);
+
+    private static bool SameEvent(HubEzEvent a, HubEzEvent b) =>
+        string.Equals(Normalize(a.Description), Normalize(b.Description), StringComparison.OrdinalIgnoreCase)
+        && (a.Time is null || b.Time is null || (a.Time.Value - b.Time.Value).Duration() <= SameEventWindow);
+
+    private static string Normalize(string text) => string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Đã có ở dbo.Orders = Việt An đã nhận / khai thác hàng → không còn "chờ gửi"; Order_Tracking báo đã giao → đã giao.</summary>
     private static string Status(string status, OrderTrack? legacy) => legacy switch

@@ -108,7 +108,8 @@ internal sealed class SessionService(
                 AvatarUrl: null, DefaultBranch: null, VietAnRoles, VietAnPermissions(customer),
                 Phone: customer.Phone, Address: customer.Address, TaxCode: customer.TaxCode, IsAdmin: true,
                 AgentUserName: agent.UserName, AgentName: agent.FullName, NewCustomer: customer.IsNew, CanAssignManager: agent.CanAssignManager,
-                ManagerPending: customer.ManagerPending);
+                ManagerPending: customer.ManagerPending, SalesPending: customer.SalesPending,
+                ManagerId: customer.ManagerId, ManagerName: customer.ManagerName);
 
     public async Task<SessionUserDto?> BuildUserAsync(CustomerLogin login, CancellationToken ct)
     {

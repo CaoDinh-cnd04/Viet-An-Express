@@ -88,7 +88,7 @@ internal static class OrderListFilter
         SearchTags(q.Q, q.SearchField).Count > 0 || q.FromDate is not null || q.ToDate is not null
         || q.Type?.Trim().ToUpperInvariant() is "DOC" or "PACK" || q.WeightFrom is not null || q.WeightTo is not null;
 
-    /// <summary>"kh" = khách của đơn — trang "Đơn khách phụ trách" của nhân viên Việt An.</summary>
+    /// <summary>"kh" = khách của đơn — trang "Đơn các khách hàng" của nhân viên Việt An.</summary>
     private static readonly string[] SearchFields = ["all", "cnee", "bill", "ref", "ct", "svc", CustomerField];
 
     public const string CustomerField = "kh";
@@ -113,7 +113,7 @@ internal static class OrderListFilter
     }
 
     /// <param name="customerMatches">
-    /// Trang đơn khách phụ trách: từ khóa thẻ "kh" / "Tất cả" → CustomerID khớp mã / tên / SĐT / tên đăng nhập khách (tra ở module Customers,
+    /// Trang Đơn các khách hàng: từ khóa thẻ "kh" / "Tất cả" → CustomerID khớp mã / tên / SĐT / tên đăng nhập khách (tra ở module Customers,
     /// <see cref="OrderAccess.CustomerMatchesAsync"/>); thiếu thì chỉ so tên khách ghi trên đơn (MaVanDon.CustomerName).
     /// </param>
     public static IQueryable<LegacyOrder> Apply(IQueryable<LegacyOrder> query, GetOrdersQuery q,
@@ -123,7 +123,7 @@ internal static class OrderListFilter
         foreach (var group in SearchTags(q.Q, q.SearchField).GroupBy(t => t.Field))
         {
             var values = group.Select(t => t.Value).ToList();
-            query = group.Key == "bill" && values.Count > 1
+            query = UsesExactBills(group.Key, values)
                 ? ExactBills(query, values)
                 : query.Where(AnyOf(group.Select(t => Match(t.Field, t.Value, customerMatches?.GetValueOrDefault(t.Value) ?? [], q.Managed))));
         }
@@ -150,14 +150,14 @@ internal static class OrderListFilter
     }
 
     /// <summary>
-    /// Điều kiện khớp 1 giá trị tìm theo trường đang chọn. "Tất cả" = đúng các trường của ô chọn: tên khách hàng (trang đơn khách phụ trách),
+    /// Điều kiện khớp 1 giá trị tìm theo trường đang chọn. "Tất cả" = đúng các trường của ô chọn: tên khách hàng (trang Đơn các khách hàng),
     /// người nhận (công ty, người liên hệ), VA Bill (số bill, VA_Bill, mã hãng), số tham chiếu, nước đến, dịch vụ.
     /// (06/11/2026: bỏ SĐT / email / địa chỉ / mã bưu chính / thành phố / bang / tên hàng khỏi "Tất cả" — 19 cột trên 300k đơn mất 12–28 giây;
     /// các cột còn lại đều nằm trong index IX_MaVanDon_Portal_Customer.)
     /// Không phân biệt hoa / thường và dấu tiếng Việt (kể cả đ / Đ): "xoai say" khớp "Xoài sấy" — xem <see cref="OrderTextSearch"/>.
     /// </summary>
-    /// <param name="customerIds">Khách khớp từ khóa (chỉ trang đơn khách phụ trách) — dùng cho "kh" và "Tất cả".</param>
-    /// <param name="managed">Trang đơn khách phụ trách: "Tất cả" tìm cả khách của đơn (trang 1 khách thì tên khách trên đơn là chính mình — bỏ qua).</param>
+    /// <param name="customerIds">Khách khớp từ khóa (chỉ trang Đơn các khách hàng) — dùng cho "kh" và "Tất cả".</param>
+    /// <param name="managed">Trang Đơn các khách hàng: "Tất cả" tìm cả khách của đơn (trang 1 khách thì tên khách trên đơn là chính mình — bỏ qua).</param>
     private static Expression<Func<LegacyOrder, bool>> Match(string? field, string term, IReadOnlyList<long> customerIds, bool managed)
     {
         term = VaBillCode.StripPiece(term); // máy quét nhãn kiện gõ "số bill/số kiện"
@@ -217,6 +217,20 @@ internal static class OrderListFilter
         var codes = values.Select(v => VaBillCode.StripPiece(v)).Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var numbers = codes.Select(VaBillCode.Number).OfType<long>().Distinct().ToList();
         return (numbers, codes, codes.Where(c => VaBillCode.Number(c) is null).ToList());
+    }
+
+    /// <summary>
+    /// Dán từ 2 mã trở lên ở ô "VA Bill", hoặc ở ô "Tất cả" khi mọi giá trị đều giống mã bill (09/11/2026, CS dán 10 bill mất 3–5 giây):
+    /// tra đúng mã qua index, không so "chứa" trên từng cột. Hàm thuần — có test.
+    /// </summary>
+    internal static bool UsesExactBills(string field, IReadOnlyList<string> values) =>
+        values.Count > 1 && (field == "bill" || (field == "all" && values.All(LooksLikeBill)));
+
+    /// <summary>Giống mã bill / mã hãng: liền một khối, ít nhất 6 ký tự, có chữ số — tên người nhận, tên nước không lọt vào đây.</summary>
+    private static bool LooksLikeBill(string value)
+    {
+        var code = VaBillCode.StripPiece(value);
+        return code.Length >= 6 && code.Any(char.IsAsciiDigit) && !code.Any(char.IsWhiteSpace);
     }
 
     /// <summary>Ghép nhiều điều kiện bằng OR thành 1 biểu thức EF dịch được sang SQL.</summary>

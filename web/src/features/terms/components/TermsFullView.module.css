@@ -1,0 +1,152 @@
+/*
+ * Điều khoản bản đầy đủ của trang công khai /dieu-khoan (13/11/2026): chữ đen toàn bộ, chữ 15px, mục lục bên trái.
+ * Phần văn bản (.doc …) dùng chung với hộp thoại lúc tạo / in bill (17/11/2026).
+ *
+ * Mục lục bên trái + văn bản bên phải (13/11/2026). --terms-sticky-top: khoảng trống phía trên khi mục lục bám theo
+ * cuộn / khi cuộn tới một điều — trang /dieu-khoan đặt bằng chiều cao thanh đầu trang cố định.
+ */
+.layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.toc {
+  position: sticky;
+  top: var(--terms-sticky-top, 0px);
+  max-height: calc(100vh - var(--terms-sticky-top, 0px) - var(--space-6));
+  overflow: auto;
+  padding-right: var(--space-2);
+  border-right: 1px solid var(--color-border);
+  font-size: var(--text-lg);
+}
+
+.tocTitle {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}
+
+.tocList,
+.tocItems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tocItems {
+  margin: 0 0 var(--space-2) 22px;
+}
+
+.tocChapter,
+.tocItem {
+  display: flex;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tocChapter svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.tocChapter:hover,
+.tocItem:hover {
+  background: var(--color-surface-muted);
+}
+
+.tocOpen {
+  font-weight: 700;
+}
+
+.tocItem {
+  font-size: var(--text-sm);
+}
+
+.section {
+  scroll-margin-top: var(--terms-sticky-top, 0px);
+}
+
+/* Màn hình hẹp (điện thoại): mục lục lên trên văn bản */
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .toc {
+    position: static;
+    max-height: 40vh;
+    padding: 0 0 var(--space-3);
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+/* Văn bản điều khoản: chữ đen toàn bộ, đọc liền mạch như bản in */
+.doc {
+  /* 13/11/2026 tăng cỡ chữ cho dễ đọc: văn bản 15px, tiêu đề điều 15px đậm, chương 18px */
+  font-size: var(--text-lg);
+  line-height: 1.65;
+  color: var(--color-text);
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  text-align: center;
+}
+
+.intro {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.heading {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* Bản đầy đủ chia chương (13/11/2026): tiêu đề chương, khung lưu ý — toàn văn chữ đen, không tô đỏ */
+.version {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.chapter {
+  margin: var(--space-6) 0 var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.note {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border-left: 3px solid var(--color-border);
+  background: var(--color-surface-muted);
+  font-weight: 600;
+}
+
+.clause {
+  margin: 0 0 var(--space-2);
+  text-align: justify;
+}
+
+.footer {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+  text-align: center;
+}

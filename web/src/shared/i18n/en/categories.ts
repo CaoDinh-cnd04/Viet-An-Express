@@ -50,6 +50,9 @@ export const categories: Record<string, string> = {
 
   // Invoice: hình thức chịu thuế, tên hàng VN bắt buộc, ô nhiều dòng
   'Hình thức chịu thuế': 'Duty terms',
+  'Hình thức xuất khẩu khác': 'Other export reason',
+  'VD: Personal effects, Return goods': 'E.g. Personal effects, Return goods',
+  'Nhập hình thức xuất khẩu': 'Enter the export reason',
   'Chọn hình thức chịu thuế': 'Select duty terms',
   'DDU — người nhận chịu thuế': 'DDU — receiver pays duties',
   'DDP — người gửi chịu thuế': 'DDP — shipper pays duties',
@@ -67,7 +70,6 @@ export const categories: Record<string, string> = {
   'Chứng từ không cần khai thêm — nội dung mặc định là Document. Trên {kg}kg sẽ tự chuyển sang hàng hóa (PACK).':
     'Documents need nothing more — the content defaults to "Document". Over {kg}kg they are switched to parcel (PACK) automatically.',
   'Nhập mô tả chi tiết hàng hóa': 'Describe the goods in detail',
-  'Nhập cân/kiện': 'Enter weight per piece',
   'Dịch vụ cộng thêm (nếu cần)': 'Add-on services (if needed)',
   'Tăng {label}': 'Increase {label}',
   'Giảm {label}': 'Decrease {label}',

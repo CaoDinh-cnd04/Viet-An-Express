@@ -7,12 +7,12 @@ describe('listFormErrors', () => {
   it('trải lỗi lồng nhau, ghi tên ô dễ hiểu', () => {
     const errors = {
       shipper: { email: { type: 'custom', message: 'Email không hợp lệ' } },
-      packages: { 0: { weight: { type: 'custom', message: 'Nhập cân/kiện' } }, root: { type: 'custom', message: 'Tổng SL chưa khớp' } }
+      packages: { 0: { weight: { type: 'custom', message: 'Số không hợp lệ' } }, root: { type: 'custom', message: 'Tổng SL chưa khớp' } }
     } as unknown as FieldErrors<CreateOrderValues>;
 
     expect(listFormErrors(errors)).toEqual([
       { path: 'shipper.email', label: 'Email người gửi', message: 'Email không hợp lệ' },
-      { path: 'packages.0.weight', label: 'Kiện 1: cân/kiện', message: 'Nhập cân/kiện' },
+      { path: 'packages.0.weight', label: 'Kiện 1: cân/kiện', message: 'Số không hợp lệ' },
       { path: 'packages', label: 'Chi tiết kiện hàng', message: 'Tổng SL chưa khớp' }
     ]);
   });

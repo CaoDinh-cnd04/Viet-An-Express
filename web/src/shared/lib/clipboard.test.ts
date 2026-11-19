@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyText } from './clipboard';
 
 /** Môi trường test là node: dựng document tối thiểu cho nhánh textarea + execCommand. */
-function fakeDocument(copyResult: boolean) {
+function fakeDocument(copyResult: boolean, dialog: { appendChild: ReturnType<typeof vi.fn> } | null = null) {
   const area = { value: '', style: {}, setAttribute: vi.fn(), select: vi.fn(), remove: vi.fn() };
   let copied = '';
   const doc = {
     activeElement: null,
     body: { appendChild: vi.fn() },
+    querySelector: vi.fn(() => dialog),
     createElement: vi.fn(() => area),
     execCommand: vi.fn(() => {
       copied = area.value;
@@ -15,7 +16,7 @@ function fakeDocument(copyResult: boolean) {
     })
   };
   vi.stubGlobal('document', doc);
-  return { area, copied: () => copied };
+  return { area, doc, copied: () => copied };
 }
 
 describe('copyText', () => {
@@ -44,5 +45,16 @@ describe('copyText', () => {
     const { area } = fakeDocument(false);
     await expect(copyText('x')).rejects.toThrow();
     expect(area.remove).toHaveBeenCalled();
+  });
+
+  it('http: đang mở hộp thoại thì gắn textarea trong hộp thoại (ngoài hộp thoại bị khóa, không chọn được)', async () => {
+    vi.stubGlobal('window', { isSecureContext: false });
+    vi.stubGlobal('navigator', {});
+    const dialog = { appendChild: vi.fn() };
+    const { area, doc, copied } = fakeDocument(true, dialog);
+    await copyText('6203.42.45.18');
+    expect(dialog.appendChild).toHaveBeenCalledWith(area);
+    expect(doc.body.appendChild).not.toHaveBeenCalled();
+    expect(copied()).toBe('6203.42.45.18');
   });
 });

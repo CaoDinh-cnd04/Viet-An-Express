@@ -14,17 +14,17 @@ describe('cân tính cước của form theo hãng', () => {
     ['UPS - VN Saver', '1.1', '3', 4.5],
     ['UPS|VN Expedited', '1.1', '3', 6],
     ['DHL - VN', '1.1', '3', 4.5],
-    ['Fedex - VN', '1.1', '3', 3.5],
-    ['Chuyên tuyến - Singapore', '1.1', '3', 3.5],
+    ['Fedex - VN', '1.1', '3', 4.5],
+    ['Chuyên tuyến - Singapore', '1.1', '3', 4.5],
     ['UPS - VN Saver', '1.5001', '1', 2],
     ['UPS - VN Saver', '1.5', '1', 1.5]
   ])('%s rounds at the correct stage (%s kg x %s)', (service, weight, qty, expected) => {
     expect(summarizePackages([packageRow(weight, '', '', '', qty)], service).chargeableWeight).toBe(expected);
   });
-  it('rounds the whole line up to 0.5 kg, not each tiny piece', () => {
+  it('rounds each piece up to 0.5 kg, then multiplies', () => {
     const s = summarizePackages([packageRow('0', '1', '1', '1', '100')]);
-    expect(s.volumetricWeight).toBe(0.5); // 100 × 0,0002 = 0,02 → 0,5 (không phải 100 × 0,5)
-    expect(s.chargeableWeight).toBe(0.5);
+    expect(s.volumetricWeight).toBe(50); // mỗi kiện 0,0002 → 0,5, × 100 (CS chốt 09/11/2026)
+    expect(s.chargeableWeight).toBe(50);
     expect(summarizePackages([packageRow('6', '20', '30', '40', '0')]).chargeableWeight).toBe(0);
   });
   it('the draft label uses the selected hub rule', () => {

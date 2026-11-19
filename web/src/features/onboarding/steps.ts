@@ -19,7 +19,7 @@ const INTRO: readonly TourStep[] = [
     target: 'nav-create',
     placement: 'right',
     title: 'Tạo đơn',
-    body: 'Có 3 cách: "Tạo đơn từng bước" dẫn bạn qua từng phần, "Tạo đơn 1 trang" cho người đã quen, "Tạo đơn từ Excel" để tạo nhiều đơn một lần bằng file mẫu. Thông tin người gửi được điền sẵn theo tài khoản của bạn.'
+    body: 'Có 2 cách: "Tạo đơn mới" điền mọi phần của đơn trên 1 trang, "Tạo đơn từ Excel" để tạo nhiều đơn một lần bằng file mẫu. Thông tin người gửi được điền sẵn theo tài khoản của bạn.'
   },
   {
     target: 'nav-orders',
@@ -60,21 +60,15 @@ const INTRO: readonly TourStep[] = [
   {
     placement: 'center',
     title: 'Sẵn sàng rồi!',
-    body: 'Lần đầu vào các trang Tạo đơn 1 trang, Đơn hàng của tôi, Hỗ trợ, MyTracking, Tài khoản nhân viên sẽ có hướng dẫn từng nút của trang đó; xem lại bằng nút dấu hỏi trên thanh trên cùng. Góp ý, báo lỗi: vào "Hỗ trợ & góp ý". Cần hỗ trợ ngay? Liên hệ qua Zalo 0866709826.'
+    body: 'Lần đầu vào các trang Tạo đơn, Đơn hàng của tôi, Hỗ trợ, MyTracking, Tài khoản nhân viên sẽ có hướng dẫn từng nút của trang đó; xem lại bằng nút dấu hỏi trên thanh trên cùng. Góp ý, báo lỗi: vào "Hỗ trợ & góp ý". Cần hỗ trợ ngay? Liên hệ qua Zalo 0866709826.'
   }
 ];
 
 const CREATE_QUICK: readonly TourStep[] = [
   {
     placement: 'center',
-    title: 'Tạo đơn 1 trang',
+    title: 'Tạo đơn',
     body: 'Mọi phần của đơn nằm trên 1 trang, dữ liệu tự lưu trong phiên nên tải lại trang không mất. Xem nhanh từng phần bên dưới.'
-  },
-  {
-    target: 'create-mode',
-    placement: 'bottom',
-    title: 'Từng bước / 1 trang',
-    body: 'Chuyển qua lại giữa 2 cách tạo đơn bất cứ lúc nào, thông tin đã nhập vẫn giữ nguyên.'
   },
   {
     target: 'create-help-links',
@@ -85,14 +79,14 @@ const CREATE_QUICK: readonly TourStep[] = [
   {
     target: 'create-nav',
     placement: 'bottom',
-    title: 'Các bước',
-    body: 'Bấm tên bước để chuyển tới bước đó; bước còn thiếu thông tin được đánh dấu "Còn thiếu".'
+    title: 'Các phần của đơn',
+    body: 'Bấm tên phần để cuộn tới phần đó; phần còn thiếu thông tin được đánh dấu "Còn thiếu".'
   },
   {
     target: 'create-lookup',
     placement: 'right',
     title: 'Hỗ trợ khai hàng',
-    body: 'Tra mã HS theo nước nhập khẩu, chọn hàng từ thư viện mặt hàng đã lưu, chép invoice từ đơn trước hoặc nhập invoice từ file Excel mẫu.'
+    body: 'Xem lịch cutoff Việt An, tra mã HS theo nước nhập khẩu, chọn hàng từ thư viện mặt hàng đã lưu, chép invoice từ đơn trước hoặc nhập invoice từ file Excel mẫu.'
   },
   {
     target: 'create-shipper',
@@ -134,7 +128,7 @@ const CREATE_QUICK: readonly TourStep[] = [
     target: 'create-addons',
     placement: 'bottom',
     title: 'Tùy chọn dịch vụ',
-    body: 'Chọn dịch vụ cộng thêm nếu cần: khai giá / bảo hiểm, đóng thuế hộ (DDP), dán nhãn dễ vỡ…'
+    body: 'Chọn dịch vụ cộng thêm nếu cần: khai giá / bảo hiểm, dán nhãn dễ vỡ…'
   },
   {
     target: 'create-invoice',
@@ -146,7 +140,7 @@ const CREATE_QUICK: readonly TourStep[] = [
     target: 'create-actions',
     placement: 'bottom',
     title: 'Lưu nháp / Tạo đơn & in bill',
-    body: '"Lưu nháp" giữ đơn để làm tiếp. "Tạo đơn & in bill" hiện điều khoản dịch vụ: đồng ý thì cấp số vận đơn và in ngay; không đồng ý thì đơn nằm ở Đơn nháp & chưa in.'
+    body: '"Lưu nháp" giữ đơn để làm tiếp. "Tạo đơn & in bill" hiện điều khoản dịch vụ: đồng ý thì cấp số vận đơn và in ngay; bấm Hủy thì quay lại form, đơn chưa được lưu.'
   },
   {
     target: 'create-drafts',

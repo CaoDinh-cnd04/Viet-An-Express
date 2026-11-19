@@ -13,7 +13,7 @@ export type TourId = 'intro' | 'create-quick' | 'orders' | 'support' | 'mytracki
 
 /** Trang có hướng dẫn riêng (đường dẫn → bộ hướng dẫn). */
 const PAGE_TOURS: Readonly<Record<string, TourId>> = {
-  '/orders/new/quick': 'create-quick',
+  '/orders/new': 'create-quick',
   '/orders': 'orders',
   '/troubles': 'support',
   '/account/mytracking': 'mytracking',

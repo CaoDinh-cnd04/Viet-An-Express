@@ -33,20 +33,21 @@ public class BillSenderLinesTests
     [Fact]
     public void Don_cu_in_dung_thu_tu_cot_nhu_bill_cu()
     {
-        var html = BillA4.SenderLines(new OrderPrintModel(Order("178 CMT8, khu phố An Thạnh, TP HCM", "="), []), "", "");
+        var html = BillA4.SenderLines(new OrderPrintModel(Order("178 CMT8, khu phố An Thạnh, TP HCM", "="), []));
         InOrder(html, "=====(VA Bình Dương)", ">=<", "Postal code:", "LÊ THỊ MỘNG THÚY", "0395673926", "178 CMT8, khu phố An Thạnh, TP HCM");
         Assert.Contains("class=\"ln wrap\"", html); // địa chỉ ở cột Email được xuống 2 dòng
     }
 
     [Fact]
-    public void Don_portal_ten_tai_khoan_truoc_roi_nuoc_dia_chi_dien_thoai_lien_he_email()
+    public void Don_portal_cung_thu_tu_nhu_bill_cu()
     {
-        var html = BillA4.SenderLines(new OrderPrintModel(Order("shop@example.com", "241 Tân Xuân"), []), "241 Tân Xuân", "Bắc Từ Liêm");
-        InOrder(html, "=====(VA Bình Dương)", "Postal code:", "241 Tân Xuân", "Bắc Từ Liêm", "0395673926", "LÊ THỊ MỘNG THÚY", "shop@example.com");
+        // 11/11/2026: tên · địa chỉ (1 dòng) · nước + postal code · người liên hệ · SĐT · email — như hệ thống cũ.
+        var html = BillA4.SenderLines(new OrderPrintModel(Order("shop@example.com", "241 Tân Xuân\nBắc Từ Liêm"), []));
+        InOrder(html, "=====(VA Bình Dương)", "241 Tân Xuân, Bắc Từ Liêm", "Postal code:", "LÊ THỊ MỘNG THÚY", "0395673926", "shop@example.com");
 
-        // Không có email: vẫn đủ 7 dòng, dòng cuối để trống.
-        var empty = BillA4.SenderLines(new OrderPrintModel(Order(null, "241 Tân Xuân"), []), "241 Tân Xuân", "");
-        Assert.EndsWith("<div class=\"ln\"></div>", empty);
-        Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(empty, "<div class=\"ln").Count);
+        // Không có email: vẫn đủ 6 dòng, dòng cuối để trống.
+        var empty = BillA4.SenderLines(new OrderPrintModel(Order(null, "241 Tân Xuân"), []));
+        Assert.EndsWith("<div class=\"ln wrap\"></div>", empty);
+        Assert.Equal(6, System.Text.RegularExpressions.Regex.Matches(empty, "<div class=\"ln").Count);
     }
 }

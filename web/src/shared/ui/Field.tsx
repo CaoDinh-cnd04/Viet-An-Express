@@ -46,9 +46,11 @@ export interface TextFieldProps extends SharedProps, Omit<ComponentPropsWithRef<
   suffix?: string;
   /** Tiền tố hiển thị đầu ô, VD mã điện thoại "+84". */
   prefix?: string;
+  /** Nút nhỏ nằm cuối ô, VD con mắt hiện / ẩn mật khẩu. */
+  action?: ReactNode;
 }
 
-export function TextField({ label, required, error, hint, aside, wide, className, suffix, prefix, id, placeholder, ...input }: TextFieldProps) {
+export function TextField({ label, required, error, hint, aside, wide, className, suffix, prefix, action, id, placeholder, ...input }: TextFieldProps) {
   const { t } = useI18n();
   const autoId = useId();
   const fieldId = id ?? autoId;
@@ -57,7 +59,7 @@ export function TextField({ label, required, error, hint, aside, wide, className
       <div className={styles.controlWrap}>
         <input
           id={fieldId}
-          className={cx(styles.control, error && styles.invalid, suffix && styles.withSuffix, prefix && styles.withPrefix)}
+          className={cx(styles.control, error && styles.invalid, (!!suffix || action != null) && styles.withSuffix, prefix && styles.withPrefix)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? `${fieldId}-msg` : undefined}
           aria-required={required || undefined}
@@ -66,6 +68,7 @@ export function TextField({ label, required, error, hint, aside, wide, className
         />
         {prefix && <span className={styles.prefix} aria-hidden="true">{prefix}</span>}
         {suffix && <span className={styles.suffix}>{suffix}</span>}
+        {action && <span className={styles.action}>{action}</span>}
       </div>
     </FieldShell>
   );

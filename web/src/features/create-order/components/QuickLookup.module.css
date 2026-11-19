@@ -1,4 +1,4 @@
-/* Khung "Hỗ trợ khách hàng" dưới khung các bước tạo đơn: nút Tra mã HS (mở popup) + nút khai invoice */
+/* Khung "Tiện ích" dưới khung các bước tạo đơn: nút Tra mã HS (mở popup) + Lịch cutoff Việt An (link) + nút khai invoice */
 .box {
   flex: none;
   display: flex;
@@ -113,6 +113,7 @@
   color: var(--color-brand-strong);
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 

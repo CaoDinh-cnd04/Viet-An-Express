@@ -59,7 +59,7 @@ public class PrintReadinessTests
         var p = Full();
         var missing = PrintReadiness.Missing(new OrderPayload
         {
-            Shipper = p.Shipper, Service = p.Service, Shipment = p.Shipment, Goods = new(), Packages = [],
+            Shipper = p.Shipper, Service = p.Service, Shipment = new() { Type = "PACK" }, Goods = new(), Packages = [],
             Receiver = new() { Company = "Jason Teo", Country = "Singapore", Addr1 = "8 Bhamo Road" },
             Invoice = new() { Items = [new() { DescEn = "Strap", Qty = "1", Unit = "PCS", Price = "" }] }
         });
@@ -68,6 +68,34 @@ public class PrintReadinessTests
             ["Người liên hệ (người nhận)", "Điện thoại người nhận", "Thành phố", "Địa chỉ 2", "Mô tả hàng hóa", "Chi tiết kiện hàng",
              "Hình thức xuất khẩu", "Dòng hàng invoice (tên EN / VN, số lượng, đơn vị, đơn giá)"],
             missing);
+    }
+
+    [Fact]
+    public void Chua_khai_invoice_van_cap_bill_duoc()
+    {
+        // Như phần mềm cũ: sale lưu (Update) khi chưa khai invoice vẫn in & cấp bill được (11/11/2026).
+        var p = Full();
+        var noInvoice = new OrderPayload
+        {
+            Shipper = p.Shipper, Service = p.Service, Shipment = p.Shipment, Receiver = p.Receiver, Goods = p.Goods, Packages = p.Packages,
+            Invoice = new() { ExportType = "", Items = [new() { Unit = "PCS", Origin = "VN" }] } // dòng trống của form
+        };
+        Assert.Empty(PrintReadiness.Missing(noInvoice));
+    }
+
+    [Fact]
+    public void Can_kien_khong_bat_buoc_chi_can_so_luong()
+    {
+        // 12/11/2026: cân/kiện bỏ trống vẫn in & cấp bill được; số lượng kiện vẫn bắt buộc.
+        var p = Full();
+        OrderPayload With(string qty, string weight) => new()
+        {
+            Shipper = p.Shipper, Service = p.Service, Shipment = p.Shipment, Receiver = p.Receiver, Goods = p.Goods, Invoice = p.Invoice,
+            Packages = [new() { Qty = qty, Weight = weight, Packaging = "Thùng carton", Category = LegacyOrderFactory.MultiCategory }]
+        };
+        Assert.Empty(PrintReadiness.Missing(With("1", "")));
+        Assert.Empty(PrintReadiness.Missing(With("1", "0")));
+        Assert.Equal(["Số lượng kiện"], PrintReadiness.Missing(With("0", "2")));
     }
 
     [Fact]
@@ -84,5 +112,48 @@ public class PrintReadinessTests
         {
             Shipper = p.Shipper, Service = p.Service, Receiver = p.Receiver, Shipment = new() { Type = "DOC", Pieces = "1" }
         }));
+    }
+
+    [Fact]
+    public void Hang_hoa_khong_can_van_cho_in_chung_tu_khong_can_thi_khong()
+    {
+        // 13/11/2026: nháp hàng hóa 0 kg bị chặn bằng câu chung "chưa khai đủ thông tin" dù cân không bắt buộc từ 12/11.
+        var pack = DraftOrders.Build(Full(), Customer, new DateTime(2026, 11, 13), null);
+        pack.WeightKg = 0;
+        Assert.True(DraftOrders.IsReady(pack));
+
+        var doc = DraftOrders.Build(Full(), Customer, new DateTime(2026, 11, 13), null);
+        doc.GoodsName = "Document";
+        doc.WeightKg = 0;
+        Assert.False(DraftOrders.IsReady(doc));
+    }
+
+    /// <summary>Bản sao <see cref="Full"/> thay kiện / số kiện (các phần của payload chỉ gán được lúc khởi tạo).</summary>
+    private static OrderPayload WithPackages(List<OrderPayload.PackagePart> packages, string pieces = "1")
+    {
+        var p = Full();
+        return new OrderPayload
+        {
+            Shipper = p.Shipper, Service = p.Service, Receiver = p.Receiver, Goods = p.Goods, Invoice = p.Invoice,
+            Shipment = new() { Type = "PACK", Pieces = pieces, GrossWeight = "" }, Packages = packages
+        };
+    }
+
+    [Fact]
+    public void Kien_chi_co_so_luong_van_ghi_dong_va_in_duoc()
+    {
+        // 13/11/2026: kiện không cân / kích thước trước bị bỏ khi lưu → In báo thiếu "Chi tiết kiện hàng".
+        var p = WithPackages([new() { Qty = "2", Packaging = "Thùng carton", Category = LegacyOrderFactory.MultiCategory }], "2");
+        var line = Assert.Single(LegacyOrderFactory.PackageLines(p, 1));
+        Assert.Equal(2, line.Quantity);
+        Assert.Equal(0, line.LengthCm);
+        Assert.Empty(PrintReadiness.Missing(p));
+    }
+
+    [Fact]
+    public void Nhap_cu_khong_co_dong_kien_nhung_du_so_kien_van_in_duoc()
+    {
+        Assert.Empty(PrintReadiness.Missing(WithPackages([])));
+        Assert.Equal(["Chi tiết kiện hàng"], PrintReadiness.Missing(WithPackages([], "0")));
     }
 }

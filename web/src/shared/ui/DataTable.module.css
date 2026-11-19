@@ -1,4 +1,6 @@
+/* position: relative giữ chữ ẩn (.visually-hidden, absolute) trong ô bảng ở trong khung cuộn — không kéo giãn cả trang trên điện thoại */
 .scroll {
+  position: relative;
   overflow-x: auto;
 }
 

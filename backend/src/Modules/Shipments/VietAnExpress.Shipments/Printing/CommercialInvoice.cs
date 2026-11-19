@@ -61,6 +61,9 @@ internal static class CommercialInvoice
         }
     }
 
+    /// <summary>Số dòng trống của bảng hàng khi đơn chưa khai invoice (13/11/2026 người dùng chốt 2 dòng, trước 4).</summary>
+    internal const int BlankRows = 2;
+
     /// <summary>Ngày trên invoice dạng "Sep 25, 2026" như mẫu.</summary>
     public static string InvoiceDate(DateTime? value) => value?.ToString("MMM d, yyyy", En) ?? "";
 
@@ -82,12 +85,16 @@ internal static class CommercialInvoice
                 </tr>
                 """);
         }
-        // Shipping fee khách khai (nếu có) in thành 1 dòng riêng và cộng vào Total Value — khớp tổng invoice lúc tạo đơn.
+        // Shipping fee khách khai (nếu có) in thành 1 dòng riêng và cộng vào Total Value — khớp tổng invoice lúc tạo đơn; không có phí thì ẩn dòng.
         var fee = scope.ShippingFee;
         var feeRow = fee > 0
             ? $"<tr class=\"fee\"><td colspan=\"5\">Shipping fee (in {currency})</td><td class=\"num\">{Doc.Money(fee)} {currency}</td></tr>"
             : "";
         var total = lines.Sum(l => l.Amount) + fee;
+        // Chưa khai dòng hàng: 4 dòng trống để ghi tay, ô Total Value để trống (không in 0.00).
+        if (lines.Count == 0) rows.Append(string.Concat(Enumerable.Repeat(
+            "<tr class=\"blank\"><td class=\"desc\">&nbsp;</td><td></td><td class=\"qty\"></td><td class=\"unit\"></td><td class=\"num\"></td><td class=\"num\"></td></tr>", BlankRows)));
+        var totalText = lines.Count == 0 && fee == 0 ? "" : $"{Doc.Money(total)} {currency}";
         var gross = scope.GrossKg;
         var pieces = scope.PackageLabel is null ? scope.Pieces.ToString(CultureInfo.InvariantCulture) : $"1 (Package {scope.PackageLabel})";
         var dims = string.Join("<br>", scope.Packages.Select(p =>
@@ -140,7 +147,7 @@ internal static class CommercialInvoice
                 </tr>
                 {{rows}}
                 {{feeRow}}
-                <tr class="total"><td colspan="5">Total Value (in {{currency}})</td><td class="num">{{Doc.Money(total)}} {{currency}}</td></tr>
+                <tr class="total"><td colspan="5">Total Value (in {{currency}})</td><td class="num">{{totalText}}</td></tr>
               </table>
 
               <div class="inv-foot">
@@ -196,6 +203,12 @@ internal static class CommercialInvoice
         .inv-foot { font-size: 8.5px; line-height: 1.6; }
         .inv-foot p { margin: 0 0 2mm; }
         .inv-sign { text-align: right; font-size: 8.5px; padding-right: 1.5mm; margin-top: 2mm; }
-        @media print { .invoice { padding: 2mm 7mm 0; } }
+        /* Lề in (11/11/2026): trước lề trang 25,4 mm (A4Css chung với CVCK) cộng đệm khung 14 / 19 mm nên vùng chữ chỉ ~121–145 mm, in rất nhỏ.
+           Giờ invoice riêng: lề trang 10 mm mỗi cạnh, không đệm thêm; nội dung phóng 1,15 lần (bố cục mẫu ~165 mm kín 190 mm bề ngang,
+           chữ 9px thành ~10,5px; 1,2 thì dòng ký tên tràn sang trang 2). Màn hình xem trước cùng khổ. */
+        @page { size: A4; margin: 10mm; }
+        .page.invoice { padding: 10mm; }
+        .invoice > * { zoom: 1.15; }
+        @media print { .page.invoice { padding: 0; } }
         """;
 }

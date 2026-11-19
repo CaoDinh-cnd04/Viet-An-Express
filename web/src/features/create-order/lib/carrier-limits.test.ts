@@ -38,6 +38,14 @@ describe('evaluatePackages', () => {
     expect(w.some(x => x.level === 'info')).toBe(true);
   });
 
+  it('chỉ nêu phần vượt kèm mức tối đa, không ghi cân khi chỉ cạnh dài vượt', () => {
+    const [w] = evaluatePackages('Chuyên tuyến', [pkg('256', '11', '11', '12')]);
+    expect(w?.level).toBe('critical');
+    expect(w?.detail).toContain('256cm vượt mức tối đa 220cm');
+    expect(w?.detail).not.toContain('12kg');
+    expect(evaluatePackages('DHL', [pkg('30', '20', '20', '80')])[0]?.detail).toContain('80kg/kiện vượt mức tối đa 70kg');
+  });
+
   it('hãng chưa khai dùng giới hạn mặc định', () => {
     expect(hasCritical(evaluatePackages('Hãng lạ', [pkg('210', '10', '10', '1')]))).toBe(true);
   });
