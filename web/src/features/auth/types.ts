@@ -31,6 +31,8 @@ export interface SessionUser {
   newCustomer?: boolean;
   /** Nhân viên Việt An là quản trị / CS — gán được nhân viên phụ trách cho khách mới. */
   canAssignManager?: boolean;
+  /** Nhân viên Việt An vai trò Administrator — xem đơn không giới hạn thời gian (nhân viên khác 3 năm, khách 6 tháng). */
+  isAdministrator?: boolean;
   /** Khách mới chưa được gán người phụ trách (Staff_ID còn là người tạo). */
   managerPending?: boolean;
   /** Khách mới chưa gán và người tạo không phải sale (CS / quản trị tạo) → phải gán NV kinh doanh trước khi in bill. */
@@ -64,6 +66,8 @@ export interface ActableCustomer {
   /** Nhân viên phụ trách (TCustomer.Staff_ID → USERS). */
   managerId?: number | null;
   managerName?: string | null;
+  /** Khách sale khác phụ trách (chỉ có khi tìm `all`): xem được để tránh tạo trùng, không làm thay được. */
+  outOfScope?: boolean;
 }
 
 /** Nhân viên sales / CS để gán phụ trách khách mới — GET /auth/vietan/support-staff. */

@@ -70,7 +70,7 @@ internal sealed class CatalogController : ApiControllerBase
     [HttpGet("catalog/products")]
     [HasPermission(ShipmentsPermissions.View)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SavedProductDto>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Products(CancellationToken ct) => OkData(await Sender.Send(new GetProductLibraryQuery(), ct));
+    public async Task<IActionResult> Products([FromQuery] string? q, CancellationToken ct) => OkData(await Sender.Send(new GetProductLibraryQuery(q), ct));
 
     /// <summary>Đánh dấu / bỏ yêu thích mặt hàng (id = khóa mặt hàng trong thư viện).</summary>
     [HttpPut("catalog/products/{id}/favorite")]
@@ -86,10 +86,15 @@ internal sealed class CatalogController : ApiControllerBase
     public async Task<IActionResult> DeleteProduct(string id, CancellationToken ct) =>
         FromResult(await Sender.Send(new DeleteProductCommand(id), ct), "Đã xóa mặt hàng khỏi thư viện");
 
-    /// <summary>Invoice của các đơn gần đây (≤ 50) để chép lại.</summary>
+    /// <summary>
+    /// Invoice của các đơn gần đây (≤ 50) để chép lại. Có <paramref name="q"/> (nhân viên Việt An): tìm theo mã bill / tên khách trong phạm vi
+    /// nhân viên, cả bill phần mềm cũ (≤ 20).
+    /// </summary>
     [HttpGet("invoices/recent")]
     [HasPermission(ShipmentsPermissions.View)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<RecentInvoiceDto>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> RecentInvoices([FromQuery] int? limit, CancellationToken ct) =>
-        OkData(await Sender.Send(new GetRecentInvoicesQuery(limit), ct));
+    public async Task<IActionResult> RecentInvoices([FromQuery] int? limit, [FromQuery] string? q, CancellationToken ct) =>
+        OkData(string.IsNullOrWhiteSpace(q)
+            ? await Sender.Send(new GetRecentInvoicesQuery(limit), ct)
+            : await Sender.Send(new SearchInvoicesQuery(q), ct));
 }

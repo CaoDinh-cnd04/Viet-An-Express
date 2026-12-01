@@ -19,7 +19,7 @@ public class ExcelImportTests
     ];
 
     private static readonly ImportContext Ctx = new(
-        new LegacyCustomerRef(42, "SCS CO., LTD", "MR A", "0909000000", "a@scs.vn", Address: "698/1/44b Trường Chinh, P15, Tân Bình, TP.HCM", TaxCode: "0312345678"), "", "", "TP.HCM",
+        new LegacyCustomerRef(42, "SCS CO., LTD", "MR A", "0909000000", "a@scs.vn", Address: "698/1/44b Trường Chinh, P15, Tân Bình, TP.HCM", TaxCode: "0312345678"), "DHL", "Singapore", "TP.HCM",
         new Dictionary<string, ImportCountry>(StringComparer.OrdinalIgnoreCase)
         {
             ["US"] = new("US", "United States", "+1"),
@@ -117,6 +117,18 @@ public class ExcelImportTests
         Assert.Contains("Qty_Pack_1", missing);
         Assert.Contains("GW_1", missing);
         Assert.DoesNotContain("Cnee_company", missing);
+    }
+
+    [Fact]
+    public void Tai_khoan_chua_co_ten_thi_ten_nguoi_gui_lay_nguoi_lien_he()
+    {
+        // Khách mới nhân viên tạo, hồ sơ trống (bill 6194086 in mất dòng tên người gửi)
+        var blank = Ctx with { Customer = new LegacyCustomerRef(42, "", null, "0909000000", null, IsNew: true, Address: "Đà Nẵng") };
+
+        var r = Parse(ctx: blank);
+
+        Assert.True(r.IsValid, string.Join("; ", r.Errors));
+        Assert.Equal("MR HIẾU", r.Payload.Shipper.Company);
     }
 
     [Fact]
@@ -237,6 +249,12 @@ public class ExcelImportTests
     }
 
     [Fact]
+    public void Don_gia_invoice_bang_0_bao_loi()
+    {
+        Assert.Contains(Parse(c => c["unit_price_1"] = "0").Errors, e => e.Contains("phải là số > 0"));
+    }
+
+    [Fact]
     public void Nguoi_lien_he_qua_100_ky_tu_bao_loi_khong_cat_bot()
     {
         var r = Parse(c => { c["shipper_att"] = new string('A', 101); c["cnee_contact_name"] = new string('B', 101); });
@@ -265,14 +283,59 @@ public class ExcelImportTests
         Assert.Contains(r.Warnings, w => w.StartsWith("Invoice_Value 200"));
     }
 
-    [Fact]
-    public void Dich_vu_chon_tren_trang_uu_tien_hon_cot_trong_file()
+    [Theory]
+    [InlineData("Chuyên tuyến", "Singapore", "", "SGD")]
+    [InlineData("Chuyên tuyến", "Chuyên tuyến - Singapore (Tiết Kiệm)", "USD", "SGD")]
+    [InlineData("Chuyên tuyến", "Sin (Đông Lạnh)", "", "SGD")]
+    [InlineData("Chuyên tuyến", "AU_AuPost", "", "AUD")]
+    [InlineData("Chuyên tuyến", "EU", "usd", "EUR")]
+    [InlineData("Chuyên tuyến", "UK", "", "USD")]
+    [InlineData("DHL", "DHL - Singapore", "", "USD")]
+    public void Chuyen_tuyen_Singapore_Uc_EU_khoa_tien_te(string service, string hub, string fileCurrency, string expected)
     {
-        var withPage = Parse(c => { c["service"] = "UPS"; c["hub"] = "UPS - US"; }, Ctx with { Service = "DHL", Hub = "DHL - Singapore" });
-        var fromFile = Parse(c => { c["service"] = "UPS"; c["hub"] = "UPS - US"; });
+        var r = Parse(c => { c["service"] = service; c["hub"] = hub; c["currency"] = fileCurrency; });
+        Assert.Equal(expected, r.Payload.Invoice.Currency);
+        // File ghi tiền tệ khác tuyến quy định → đổi và cảnh báo.
+        Assert.Equal(fileCurrency.Length > 0 && !fileCurrency.Equals(expected, StringComparison.OrdinalIgnoreCase),
+            r.Warnings.Any(w => w.StartsWith("Currency")));
+    }
 
-        Assert.Equal(("DHL", "DHL - Singapore"), (withPage.Payload.Service.Carrier, withPage.Payload.Service.Hub));
+    [Fact]
+    public void Dich_vu_cot_trong_file_uu_tien_hon_o_chon_tren_trang()
+    {
+        var page = Ctx with { Service = "DHL", Hub = "DHL - Singapore" };
+        var fromFile = Parse(c => { c["service"] = "UPS"; c["hub"] = "UPS - US"; }, page);
+        var fromPage = Parse(null, page);
+
         Assert.Equal(("UPS", "UPS - US"), (fromFile.Payload.Service.Carrier, fromFile.Payload.Service.Hub));
+        Assert.Equal(("DHL", "DHL - Singapore"), (fromPage.Payload.Service.Carrier, fromPage.Payload.Service.Hub));
+    }
+
+    [Fact]
+    public void Thieu_dich_vu_hoac_hub_la_loi()
+    {
+        var none = Parse(null, Ctx with { Service = "", Hub = "" });
+        var noHub = Parse(c => { c["service"] = "DHL"; }, Ctx with { Service = "", Hub = "" });
+
+        Assert.Contains(none.Errors, e => e.StartsWith("Thiếu dịch vụ"));
+        Assert.Contains(noHub.Errors, e => e.StartsWith("Thiếu HUB"));
+    }
+
+    [Fact]
+    public void Dich_vu_hub_phai_co_trong_danh_muc_va_lay_dung_chu()
+    {
+        IReadOnlyList<VietAnExpress.Shipments.Services.ServiceCarrierDto> catalog =
+            [new("Chuyên tuyến", [new("AU_Toll (T.Phẩm/M.Phẩm)", "AUT"), new("USA", null)])];
+        var ctx = Ctx with { Catalog = catalog };
+
+        var ok = Parse(c => { c["service"] = "chuyên tuyến"; c["hub"] = "usa"; }, ctx);
+        var badService = Parse(c => { c["service"] = "Chuyen tuyen"; c["hub"] = "USA"; }, ctx);
+        var badHub = Parse(c => { c["service"] = "Chuyên tuyến"; c["hub"] = "AU Toll"; }, ctx);
+
+        Assert.True(ok.IsValid, string.Join("; ", ok.Errors));
+        Assert.Equal(("Chuyên tuyến", "USA"), (ok.Payload.Service.Carrier, ok.Payload.Service.Hub));
+        Assert.Contains(badService.Errors, e => e.StartsWith("Dịch vụ"));
+        Assert.Contains(badHub.Errors, e => e.StartsWith("HUB"));
     }
 
     [Fact]

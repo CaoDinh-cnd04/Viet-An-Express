@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using VietAnExpress.API.Infrastructure;
+using VietAnExpress.SharedKernel.Authorization;
 using VietAnExpress.SharedKernel.Web;
 
 namespace VietAnExpress.API.Startup;
@@ -73,7 +74,22 @@ internal static class WebApiSetup
             o.AddPolicy(RateLimitPolicies.PublicContact, http => FixedWindowByIp(http, permitLimit: 3));
             // Ảnh công khai: trang MyTracking tải logo + nền + vài banner — 600 / phút / IP vẫn dư cho cả văn phòng chung 1 IP.
             o.AddPolicy(RateLimitPolicies.PublicImages, http => FixedWindowByIp(http, permitLimit: 600));
+            // Chống bắn tải (30/11/2026): giới hạn chung MỌI request, cộng thêm quota riêng ở trên. Đã đăng nhập thì tính theo tài khoản
+            // (văn phòng nhiều người chung 1 IP không kẹt nhau), chưa đăng nhập / token sai thì theo IP.
+            o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+            {
+                var user = UserKey(http);
+                return user is null
+                    ? FixedWindowByIp(http, permitLimit: GlobalPerIpPerMinute)
+                    : RateLimitPartition.GetFixedWindowLimiter("u:" + user,
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = GlobalPerUserPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+            });
         });
+
+        // Body tối đa mặc định 2 MB (trước 30 MB của máy chủ web) — cửa upload lớn hơn đã tự khai [RequestSizeLimit]
+        // (import Excel 5 MB, tệp hỗ trợ 11 MB, ảnh thông báo / cấu hình MyTracking 2 MB). IIS chặn trước ở 12 MB (web.config).
+        services.Configure<IISServerOptions>(o => o.MaxRequestBodySize = DefaultMaxRequestBodyBytes);
+        services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(o => o.Limits.MaxRequestBodySize = DefaultMaxRequestBodyBytes);
 
         var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
         services.AddCors(o => o.AddDefaultPolicy(p => p
@@ -100,6 +116,19 @@ internal static class WebApiSetup
             errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Dữ liệu gửi lên không hợp lệ");
         problem.Extensions["errors"] = errors;
         return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
+    }
+
+    internal const int GlobalPerUserPerMinute = 1200;
+    internal const int GlobalPerIpPerMinute = 600;
+    internal const long DefaultMaxRequestBodyBytes = 2 * 1024 * 1024;
+
+    /// <summary>Khóa tài khoản đã đăng nhập: tài khoản chính / tài khoản con / nhân viên Việt An làm thay — mỗi người 1 quota.</summary>
+    internal static string? UserKey(HttpContext http)
+    {
+        if (http.User.Identity?.IsAuthenticated != true) return null;
+        var sub = http.User.FindFirst(VaClaimTypes.Subject)?.Value;
+        if (string.IsNullOrEmpty(sub)) return null;
+        return $"{sub}|{http.User.FindFirst(VaClaimTypes.StaffId)?.Value}|{http.User.FindFirst(VaClaimTypes.VietAnUserId)?.Value}";
     }
 
     /// <summary>Giới hạn theo IP trong cửa sổ 1 phút.</summary>

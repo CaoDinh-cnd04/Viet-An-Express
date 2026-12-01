@@ -7,6 +7,16 @@ export const landing: Record<string, string> = {
   'Bản đầy đủ áp dụng cho mọi vận đơn của Việt An Express — là bộ phận không tách rời của vận đơn.':
     'The full version applies to every Viet An Express waybill and forms an integral part of it.',
   'Phiên bản': 'Version',
+  // Trang công khai Chính sách bảo vệ dữ liệu cá nhân /bao-ve-du-lieu-ca-nhan (27/11/2026)
+  'Chính sách bảo mật': 'Privacy policy',
+  'Bản đồ trụ sở Việt An Express': 'Map of Viet An Express head office',
+  'Theo Luật Bảo vệ dữ liệu cá nhân 2025 — là bộ phận không tách rời của Điều khoản dịch vụ.':
+    'Under the Personal Data Protection Law 2025 — an integral part of the Terms of service.',
+  'Khi gửi, bạn đồng ý để Việt An Express dùng họ tên, số điện thoại, email trên để liên hệ tư vấn, theo':
+    'By sending, you agree that Viet An Express may use the name, phone number and email above to contact you, under our',
+  'Công ty TNHH Dịch vụ Giao nhận Quốc tế Việt An': 'Viet An Express International Co., Ltd',
+  'MST': 'Tax code',
+  'Giấy phép bưu chính số': 'Postal licence No.',
   'Hiệu lực từ': 'Effective from',
   // Thanh trên & chân trang
   'Điều hướng chính': 'Main navigation',
@@ -173,14 +183,14 @@ export const landing: Record<string, string> = {
   'Sao chép mã vận đơn': 'Copy bill number',
   'Đã sao chép mã vận đơn': 'Bill number copied',
   'Mã hãng:': 'Carrier number:',
-  'Chưa có cập nhật hành trình': 'No tracking updates yet',
+  'Chưa có cập nhật trạng thái vận đơn': 'No tracking updates yet',
   'Tiến trình vận chuyển': 'Shipping progress',
   'Gửi từ': 'From',
   'Gửi đến': 'To',
   'Dự kiến giao': 'Estimated delivery',
-  'Hành trình vận đơn': 'Shipment history',
+  'Trạng thái vận đơn': 'Shipment status',
   '{n} cập nhật': '{n} updates',
-  'Chưa có cập nhật hành trình. Thông tin sẽ hiện khi hàng được xử lý tại kho.': 'No tracking updates yet. Information appears once the goods are processed at the warehouse.',
+  'Chưa có cập nhật trạng thái vận đơn. Thông tin sẽ hiện khi hàng được xử lý tại kho.': 'No tracking updates yet. Information appears once the goods are processed at the warehouse.',
   'Thu gọn': 'Show less',
   'Xem thêm {n} cập nhật': 'Show {n} more updates',
   'Đang cập nhật': 'Updating',

@@ -3,7 +3,7 @@ import { useI18n } from '@/shared/i18n';
 import { Button, Card, EmptyState, Pagination } from '@/shared/ui';
 import { useOrders } from '../api';
 import { DELETE_REQUEST_TOPIC, NewSupportRequestDialog } from '@/features/support';
-import { PERMISSIONS, useCan } from '@/features/auth';
+import { PERMISSIONS, useCan, useSession } from '@/features/auth';
 import { DeleteOrderDialog } from '../components/DeleteOrderDialog';
 import { OrderDrawer } from '../components/OrderDrawer';
 import { OrderFilterBar } from '../components/OrderFilterBar';
@@ -28,6 +28,8 @@ export default function OrdersPage() {
   const managed = useOrdersSource() === 'managed';
   const deleted = useOrdersDeleted();
   const staff = useCan()(PERMISSIONS.managedOrders);
+  const session = useSession();
+  const admin = session.data?.status === 'authenticated' && session.data.user.isAdministrator === true;
   const deleteOrder = useDeleteOrder();
   const restoreOrder = useRestoreOrder();
   const print = usePrintDocuments();
@@ -35,6 +37,15 @@ export default function OrdersPage() {
   const { filters, update, reset } = useOrderFilters();
   const { data, isFetching, isError, refetch } = useOrders(filters);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Đổi tìm kiếm / bộ lọc → bỏ tick cũ (20/11/2026: đơn tick ở lần tìm trước bị cộng vào "In bill (n)" dù không còn trên bảng).
+  // Chuyển trang / sắp xếp thì giữ để tick nhiều trang.
+  const { q, searchField, status, type, fromDate, toDate, weightFrom, weightTo } = filters;
+  const filterKey = JSON.stringify([q, searchField, status, type, fromDate, toDate, weightFrom, weightTo]);
+  const [selectedFor, setSelectedFor] = useState(filterKey);
+  if (selectedFor !== filterKey) {
+    setSelectedFor(filterKey);
+    setSelected(new Set());
+  }
   const [openOrder, setOpenOrder] = useState<Order | null>(null);
   // Hộp gửi yêu cầu cho CS: báo sự cố / hỗ trợ (topic trống) hoặc khách yêu cầu xóa đơn chưa đi.
   const [issue, setIssue] = useState<{ order: Order; topic?: string } | null>(null);
@@ -98,6 +109,7 @@ export default function OrdersPage() {
           filters={filters}
           onChange={update}
           onReset={reset}
+          historyLimit={admin ? 'none' : staff ? 'staff' : 'customer'}
           actions={deleted ? undefined : (
             <OrderSummaryBar
               selectedCount={selected.size}

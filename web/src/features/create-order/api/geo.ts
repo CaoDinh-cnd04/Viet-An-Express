@@ -45,13 +45,16 @@ export function useRemoteAreas(countryCode: string | undefined, postal: string |
   });
 }
 
-/** Gợi ý địa chỉ người nhận trong nước đến (backend gọi Geoapify, chưa cấu hình thì trả rỗng). Endpoint mới — API_CONTRACT.md §3. */
-export function useAddressSuggestions(countryCode: string | undefined, query: string | null) {
+/**
+ * Gợi ý địa chỉ người nhận trong nước đến (backend gọi Geoapify, chưa cấu hình thì trả rỗng). Endpoint mới — API_CONTRACT.md §3.
+ * `postal` (đã nhập) → backend ưu tiên địa chỉ thuộc vùng mã đó.
+ */
+export function useAddressSuggestions(countryCode: string | undefined, query: string | null, postal?: string) {
   return useQuery({
-    queryKey: ['geo', 'addresses', countryCode, query],
+    queryKey: ['geo', 'addresses', countryCode, query, postal],
     queryFn: () =>
       http
-        .get<{ data: AddressSuggestion[] }>('/geo/addresses', { country: countryCode, q: query })
+        .get<{ data: AddressSuggestion[] }>('/geo/addresses', { country: countryCode, q: query, postal: postal || undefined })
         .then(r => r.data),
     enabled: countryCode?.length === 2 && !!query,
     staleTime: ONE_DAY,

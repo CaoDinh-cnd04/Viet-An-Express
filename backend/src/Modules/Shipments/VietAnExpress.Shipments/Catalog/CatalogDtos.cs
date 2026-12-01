@@ -26,7 +26,8 @@ internal sealed record HsLookupItemDto(
 internal sealed record SavedProductDto(string Id, string DescEn, string DescVi, string Manufacturer, string Origin, string Hs, string Unit, string Price, bool IsFavorite = false);
 
 /// <summary>Invoice của 1 đơn gần đây — khớp <c>RecentInvoice</c> của frontend.</summary>
-internal sealed record RecentInvoiceDto(string Bill, string Cnee, string Date, string Currency, IReadOnlyList<SavedProductDto> Items);
+/// <param name="Customer">"Mã — tên khách" — chỉ có khi nhân viên Việt An tìm theo mã bill / tên khách (<see cref="SearchInvoicesQuery"/>).</param>
+internal sealed record RecentInvoiceDto(string Bill, string Cnee, string Date, string Currency, IReadOnlyList<SavedProductDto> Items, string? Customer = null);
 
 /// <summary>Body PUT /catalog/products/:id/favorite và /catalog/categories/:id/favorite.</summary>
 internal sealed record FavoriteInput(bool IsFavorite);

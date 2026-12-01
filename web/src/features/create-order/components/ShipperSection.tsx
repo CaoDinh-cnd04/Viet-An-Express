@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useFormContext, useFormState, useWatch } from 'react-hook-form';
-import { AssignManagerButton, useSession } from '@/features/auth';
+import { AssignManagerButton, useActableCustomers, useDuplicateCustomer, useSession, type ActableCustomer } from '@/features/auth';
 import { useSearchParams } from 'react-router-dom';
 import { BRANCHES } from '@/shared/config/domain';
 import { useI18n } from '@/shared/i18n';
 import { sanitizePhone } from '@/shared/lib/phone';
 import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { cx } from '@/shared/lib/cx';
-import { Button, Card, FormGrid, Icon, LinkButton, SelectField, TextField } from '@/shared/ui';
+import { Button, Card, FormGrid, Icon, SelectField, TextField } from '@/shared/ui';
 import { useRecentSenders } from '../api';
-import { RULES } from '@/features/order-form';
+import { BRANCH_ENABLED, RULES } from '@/features/order-form';
 import { useCombobox } from '../hooks/useCombobox';
 import { useFieldBinder } from '../hooks/useFieldBinder';
-import { recentSenderQuery, recentSenderSubtitle, senderFields, type RecentSender } from '../lib/recent-senders';
+import { duplicatePhoneQuery, existingCustomerMatches, existingCustomerQuery, existingCustomerSubtitle } from '../lib/existing-customers';
+import { ExistingCustomerDialog } from './ExistingCustomerDialog';
+import { recentSenderQuery,recentSenderSubtitle, senderFields, type RecentSender } from '../lib/recent-senders';
 import { shipperFromProfile } from '../lib/shipper-profile';
 import { ResetButton } from './ResetButton';
 import { SectionTitle } from './SectionTitle';
@@ -28,7 +30,7 @@ export function ShipperSection() {
   const address = shipper?.address ?? '';
   // Thu gọn / mở rộng: mặc định thu gọn khi đã đủ thông tin bắt buộc (thường là điền sẵn từ hồ sơ khách).
   const [open, setOpen] = useState<boolean | null>(null);
-  const complete = (['company', 'contact', 'tel', 'address', 'country', 'branch'] as const).every(k => (shipper?.[k] ?? '').trim());
+  const complete = (['company', 'contact', 'tel', 'address', 'country', ...(BRANCH_ENABLED ? ['branch'] as const : [])] as const).every(k => (shipper?.[k] ?? '').trim());
   const expanded = open ?? !complete;
   // Bấm Tạo đơn mà người gửi còn lỗi → tự mở ra để khách sửa.
   const { errors, submitCount } = useFormState({ control, name: 'shipper' });
@@ -54,13 +56,40 @@ export function ShipperSection() {
   // Tài khoản con: gõ tên công ty / người gửi → gợi ý người gửi đã dùng ở đơn trước; chọn → điền lại cả người gửi.
   const [senderQuery, setSenderQuery] = useState<string | null>(null);
   const scheduleSender = useDebouncedCallback((value: string | null) => setSenderQuery(value), 250);
-  const recentSenders = useRecentSenders(lockCompany ? null : senderQuery);
+  const recentSenders = useRecentSenders(lockCompany || newCustomer ? null : senderQuery);
   const senderBox = useCombobox(!lockCompany && senderQuery ? recentSenders.data ?? [] : [], (s: RecentSender) => {
     scheduleSender.cancel();
     setSenderQuery(null);
     for (const [key, value] of senderFields(s, RULES.shipperAddressMax))
       setValue(`shipper.${key}`, value, { shouldDirty: true, shouldValidate: true });
   });
+  // Khách mới (mọi nhân viên Việt An — quản trị, CS, sale; sale chỉ thấy khách mình phụ trách): gõ tên người gửi → dò khách đã có (đã có tài khoản / đã book); chọn → hỏi tiếp tục khách đó hay tạo khách mới.
+  const matchExisting = newCustomer;
+  const [customerQuery, setCustomerQuery] = useState<string | null>(null);
+  const scheduleCustomer = useDebouncedCallback((value: string | null) => setCustomerQuery(value), 300);
+  // Tìm trên mọi khách (20/11/2026) để tránh tạo trùng; khách sale khác phụ trách chỉ xem, không làm thay được.
+  const existing = useActableCustomers(customerQuery ?? '', matchExisting && customerQuery !== null, true);
+  const [picked, setPicked] = useState<ActableCustomer | null>(null);
+  const customerBox = useCombobox(
+    matchExisting && customerQuery ? existingCustomerMatches(existing.data ?? [], profile?.customerId) : [],
+    (c: ActableCustomer) => {
+      scheduleCustomer.cancel();
+      setCustomerQuery(null);
+      setPicked(c);
+    }
+  );
+  const companyBox = matchExisting ? customerBox : senderBox;
+  // Trùng khách chỉ xét số điện thoại (20/11/2026 — tên chỉ để gợi ý, khách cá nhân hay để tên thường): nhập đủ SĐT thì đối chiếu
+  // mọi khách; trùng → báo dưới ô Điện thoại, không tạo khách mới được (backend cũng chặn lưu nháp / in bill).
+  const [phoneQuery, setPhoneQuery] = useState<string | null>(null);
+  const schedulePhone = useDebouncedCallback((value: string | null) => setPhoneQuery(value), 500);
+  const phoneDuplicate = useDuplicateCustomer(phoneQuery, matchExisting).data ?? null;
+  const duplicate = matchExisting && phoneQuery !== null ? phoneDuplicate : null;
+  // Theo giá trị ô (cả khi mở lại nháp / điền sẵn), không chỉ lúc gõ.
+  const tel = shipper?.tel;
+  useEffect(() => {
+    if (matchExisting) schedulePhone(duplicatePhoneQuery(tel));
+  }, [matchExisting, tel, schedulePhone]);
   useEffect(() => {
     if (!profile) return;
     const fill = shipperFromProfile(getValues('shipper'), profile);
@@ -70,11 +99,12 @@ export function ShipperSection() {
   return (
     <Card accent
       className={cx(styles.shipperCard, styles.cleanCard)}
-      title={<SectionTitle plain icon="user" title="Thông tin người gửi" />}
+      title={<SectionTitle icon="user" title="Người gửi" />}
       actions={
         <>
           {/* Chi nhánh cùng hàng tiêu đề (nhãn bên trái ô) + mũi tên thu gọn / mở các ô người gửi */}
-          <SelectField className={styles.shipperBranch} label="Chi nhánh" required options={BRANCHES} placeholder="Chi nhánh" {...bind('shipper.branch')} />
+          {/* Ẩn tạm (BRANCH_ENABLED, 23/11/2026) */}
+          {BRANCH_ENABLED && <SelectField className={styles.shipperBranch} label="Chi nhánh" required options={BRANCHES} placeholder="Chi nhánh" {...bind('shipper.branch')} />}
           <ResetButton section="shipper" />
           <Button size="sm" variant="ghost" className={styles.shipperToggle} aria-expanded={expanded} aria-controls="shipper-fields" aria-label={t(expanded ? 'Thu gọn' : 'Mở rộng')} title={t(expanded ? 'Thu gọn' : 'Mở rộng')} onClick={() => setOpen(!expanded)}>
             <Icon name="chevronDown" size={14} className={cx(styles.chevron, expanded && styles.chevronOpen)} />
@@ -96,10 +126,14 @@ export function ShipperSection() {
         </button>
       )}
       {/* Ô nhập luôn giữ trong form (chỉ ẩn) để giá trị và kiểm tra lỗi không bị mất khi thu gọn. */}
-      {/* 2 ô 1 hàng: tên · shipper gốc / liên hệ · điện thoại / địa chỉ lấy hàng (cả hàng) / MST · email / quốc gia · link sửa hồ sơ. */}
+      {/* 2 ô 1 hàng: tên · shipper gốc / liên hệ · điện thoại / địa chỉ lấy hàng (cả hàng) / MST · email (quốc gia gửi ẩn khi là Vietnam). */}
       <div id="shipper-fields" hidden={!expanded}>
+      {/* Khách mới: 1 dòng ghi chú ngắn + nút gán nhân viên phụ trách (chỉ quản trị / CS thấy) cùng hàng (26/11/2026 — trước câu dài 2 dòng, nút nằm cạnh Quốc gia gửi) */}
       {newCustomer && (
-        <p className={styles.newCustomerHint}>{t('Khách mới: thông tin người gửi sẽ lưu vào hồ sơ khách khi lưu nháp / in, CS hoàn thiện sau ở CMS.')}</p>
+        <div className={styles.newCustomerHint}>
+          <span>{t('Khách mới — in bill sẽ lưu tên, số điện thoại người gửi vào hồ sơ khách.')}</span>
+          <AssignManagerButton />
+        </div>
       )}
       <FormGrid>
         <div className={styles.suggestCell}>
@@ -107,15 +141,26 @@ export function ShipperSection() {
             label="Tên công ty / người gửi"
             required
             readOnly={lockCompany}
-            {...(lockCompany ? {} : senderBox.inputProps)}
+            {...(lockCompany ? {} : companyBox.inputProps)}
             {...bind('shipper.company', lockCompany ? undefined : {
               onChange: () => {
-                scheduleSender(recentSenderQuery(getValues('shipper.company')));
-                senderBox.onType();
+                if (matchExisting) scheduleCustomer(existingCustomerQuery(getValues('shipper.company')));
+                else scheduleSender(recentSenderQuery(getValues('shipper.company')));
+                companyBox.onType();
               },
-              onBlur: senderBox.close
+              onBlur: companyBox.close
             })}
           />
+          {customerBox.visible.length > 0 && (
+            <SuggestionList
+              id={customerBox.listId}
+              label="Khách đã có trong hệ thống"
+              items={customerBox.visible.map(c => ({ key: String(c.id), title: c.companyName, subtitle: existingCustomerSubtitle(c, name => t('Phụ trách: {name}', { name })) }))}
+              active={customerBox.active}
+              onPick={customerBox.pick}
+              footer={t('Khách đã có tài khoản / đã book — chọn để tiếp tục với khách đó')}
+            />
+          )}
           {senderBox.visible.length > 0 && (
             <SuggestionList
               id={senderBox.listId}
@@ -127,38 +172,38 @@ export function ShipperSection() {
           )}
         </div>
         <TextField
-          label="Tên shipper gốc"
-          placeholder="Khi forwarder gửi hộ"
+          label="Shipper gốc (nếu gửi hộ)"
           maxLength={RULES.originalShipperMax}
           {...bind('shipper.originalShipper')}
         />
         <TextField label="Người liên hệ" required {...bind('shipper.contact')} />
-        <TextField label="Điện thoại" required type="tel" {...bind('shipper.tel', { onChange: e => keepPhone('shipper.tel', e.target.value) })} />
+        <div>
+          <TextField label="Điện thoại" required type="tel" {...bind('shipper.tel', { onChange: e => keepPhone('shipper.tel', e.target.value) })} />
+          {duplicate && (
+            <p className={styles.sameNameError} role="alert">
+              {t('Số điện thoại này đã có ở khách {name} — không tạo khách mới trùng.', { name: duplicate.code ? `${duplicate.companyName} (${duplicate.code})` : duplicate.companyName })}{' '}
+              {/* Khách sale khác phụ trách: nhờ sale đó hoặc CS tạo đơn (20/11/2026). */}
+              {duplicate.outOfScope && <>{t('Nhờ {manager} (phụ trách) hoặc CS tạo đơn cho khách này.', { manager: duplicate.managerName?.trim() || t('sale phụ trách') })}{' '}</>}
+              <button type="button" onClick={() => setPicked(duplicate)}>{t(duplicate.outOfScope ? 'Xem khách này' : 'Tiếp tục khách này')}</button>
+            </p>
+          )}
+        </div>
         <TextField
           label="Địa chỉ lấy hàng"
           required
           wide
           maxLength={RULES.shipperAddressMax}
-          aside={`${address.length}/${RULES.shipperAddressMax}`}
+          // Bộ đếm chỉ hiện khi gần hết (26/11/2026)
+          aside={address.length < RULES.shipperAddressMax - 10 ? undefined : `${address.length}/${RULES.shipperAddressMax}`}
           {...bind('shipper.address')}
         />
-        <TextField label="Mã số thuế / CCCD / CMND" {...bind('shipper.taxId')} />
+        <TextField label="MST / CCCD" {...bind('shipper.taxId')} />
         <TextField label="Email" type="email" {...bind('shipper.email')} />
-        <TextField label="Quốc gia gửi" required {...bind('shipper.country')} />
-        {/* Hồ sơ người gửi (tên công ty, địa chỉ) do CS sửa: gửi yêu cầu hỗ trợ — cùng hàng với quốc gia, không thêm dòng */}
-        {profile?.accountType !== 'staff' && !newCustomer && (
-          <div className={styles.profileLink}>
-            <LinkButton to="/troubles?new=sender-info" size="sm" variant="ghost">{t('Sửa hồ sơ người gửi')}</LinkButton>
-          </div>
-        )}
-        {/* Khách mới: góc dưới (chỗ "Sửa hồ sơ người gửi") là nút gán / đổi nhân viên phụ trách — chỉ quản trị / CS thấy */}
-        {newCustomer && (
-          <div className={styles.profileLink}>
-            <AssignManagerButton />
-          </div>
-        )}
+        {/* Quốc gia gửi luôn là Vietnam (mặc định) → ẩn ô (26/11/2026); nháp cũ ghi nước khác / trống thì hiện để sửa */}
+        {shipper?.country !== 'Vietnam' && <TextField label="Quốc gia gửi" required {...bind('shipper.country')} />}
       </FormGrid>
       </div>
+      {matchExisting && <ExistingCustomerDialog customer={picked} blocked={picked !== null && picked.id === duplicate?.id} onClose={() => setPicked(null)} />}
     </Card>
   );
 }

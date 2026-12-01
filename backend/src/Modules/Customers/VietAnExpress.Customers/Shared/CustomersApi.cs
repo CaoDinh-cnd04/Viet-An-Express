@@ -189,9 +189,9 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
     public async Task<IReadOnlyList<CustomerSummary>> SearchCustomersAsync(string? query, int? managerId, int take,
         CancellationToken cancellationToken = default)
     {
-        // Khách mới chưa có tên = nhân viên bấm "Tạo khách mới" rồi bỏ dở: không liệt kê (nút đó tự dùng lại dòng này; khách đã có đơn vẫn hiện theo đơn gần đây).
+        // Khách mới (chưa mã) chưa có tên = nhân viên bấm "Tạo khách mới" rồi bỏ dở: không liệt kê (nút đó tự dùng lại dòng này; khách đã có đơn vẫn hiện theo đơn gần đây).
         var customers = db.Customers.AsNoTracking()
-            .Where(c => c.Source != NewCustomerRules.Marker || c.Source == null || (c.CompanyName != null && c.CompanyName.Trim() != ""));
+            .Where(c => (c.Code != null && c.Code.Trim() != "") || (c.CompanyName != null && c.CompanyName.Trim() != ""));
         if (managerId is { } id) customers = customers.Where(await ScopeOfAsync(id, cancellationToken));
         // Gõ 1 phần là đủ (chứa), không phân biệt hoa / thường và dấu tiếng Việt: "saigon", "cong ty viet" đều ra.
         if (Clean(query) is { } q)
@@ -202,7 +202,7 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
                 || EF.Functions.Collate(c.Phone!, ci).Contains(q) || EF.Functions.Collate(c.Tel!, ci).Contains(q)
                 || EF.Functions.Collate(c.LoginUserName!, ci).Contains(q));
         }
-        var rows = await customers.OrderByDescending(c => c.Source == NewCustomerRules.Marker).ThenBy(c => c.Code)
+        var rows = await customers.OrderByDescending(c => c.Code == null || c.Code.Trim() == "").ThenBy(c => c.Code)
             .Take(Math.Clamp(take, 1, 200)).ToListAsync(cancellationToken);
         return rows.Select(ToSummary).ToList();
     }
@@ -218,7 +218,31 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         // Phạm vi theo vai trò ở dbo.ACL_ROLES_USERS: Administrator / ALL = mọi khách; Sale / CS / khác = khách có
         // TCustomer.Staff_ID là mình. Không dùng USERS.IS_ADMIN / VIEW_CUSTOMER_ALL — dữ liệu cũ bật cho cả sale nên sale thấy hết khách.
         return new VietAnUserLogin(u.Id, manager.UserName, manager.FullName, VietAnRoles.SeesAllCustomers(roles),
-            u.Password, manager.Email, NewCustomerRules.CanAssign(roles));
+            u.Password, manager.Email, NewCustomerRules.CanAssign(roles), VietAnRoles.IsAdministrator(roles));
+    }
+
+    public async Task<DuplicateCustomer?> FindDuplicateCustomerAsync(long excludeId, string? phone, CancellationToken cancellationToken = default)
+    {
+        var keys = DuplicateCustomerRules.PhoneKeys(phone);
+        if (keys.Count == 0) return null;
+        // Lọc thô trên SQL: ô SĐT (bỏ khoảng trắng . - ( ) +) chứa 9 số cuối; rồi tách từng số, so đúng ở bộ nhớ.
+        var ids = new HashSet<long>();
+        foreach (var key in keys)
+            ids.UnionWith(await db.Database.SqlQuery<long>($"""
+                SELECT TOP 50 [CustomerID] AS [Value] FROM [dbo].[TCustomer]
+                WHERE [CustomerID] <> {excludeId} AND (
+                    REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL([ContactPhone], N''), N' ', N''), N'.', N''), N'-', N''), N'(', N''), N')', N''), N'+', N'') LIKE N'%' + {key} + N'%'
+                 OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL([Tel], N''), N' ', N''), N'.', N''), N'-', N''), N'(', N''), N')', N''), N'+', N'') LIKE N'%' + {key} + N'%'
+                 OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL([Phone], N''), N' ', N''), N'.', N''), N'-', N''), N'(', N''), N')', N''), N'+', N'') LIKE N'%' + {key} + N'%')
+                """).ToListAsync(cancellationToken));
+        if (ids.Count == 0) return null;
+        var candidates = await db.Customers.AsNoTracking().Where(c => ids.Contains(c.Id))
+            .OrderBy(c => c.Code == null || c.Code.Trim() == "").ThenBy(c => c.Id).ToListAsync(cancellationToken);
+        var hit = candidates.FirstOrDefault(c =>
+            new[] { c.ContactPhone, c.Tel, c.Phone }.Any(p => DuplicateCustomerRules.SamePhone(keys, p)));
+        if (hit is null) return null;
+        var manager = (await GetAccountManagersAsync([hit.Id], cancellationToken)).GetValueOrDefault(hit.Id);
+        return new DuplicateCustomer(ToSummary(hit), manager?.UserName);
     }
 
     public Task<long> CreateNewCustomerAsync(int staffId, CancellationToken cancellationToken = default) =>
@@ -264,7 +288,7 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
 
     /// <summary>
     /// Tên / email / SĐT: ưu tiên thông tin người liên hệ, không có thì lấy của công ty.
-    /// SĐT: ContactPhone → Tel → Phone (dữ liệu cũ hay ghi lẫn tên vào cột Phone, Tel thường chỉ có số).
+    /// SĐT: cột đầu tiên có số điện thoại theo thứ tự ContactPhone → Tel → Phone (<see cref="CustomerPhone"/>).
     /// </summary>
     private CustomerSummary ToSummary(LegacyCustomer c) => new(
         c.Id,
@@ -272,13 +296,21 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         Clean(c.CompanyName) ?? Clean(c.ContactName) ?? "",
         Clean(c.ContactName),
         Clean(c.ContactEmail) ?? Clean(c.Email),
-        Clean(c.ContactPhone) ?? Clean(c.Tel) ?? Clean(c.Phone),
+        CustomerPhone(c.ContactPhone, c.Tel, c.Phone),
         Clean(c.Address1),
         Clean(c.TaxCode),
         Clean(c.InvoiceName),
         Clean(c.LoginUserName),
-        NewCustomerRules.IsNew(c.Source),
-        NewCustomerRules.ManagerPending(c.Source, c.AccountManagerId, c.CreatedBy, assignments.IsAssigned(c.Id)));
+        NewCustomerRules.IsNew(c.Code),
+        NewCustomerRules.ManagerPending(NewCustomerRules.IsNew(c.Code), c.AccountManagerId, c.CreatedBy, assignments.IsAssigned(c.Id)));
+
+    /// <summary>
+    /// SĐT khách: cột đầu tiên có ≥ 6 chữ số (như ô điện thoại của form tạo đơn). Dữ liệu cũ hay ghi tên người / ghi chú vào
+    /// ContactPhone ("Nguyễn Đức Vũ", "VAT 8%") trong khi Tel / Phone có số thật — trước 20/11/2026 lấy cột không trống đầu tiên
+    /// nên người gửi mất số. Không cột nào có số thì để trống.
+    /// </summary>
+    internal static string? CustomerPhone(params string?[] columns) =>
+        columns.Select(Clean).FirstOrDefault(v => v is not null && v.Count(char.IsAsciiDigit) >= 6);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

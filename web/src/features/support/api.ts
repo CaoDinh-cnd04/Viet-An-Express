@@ -75,14 +75,6 @@ export interface BillSummary {
 
 type BillPage = { items: BillSummary[] };
 
-/** 5 đơn gần nhất của khách — gợi ý chọn nhanh mã vận đơn khi gửi yêu cầu. */
-export function useRecentBills() {
-  return useQuery({
-    queryKey: [...supportKeys.all, 'recent-bills'],
-    queryFn: () => http.get<BillPage>('/orders', { page: 1, pageSize: 5, sortBy: 'seq', sortDir: 'desc' }).then(r => r.items)
-  });
-}
-
 /** Tra đúng 1 mã vận đơn của khách (trống → không gọi) — hiện người nhận / nước / số kiện để khách chắc đúng đơn. */
 export function useBillLookup(bill: string) {
   return useQuery({

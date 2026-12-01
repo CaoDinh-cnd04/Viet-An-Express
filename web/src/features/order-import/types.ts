@@ -19,6 +19,8 @@ export interface ImportRow {
   warnings: string[];
   /** Số vận đơn — chỉ có sau khi tạo đơn. */
   bill?: string | null;
+  /** Đơn đã đọc từ dòng Excel, cùng dạng payload đơn nháp — "Xem chi tiết" trước khi tạo. */
+  payload?: Record<string, unknown> | null;
 }
 
 export interface ImportResult {
@@ -27,6 +29,8 @@ export interface ImportResult {
   invalid: number;
   created: number;
   rows: ImportRow[];
+  /** Lưu nháp từ Excel: mã các đơn nháp vừa tạo. */
+  draftIds?: string[] | null;
 }
 
 /** Dịch vụ áp cho cả file — không bắt buộc; đã chọn dịch vụ thì phải chọn hub. */

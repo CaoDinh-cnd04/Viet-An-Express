@@ -32,8 +32,13 @@ internal static partial class ExcelOrderParser
     public static readonly string[] RequiredHeaders =
     [
         "cnee_country_code", "cnee_company", "cnee_contact_name", "cnee_tel", "cnee_city", "add1", "add2",
-        "type", "description", "currency", "export_type", "qty_pack_1", "gw_1"
+        "type", "description", "qty_pack_1", "gw_1"
     ];
+
+    /// <summary>Mẫu gọn (20/11/2026) bỏ các cột này — để trống thì lấy mặc định như form tạo đơn.</summary>
+    public const string DefaultCurrency = "USD";
+    public const string DefaultExportType = "GIFT";
+    public const string DefaultPackType = "CARTON";
 
     /// <summary>Nước bắt buộc có bang / tỉnh.</summary>
 
@@ -55,6 +60,9 @@ internal static partial class ExcelOrderParser
         // ---------- Người gửi: công ty theo tài khoản; người liên hệ / SĐT lấy trong file, trống thì theo tài khoản ----------
         var shipperContact = Coalesce(row["shipper_att"], ctx.Customer.ContactName);
         var shipperTel = Coalesce(row["shipper_tel"], ctx.Customer.Phone);
+        // Tên người gửi (dòng đầu khung người gửi trên bill): theo tài khoản; tài khoản chưa có tên (khách mới nhân viên tạo, hồ sơ trống)
+        // thì lấy người liên hệ — trước 23/11/2026 để trống, bill in mất dòng tên (6194086).
+        var shipperCompany = Coalesce(ctx.Customer.CompanyName, shipperContact);
         if (shipperContact.Length == 0) errors.Add("Thiếu Shipper_att");
         if (shipperTel.Length == 0) errors.Add("Thiếu Shipper_Tel");
         // Địa chỉ lấy hàng: cột Shipper_Address, trống thì theo hồ sơ khách (cắt 60 ký tự như form tạo đơn) — trước đây đơn import
@@ -95,20 +103,33 @@ internal static partial class ExcelOrderParser
         Required("description", description);
         if (description.Length > DescriptionMax) errors.Add($"Description dài {description.Length} ký tự, tối đa {DescriptionMax}");
 
-        var currency = row["currency"].ToUpperInvariant();
-        Required("currency", currency);
-        if (currency.Length > 0 && !CurrencyPattern().IsMatch(currency)) errors.Add($"Currency \"{row["currency"]}\" không hợp lệ (3 chữ cái, vd USD)");
-        Required("export_type", row["export_type"]);
-        var exportType = ExportType(row["export_type"]);
+        // Dịch vụ / hub bắt buộc (26/11/2026 — trước không bắt buộc, file mẫu không có cột nên bill import không có dịch vụ):
+        // dòng ghi cột Service / HUB thì theo dòng, không ghi thì theo ô chọn trên trang. Tên phải có trong danh mục hệ thống cũ
+        // (MaVanDon.Dich_Vu = "Hãng|Hub" được proc in bill / CMS khớp đúng chữ) — ghi khác hoa thường thì lấy đúng chữ danh mục.
+        var (service, hub) = row["service"].Length > 0 ? (row["service"], row["hub"]) : (ctx.Service, ctx.Hub);
+        if (service.Length == 0) errors.Add("Thiếu dịch vụ — chọn Dịch vụ / Hub trên trang hoặc ghi cột Service / HUB");
+        else if (hub.Length == 0) errors.Add($"Thiếu HUB cho dịch vụ {service}");
+        else if (ctx.Catalog is { Count: > 0 } catalog)
+        {
+            if (catalog.FirstOrDefault(c => c.Carrier.Equals(service, StringComparison.OrdinalIgnoreCase)) is not { } carrier)
+                errors.Add($"Dịch vụ \"{service}\" không có trong danh mục");
+            else if (carrier.Hubs.FirstOrDefault(h => h.Name.Equals(hub, StringComparison.OrdinalIgnoreCase)) is not { } found)
+                errors.Add($"HUB \"{hub}\" không có trong dịch vụ {carrier.Carrier}");
+            else (service, hub) = (carrier.Carrier, found.Name);
+        }
+
+        // Chuyên tuyến Singapore / Úc / EU khai invoice bằng SGD / AUD / EUR (23/11/2026, như form tạo đơn) — file ghi khác thì đổi và cảnh báo.
+        var lockedCurrency = HubCurrencyRule.For(service, hub);
+        var currency = (lockedCurrency ?? Coalesce(row["currency"], DefaultCurrency)).ToUpperInvariant();
+        if (!CurrencyPattern().IsMatch(currency)) errors.Add($"Currency \"{row["currency"]}\" không hợp lệ (3 chữ cái, vd USD)");
+        if (lockedCurrency is not null && row["currency"].Length > 0 && !row["currency"].Equals(lockedCurrency, StringComparison.OrdinalIgnoreCase))
+            warnings.Add($"Currency \"{row["currency"]}\" đổi thành {lockedCurrency} — tuyến {hub} khai invoice bằng {lockedCurrency}");
+        var exportType = ExportType(Coalesce(row["export_type"], DefaultExportType));
         if (row["export_type"].Length > 0 && exportType is null)
             errors.Add($"Export_Type \"{row["export_type"]}\" không hợp lệ — chỉ nhận GIFT, SAMPLE hoặc OTHER");
 
         var invoiceValue = OptionalNumber(row, "invoice_value", errors);
         var shippingFee = OptionalNumber(row, "shipping_fee", errors);
-
-        // Dịch vụ: chọn trên trang ưu tiên; không chọn thì theo cột Service / HUB trong file (nếu có).
-        var service = Coalesce(ctx.Service, row["service"]);
-        var hub = ctx.Service.Length > 0 ? ctx.Hub : row["hub"];
 
         // ---------- Kiện hàng ----------
         var packages = new List<OrderPayload.PackagePart>();
@@ -118,7 +139,7 @@ internal static partial class ExcelOrderParser
         {
             if (n > MaxPackageLines) { errors.Add($"Tối đa {MaxPackageLines} dòng kiện"); break; }
             var qty = Number(row, $"qty_pack_{n}", errors, required: true, integer: true);
-            if (row[$"pack_type_{n}"].Length == 0) errors.Add($"Thiếu Pack_Type_{n}");
+            var packType = Coalesce(row[$"pack_type_{n}"], DefaultPackType).ToUpperInvariant();
             var gw = Number(row, $"gw_{n}", errors, required: true);
             // Chứng từ không bắt buộc kích thước.
             var l = Number(row, $"l_{n}", errors, required: !isDoc);
@@ -131,7 +152,7 @@ internal static partial class ExcelOrderParser
             // GW_n là tổng cân của dòng kiện; form đơn lưu cân 1 kiện.
             packages.Add(new OrderPayload.PackagePart
             {
-                Type = row[$"pack_type_{n}"].ToUpperInvariant(), Qty = Text(count), Length = Text(l), Width = Text(w), Height = Text(h),
+                Type = packType, Qty = Text(count), Length = Text(l), Width = Text(w), Height = Text(h),
                 Weight = Text(count > 0 ? decimal.Round(gw / count, 3, MidpointRounding.AwayFromZero) : gw)
             });
         }
@@ -153,7 +174,7 @@ internal static partial class ExcelOrderParser
             // ĐVT có sẵn (đếm được) → số lượng phải là số nguyên; ĐVT khác (KG, M…) được số thực.
             var unit = Coalesce(row[$"unit_{n}"], "PCS").ToUpperInvariant();
             var qty = Number(row, $"qty_{n}", errors, required: true, integer: CountableUnits.Contains(unit));
-            var price = Number(row, $"unit_price_{n}", errors, required: true, allowZero: true);
+            var price = Number(row, $"unit_price_{n}", errors, required: true); // > 0 (23/11/2026, trước nhận 0)
             // Đơn giá invoice quốc tế chỉ 2 số lẻ.
             if (decimal.Round(price, 2) != price) errors.Add($"Unit_Price_{n} \"{row[$"unit_price_{n}"]}\" tối đa 2 số lẻ");
             var hs = row[$"hs_code_{n}"].Replace(".", "").Replace(" ", "");
@@ -179,7 +200,7 @@ internal static partial class ExcelOrderParser
         {
             Shipper = new OrderPayload.ShipperPart
             {
-                Company = ctx.Customer.CompanyName, Contact = shipperContact, Tel = shipperTel,
+                Company = shipperCompany, Contact = shipperContact, Tel = shipperTel,
                 Address = shipperAddress, TaxId = Coalesce(row["shipper_tax"], ctx.Customer.TaxCode), Email = shipperEmail, Country = "Vietnam",
                 Branch = ctx.Branch
             },

@@ -15,7 +15,13 @@ internal static class LegacyCountryLookup
             """).ToListAsync(ct);
 
     /// <summary>Ưu tiên mã nước; nháp cũ thiếu mã thì khớp tên. Không đoán ID khi thiếu hoặc trùng dữ liệu.</summary>
-    public static int? FindId(IReadOnlyList<LegacyCountryRow> countries, string? code, string? name)
+    public static int? FindId(IReadOnlyList<LegacyCountryRow> countries, string? code, string? name) => Find(countries, code, name)?.Id;
+
+    /// <summary>
+    /// Dòng dbo.Countries của nước đến — ghi cả ID lẫn tên của bảng cũ vào MaVanDon (20/11/2026: portal ghi "South Korea" theo danh sách
+    /// nước quốc tế, PM / CMS khớp tên với dbo.Countries "Korea, South" nên không nhận, bắt nhập lại). Hàm thuần — có test.
+    /// </summary>
+    public static LegacyCountryRow? Find(IReadOnlyList<LegacyCountryRow> countries, string? code, string? name)
     {
         var countryCode = code?.Trim();
         var countryName = name?.Trim();
@@ -24,7 +30,7 @@ internal static class LegacyCountryLookup
         var matches = countries.Where(c => !string.IsNullOrEmpty(countryCode)
             ? string.Equals(c.Code?.Trim(), countryCode, StringComparison.OrdinalIgnoreCase)
             : string.Equals(c.Name.Trim(), countryName, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
-        return matches.Count == 1 ? matches[0].Id : null;
+        return matches.Count == 1 ? matches[0] : null;
     }
 
     /// <summary>Mã 2 ký tự của nước đến để in: theo CountryID, không có thì khớp tên (vd "Korea, South" → KR). Hàm thuần — có test.</summary>

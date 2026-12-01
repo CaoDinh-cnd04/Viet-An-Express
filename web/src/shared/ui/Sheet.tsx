@@ -7,8 +7,12 @@ import styles from './Sheet.module.css';
  * Bố cục "phiếu vận đơn" để xem chi tiết đơn: giống bản in — chữ đen trên nền trắng, kẻ ô mảnh,
  * mỗi phần là 1 ô có số thứ tự + tiêu đề, bên trong là cặp nhãn nhỏ / giá trị. Không dùng màu trang trí.
  */
-export function Sheet({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx(styles.sheet, className)}>{children}</div>;
+/**
+ * `variant="cards"` (23/11/2026, chi tiết đơn hàng): mỗi ô là 1 khung riêng trên nền xám, thanh tiêu đề nền xanh nhạt,
+ * tiêu đề chữ thường — để từng mục nổi bật. Mặc định giữ kiểu phiếu kẻ ô.
+ */
+export function Sheet({ children, className, variant = 'form' }: { children: ReactNode; className?: string; variant?: 'form' | 'cards' }) {
+  return <div className={cx(styles.sheet, variant === 'cards' && styles.cards, className)}>{children}</div>;
 }
 
 /** Hàng chia đều nhiều ô (vd Người gửi | Người nhận). */
@@ -47,16 +51,19 @@ export function SheetLines({ lines }: { lines: ReadonlyArray<string> }) {
   );
 }
 
-/** Cặp nhãn / giá trị; `columns` = số cột (1 = xếp dọc trong ô hẹp). Giá trị rỗng hiện "—". */
-export function SheetFields({ items, columns = 1 }: { items: ReadonlyArray<readonly [label: string, value: ReactNode]>; columns?: 1 | 2 | 3 | 4 }) {
+const isEmpty = (v: ReactNode) => v === '' || v === null || v === undefined;
+
+/** Cặp nhãn / giá trị; `columns` = số cột (1 = xếp dọc trong ô hẹp). Giá trị rỗng hiện "—", hoặc ẩn cả dòng khi `hideEmpty`. */
+export function SheetFields({ items, columns = 1, hideEmpty = false }: { items: ReadonlyArray<readonly [label: string, value: ReactNode]>; columns?: 1 | 2 | 3 | 4; hideEmpty?: boolean }) {
   const { t } = useI18n();
-  if (!items.length) return null;
+  const shown = hideEmpty ? items.filter(([, v]) => !isEmpty(v)) : items;
+  if (!shown.length) return null;
   return (
     <dl className={cx(styles.fields, styles[`cols${columns}`])}>
-      {items.map(([k, v]) => (
+      {shown.map(([k, v]) => (
         <div key={k}>
           <dt>{t(k)}</dt>
-          <dd>{v === '' || v === null || v === undefined ? '—' : typeof v === 'string' ? t(v) : v}</dd>
+          <dd>{isEmpty(v) ? '—' : typeof v === 'string' ? t(v) : v}</dd>
         </div>
       ))}
     </dl>

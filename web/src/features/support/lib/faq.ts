@@ -1,4 +1,4 @@
-/** Câu hỏi thường gặp của trang Hỗ trợ & góp ý: lọc theo nhóm + tìm, gợi ý theo vấn đề khách chọn khi gửi yêu cầu. Hàm thuần — có test. */
+/** Câu hỏi thường gặp của trang Hỗ trợ & góp ý: lọc theo nhóm + tìm. Hàm thuần — có test. */
 
 export type FaqCategory = 'don' | 'cuoc' | 'gui' | 'tk';
 
@@ -17,10 +17,4 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/
 export function searchFaq(items: readonly FaqItem[], cat: FaqCategory | '', query: string): FaqItem[] {
   const q = fold(query.trim());
   return items.filter(f => (!cat || f.cat === cat) && (!q || fold(`${f.q} ${f.a}`).includes(q)));
-}
-
-/** Tối đa `limit` câu cùng nhóm với vấn đề khách chọn — hiện trong form gửi yêu cầu trước khi gửi. */
-export function faqForTopic(items: readonly FaqItem[], topicCats: Readonly<Record<string, FaqCategory>>, topic: string, limit = 2): FaqItem[] {
-  const cat = topicCats[topic];
-  return cat ? items.filter(f => f.cat === cat).slice(0, limit) : [];
 }

@@ -335,6 +335,24 @@ public class OrderDocumentRendererTests
         Assert.Equal(19.5m, BillA4.BillVolumeKg(new PrintPackage(1, 60, 43, 37, 0))); // 19.09 → 19.5
     }
 
+    [Fact]
+    public void Bill_A4_qua_6_dong_kien_in_toi_da_10_dong()
+    {
+        PrintPackage[] Lines(int n) => [.. Enumerable.Range(1, n).Select(i => new PrintPackage(1, 60 + i, 45, 43, 20))];
+
+        var seven = Render(PrintDocs.BillA4, new OrderPrintModel(Order(), [], Lines(7)));
+        Assert.Contains("dim-grid compact", seven);
+        Assert.Contains("1*(67*45*43)", seven);
+        Assert.DoesNotContain("dòng kiện khác", seven);
+
+        var twelve = Render(PrintDocs.BillA4, new OrderPrintModel(Order(), [], Lines(12)));
+        Assert.Contains("1*(69*45*43)", twelve);
+        Assert.DoesNotContain("1*(70*45*43)", twelve);
+        Assert.Contains("… và 3 dòng kiện khác", twelve);
+
+        Assert.DoesNotContain("dim-grid compact", Render(PrintDocs.BillA4, new OrderPrintModel(Order(), [], Lines(6))));
+    }
+
 
     [Theory]
     [InlineData("Singapore", "SG")]
@@ -355,6 +373,23 @@ public class OrderDocumentRendererTests
         Assert.Equal("IN", VietAnExpress.Shipments.OrderData.LegacyCountryLookup.CodeOf(countries, null, " india "));
         Assert.Equal("KR", VietAnExpress.Shipments.OrderData.LegacyCountryLookup.CodeOf(countries, 5, "Korea, South"));
         Assert.Null(VietAnExpress.Shipments.OrderData.LegacyCountryLookup.CodeOf(countries, null, "Atlantis"));
+    }
+
+    [Fact]
+    public void Don_portal_ghi_ten_nuoc_theo_bang_Countries_cho_PM_CMS_nhan()
+    {
+        // 20/11/2026: portal ghi "South Korea" (danh sách nước quốc tế) → PM / CMS không nhận, bắt nhập lại.
+        IReadOnlyList<VietAnExpress.Shipments.OrderData.LegacyCountryRow> countries =
+            [new(197, "KR", "Korea, South"), new(156, "KP", "Korea, North")];
+        var kr = VietAnExpress.Shipments.OrderData.LegacyCountryLookup.Find(countries, "KR", "South Korea");
+        Assert.Equal((197, "Korea, South"), (kr!.Id, kr.Name));
+        var order = VietAnExpress.Shipments.OrderData.LegacyOrderFactory.FromPayload(
+            new OrderPayload { Receiver = new() { Country = "South Korea" } }, new(1, "Test", null, null, null), 1, new DateTime(2026, 11, 20), kr.Id, kr.Name);
+        Assert.Equal("Korea, South", order.ConsigneeCountry);
+        Assert.Equal(197, order.ConsigneeCountryId);
+        // Không tra được (thiếu bảng / mã lạ) → giữ tên khách chọn.
+        Assert.Equal("Atlantis", VietAnExpress.Shipments.OrderData.LegacyOrderFactory.FromPayload(
+            new OrderPayload { Receiver = new() { Country = "Atlantis" } }, new(1, "Test", null, null, null), 1, new DateTime(2026, 11, 20)).ConsigneeCountry);
     }
 
     [Fact]

@@ -1,14 +1,14 @@
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
 import { Button, Modal } from '@/shared/ui';
-import { useActAsCustomer, useCreateNewCustomer } from '@/features/auth';
+import { useActAsCustomer, useCreateNewCustomer, useSession } from '@/features/auth';
 import type { Order } from '../types';
 import styles from './CopyForCustomerDialog.module.css';
 
 /**
  * Copy đơn ở trang "Tất cả đơn hàng" (nhân viên Việt An, 19/11/2026): chọn tạo đơn copy cho
  * - khách của đơn gốc: chọn làm thay khách đó rồi mở trang tạo đơn điền sẵn toàn bộ;
- * - khách mới: tạo khách mới (như nút "Tạo khách mới" ở trang Chọn khách) rồi mở trang tạo đơn điền sẵn, người gửi để trống.
+ * - khách mới: tạo khách mới (như nút "Tạo khách mới" ở trang Chọn khách) rồi mở trang tạo đơn chỉ chép invoice (20/11/2026).
  * Đơn gốc đọc qua /vietan/orders/:bill/copy (?all=1) vì khách mới không sở hữu đơn gốc.
  */
 export function CopyForCustomerDialog({ order, onClose }: { order: Order | null; onClose: () => void }) {
@@ -18,6 +18,9 @@ export function CopyForCustomerDialog({ order, onClose }: { order: Order | null;
   const createNew = useCreateNewCustomer();
   const busy = actAs.isPending || createNew.isPending;
   const customer = order?.customer;
+  // Sale (không phải quản trị / CS) thấy "Tạo bill mới" như nút ở trang Chọn khách — cùng chức năng (26/11/2026)
+  const session = useSession();
+  const sales = session.data?.status === 'authenticated' && session.data.user.canAssignManager !== true;
 
   const open = (newSender: boolean) => {
     if (!order) return;
@@ -41,9 +44,9 @@ export function CopyForCustomerDialog({ order, onClose }: { order: Order | null;
           <small>{t('Giữ nguyên người gửi của đơn gốc.')}</small>
         </button>
         <button type="button" className={styles.choice} disabled={busy} onClick={newCustomer}>
-          <strong>{t('Tạo khách mới')}</strong>
+          <strong>{t(sales ? 'Tạo bill mới' : 'Tạo bill khách mới')}</strong>
           <span>{t('Khách lần đầu gửi, chưa có hồ sơ')}</span>
-          <small>{t('Người gửi để trống để nhập; người nhận, hàng hóa, dịch vụ chép từ đơn gốc.')}</small>
+          <small>{t('Chỉ chép invoice của đơn gốc; người gửi, người nhận, dịch vụ để trống để nhập.')}</small>
         </button>
       </div>
     </Modal>

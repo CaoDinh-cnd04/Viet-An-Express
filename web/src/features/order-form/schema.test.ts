@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { createOrderSchema, defaultValues } from './schema';
+import { createOrderSchema, defaultValues, emptyInvoiceItem } from './schema';
+import { BRANCH_ENABLED } from './constants';
 
 const issueAt = (path: string, v = defaultValues()) =>
   createOrderSchema.safeParse(v).error?.issues.find(i => i.path.join('.') === path)?.message;
+
+describe('createOrderSchema — đơn giá invoice', () => {
+  it('đơn giá phải lớn hơn 0', () => {
+    const v = defaultValues();
+    v.invoice.items = [{ ...emptyInvoiceItem(), descEn: 'Dress', descVi: 'Váy', qty: '1', price: '0' }];
+    expect(issueAt('invoice.items.0.price', v)).toBe('Đơn giá phải lớn hơn 0');
+    v.invoice.items[0]!.price = '0.5';
+    expect(issueAt('invoice.items.0.price', v)).toBeUndefined();
+  });
+});
 
 describe('createOrderSchema — dịch vụ', () => {
   it('đổi sang hãng nhiều hub mà chưa chọn hub thì báo lỗi Hub', () => {
@@ -18,7 +29,7 @@ describe('createOrderSchema — dịch vụ', () => {
   });
 
   it('đơn mới chưa có chi nhánh / dịch vụ — khách tự chọn (dịch vụ chọn sau nước đến)', () => {
-    expect(issueAt('shipper.branch')).toBe('Chọn chi nhánh gửi');
+    expect(issueAt('shipper.branch')).toBe(BRANCH_ENABLED ? 'Chọn chi nhánh gửi' : undefined);
     expect(issueAt('service.carrier')).toBe('Chọn dịch vụ');
   });
 });

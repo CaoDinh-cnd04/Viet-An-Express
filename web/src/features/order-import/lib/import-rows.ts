@@ -9,7 +9,7 @@ export function checkImportFile(file: { name: string; size: number }): string | 
   return null;
 }
 
-/** Không bắt buộc chọn dịch vụ, nhưng đã chọn dịch vụ thì cần chọn hub. */
+/** Đã chọn dịch vụ mà chưa chọn hub → lỗi ở ô Hub (trang import). */
 export function serviceHubError({ service, hub }: Pick<ImportDefaults, 'service' | 'hub'>): string | null {
   return service && !hub ? 'Đã chọn dịch vụ thì cần chọn Hub.' : null;
 }

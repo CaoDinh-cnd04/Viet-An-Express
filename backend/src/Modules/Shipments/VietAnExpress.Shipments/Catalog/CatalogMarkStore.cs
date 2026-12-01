@@ -23,6 +23,16 @@ internal static class CatalogMarkStore
         return Result.Success();
     }
 
+    /// <summary>Yêu thích mặt hàng: nhân viên Việt An lưu theo tài khoản nhân viên (<see cref="CatalogMark.StaffProduct"/>), khách lưu theo khách.</summary>
+    public static async Task<Result> FavoriteProductAsync(ShipmentsDbContext db, ICurrentUser user, DateTime now, string key, bool isFavorite, CancellationToken ct)
+    {
+        if (user.VietAnUserId is not { } agentId)
+            return await MarkProductAsync(db, user, now, key, (m, at) => m.SetFavorite(isFavorite, at), ct);
+        if (!ProductLibrary.IsValidKey(key)) return CatalogMarkErrors.InvalidKey;
+        await UpsertAsync(db, agentId, CatalogMark.StaffProduct, key, m => m.SetFavorite(isFavorite, now), now, ct);
+        return Result.Success();
+    }
+
     /// <summary>Lấy (hoặc tạo) đánh dấu của khách, áp thay đổi rồi lưu.</summary>
     public static async Task UpsertAsync(ShipmentsDbContext db, long customerId, string kind, string key, Action<CatalogMark> apply, DateTime now, CancellationToken ct)
     {

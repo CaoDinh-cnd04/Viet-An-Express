@@ -75,6 +75,8 @@ export const WIZARD_STEPS_DOC = [
 export type WizardStep = { readonly title: string; readonly description: string };
 
 /** Lịch cutoff (giờ chốt nhận hàng) của Việt An — Google Sheet CS cập nhật; dòng dưới "Tra mã HS" ở khung Tiện ích trang tạo đơn (18/11/2026). */
+/** DHL Capability Tool — khách tự kiểm tra mã bưu chính / thành phố / địa chỉ người nhận theo dữ liệu DHL. */
+export const MYDHL_ADDRESS_CHECK_URL = 'https://dct.dhl.com/';
 export const CUTOFF_SCHEDULE_URL = 'https://docs.google.com/spreadsheets/d/1v6Np46snNrUPqHFS8FZVVCcPZcT9YW6y12je_xqU-iw/edit?gid=0#gid=0';
 
 /**

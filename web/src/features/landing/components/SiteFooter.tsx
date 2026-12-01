@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { PRIVACY_PATH } from '@/features/terms';
 import { useI18n } from '@/shared/i18n';
 import { COMPANY, CONTACTS, NAV, SERVICES, TERMS_PATH } from '../constants';
 import { copyrightRange } from '../lib/company';
@@ -27,6 +28,9 @@ export function SiteFooter() {
             <li>
               <Link to={TERMS_PATH}>{t('Điều khoản dịch vụ')}</Link>
             </li>
+            <li>
+              <Link to={PRIVACY_PATH}>{t('Chính sách bảo mật')}</Link>
+            </li>
           </ul>
         </nav>
         <div>
@@ -54,7 +58,14 @@ export function SiteFooter() {
         </div>
       </div>
       <div className={styles.bottom}>
-        © {copyrightRange(COMPANY.copyrightFrom)} {COMPANY.legalName}
+        {/* Thông tin doanh nghiệp bắt buộc công khai trên website (27/11/2026). */}
+        <p className={styles.legal}>
+          {t(COMPANY.fullName)} · {t('MST')} {COMPANY.taxCode} · {t('Giấy phép bưu chính số')} {COMPANY.postalLicense}
+        </p>
+        <p>Copyright Viet An Express. All Rights Reserved</p>
+        <p>
+          Copyright © {copyrightRange(COMPANY.copyrightFrom)} {COMPANY.legalName}
+        </p>
       </div>
     </footer>
   );

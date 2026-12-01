@@ -62,7 +62,13 @@ public interface ICustomersApi
     Task<IReadOnlyList<CustomerSummary>> SearchCustomersAsync(string? query, int? managerId, int take, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Nhân viên Việt An tạo khách mới (khách lần đầu gửi): dòng dbo.TCustomer tạm, CustomerSource = "Portal - Khách mới",
+    /// Khách đã có trùng số điện thoại với khách mới đang làm (20/11/2026 — không xét tên): 9 số cuối của từng số trong ô
+    /// ContactPhone / Tel / Phone. Mọi khách, kể cả dòng khách mới khác; bỏ <paramref name="excludeId"/>. Không trùng → null.
+    /// </summary>
+    Task<DuplicateCustomer?> FindDuplicateCustomerAsync(long excludeId, string? phone, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Nhân viên Việt An tạo khách mới (khách lần đầu gửi): dòng dbo.TCustomer tạm, chưa có mã khách (CustomerCode trống),
     /// Staff_ID = <paramref name="staffId"/>. Dòng khách mới chưa điền tên của chính nhân viên đó được dùng lại. Trả CustomerID.
     /// </summary>
     Task<long> CreateNewCustomerAsync(int staffId, CancellationToken cancellationToken = default);
@@ -90,12 +96,16 @@ public sealed record AccountManager(int Id, string UserName, string FullName, st
 /// </summary>
 /// <param name="Email">USERS.EMAIL1 — nhận mã OTP khi đăng nhập portal; null = chưa có email.</param>
 /// <param name="CanAssignManager">vai trò Administrator / CS — được gán nhân viên phụ trách cho khách mới.</param>
+/// <param name="IsAdministrator">vai trò Administrator — xem đơn không giới hạn thời gian (nhân viên khác 3 năm gần nhất).</param>
 public sealed record VietAnUserLogin(int Id, string UserName, string FullName, bool ViewAllCustomers, string Password, string? Email = null,
-    bool CanAssignManager = false);
+    bool CanAssignManager = false, bool IsAdministrator = false);
+
+/// <summary>Khách đã có trùng số điện thoại với khách mới (<see cref="ICustomersApi.FindDuplicateCustomerAsync"/>) + tên đăng nhập CMS người phụ trách.</summary>
+public sealed record DuplicateCustomer(CustomerSummary Customer, string? ManagerName);
 
 /// <summary>
 /// Thông tin khách đủ dùng cho module khác. <see cref="IsNew"/> = khách mới nhân viên Việt An tạo trên portal, CS chưa hoàn thiện
-/// (TCustomer.CustomerSource = "Portal - Khách mới") — người gửi sửa được, lưu đơn thì ghi người gửi vào hồ sơ.
+/// (TCustomer.CustomerCode trống, 26/11/2026) — người gửi sửa được, in bill thì ghi tên + SĐT người gửi vào hồ sơ.
 /// <see cref="ManagerPending"/> = khách mới chưa được quản trị / CS gán người phụ trách (Staff_ID còn là người tạo).
 /// <see cref="SalesPending"/> = chưa gán và người tạo không phải sale → phải gán NV kinh doanh trước khi cấp bill;
 /// <see cref="ManagerId"/> / <see cref="ManagerName"/> = người đã được gán phụ trách khách mới (chỉ <c>GetByIdAsync</c> tính 3 trường này).

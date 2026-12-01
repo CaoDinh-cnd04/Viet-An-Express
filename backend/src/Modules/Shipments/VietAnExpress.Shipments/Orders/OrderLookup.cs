@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using VietAnExpress.Shipments.OrderData;
 using VietAnExpress.Shipments.Shared;
 
@@ -13,7 +13,8 @@ internal static class OrderLookup
     {
         var code = bill.Trim();
         var number = VaBillCode.Number(code);
-        var query = access.Apply(OrderSource.Of(db, deleted).AsNoTracking(), await access.ScopeAsync(managed, ct));
+        var scope = await access.ScopeAsync(managed, ct);
+        var query = access.WithinHistory(access.Apply(OrderSource.Of(db, deleted).AsNoTracking(), scope), scope);
         // Mã hãng không phải số không được khớp nhầm tất cả dòng OrderNumber NULL.
         query = number is { } parsed
             ? query.Where(o => o.OrderNumber == parsed || o.BillConnect == code)

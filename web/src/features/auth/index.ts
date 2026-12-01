@@ -1,5 +1,5 @@
 /** API công khai của feature — feature khác chỉ import từ đây. */
-export { useActAsCustomer, useActableCustomers, useCan, useCreateNewCustomer, useLogout, useSession } from './api';
+export { useActAsCustomer, useActableCustomers, useCan, useCreateNewCustomer, useDuplicateCustomer, useLogout, useSession } from './api';
 export { ActingBanner } from './components/ActingBanner';
 export { AssignManagerButton } from './components/AssignManagerButton';
 export { IdleLogout } from './components/IdleLogout';

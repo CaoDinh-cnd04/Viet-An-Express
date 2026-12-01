@@ -24,6 +24,7 @@ const CreateOrderPage = lazy(() => import('@/features/create-order/pages/CreateO
 const PublicMyTrackingPage = lazy(() => import('@/features/mytracking/pages/PublicMyTrackingPage'));
 // Điều khoản dịch vụ công khai (13/11/2026), không cần đăng nhập.
 const TermsPage = lazy(() => import('@/features/landing/pages/TermsPage'));
+const PrivacyPage = lazy(() => import('@/features/landing/pages/PrivacyPage'));
 
 /**
  * /tracking/{x}: trên tên miền MyTracking (mytracking.top; chạy dev = chính localhost) x là mã khách → trang của khách,
@@ -93,6 +94,7 @@ const routes: RouteObject[] = [
   { path: '/tracking/:bills?', element: <TrackingEntry /> },
   { path: '/dieu-khoan', element: <Suspense fallback={null}><TermsPage /></Suspense> },
   { path: '/terms', element: <Navigate to="/dieu-khoan" replace /> },
+  { path: '/bao-ve-du-lieu-ca-nhan', element: <Suspense fallback={null}><PrivacyPage /></Suspense> },
   // Trang MyTracking của khách: /tracking/{mã khách}/{số bill}?ref={mã REF} (link gửi người nhận hàng, mọi tên miền).
   { path: '/tracking/:code/:bill', element: <Suspense fallback={null}><PublicMyTrackingPage /></Suspense> },
   // Trang quản trị Việt An: đăng nhập tài khoản quản trị riêng (không phải tài khoản khách).

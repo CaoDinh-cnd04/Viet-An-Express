@@ -15,9 +15,10 @@ internal static class DraftOrders
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>Dựng dòng MaVanDon chưa in từ form. Hàm thuần — có test.</summary>
-    public static LegacyOrder Build(OrderPayload p, LegacyCustomerRef customer, DateTime todayVn, int? consigneeCountryId)
+    public static LegacyOrder Build(OrderPayload p, LegacyCustomerRef customer, DateTime todayVn, int? consigneeCountryId,
+        string? consigneeCountryName = null)
     {
-        var order = LegacyOrderFactory.FromPayload(p, customer, orderNumber: 0, todayVn, consigneeCountryId);
+        var order = LegacyOrderFactory.FromPayload(p, customer, orderNumber: 0, todayVn, consigneeCountryId, consigneeCountryName);
         order.OrderNumber = null;
         // VA_Bill để NULL như hệ thống cũ (23/10/2026) — không lưu được chi nhánh; mở lại nháp mặc định TP.HCM.
         order.VaBill = null;

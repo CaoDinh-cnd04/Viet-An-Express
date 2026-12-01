@@ -143,6 +143,25 @@ export const PER_PACKAGE_INVOICE_HUBS: readonly string[] = [
   'Chuyên tuyến - Canada'
 ];
 
+/**
+ * Tiền tệ invoice bắt buộc theo hub Chuyên tuyến (23/11/2026) — tên hub bỏ phần trong ngoặc, không phân biệt hoa thường:
+ * Singapore (kể cả "Singapore (Tiết Kiệm)", "Sin (Đông Lạnh)") → SGD · Úc ("AU_AuPost", "AU_Toll…", "Australia") → AUD · EU → EUR.
+ */
+const HUB_CURRENCY_RULES: ReadonlyArray<readonly [test: RegExp, currency: string]> = [
+  [/^(singapore|sin)$/, 'SGD'],
+  [/^(au_|australia$)/, 'AUD'],
+  [/^eu$/, 'EUR']
+];
+
+/** Tiền tệ invoice bắt buộc theo hub (HUB_CURRENCY_RULES); không có quy định → null (khách chọn tự do). Hàm thuần — có test. */
+export function hubCurrency(hub: string | undefined): string | null {
+  const prefix = 'Chuyên tuyến - ';
+  const value = hub?.trim() ?? '';
+  if (!value.startsWith(prefix)) return null;
+  const base = hubBaseName(value.slice(prefix.length));
+  return HUB_CURRENCY_RULES.find(([test]) => test.test(base))?.[1] ?? null;
+}
+
 /** Hub có khai invoice riêng từng kiện không (khớp cả dạng "Hãng - *"). */
 export function isPerPackageInvoice(hub: string | undefined, rules: readonly string[] = PER_PACKAGE_INVOICE_HUBS): boolean {
   const value = hub?.trim() ?? '';

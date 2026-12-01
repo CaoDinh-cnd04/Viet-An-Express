@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import type { InvoiceItemValues } from '@/features/order-form';
 import { toggleCached, ONE_HOUR } from './cache';
@@ -27,6 +27,8 @@ export interface RecentInvoice {
   date: string;
   currency: string;
   items: SavedProduct[];
+  /** "Mã — tên khách": chỉ có khi nhân viên Việt An tìm theo mã bill / tên khách. */
+  customer?: string | null;
 }
 
 /** Biểu phí 1 tùy chọn dịch vụ — `name` khớp ADDONS.name (giá trị lưu trong đơn). */
@@ -54,12 +56,16 @@ export function useAddonFees(enabled: boolean) {
 
 const PRODUCTS_KEY = ['catalog', 'products'] as const;
 
-/** Thư viện mặt hàng: yêu thích đứng đầu, mặt hàng đã xóa không trả về. */
-export function useProductLibrary(enabled: boolean) {
+/**
+ * Thư viện mặt hàng: yêu thích đứng đầu, mặt hàng đã xóa không trả về.
+ * `query`: nhân viên Việt An làm khách mới — thư viện của nhiều khách, backend chỉ trả 30 mặt hàng, tìm theo từ khóa (20/11/2026).
+ */
+export function useProductLibrary(enabled: boolean, query = '') {
   return useQuery({
-    queryKey: PRODUCTS_KEY,
-    queryFn: () => http.get<{ data: SavedProduct[] }>('/catalog/products').then(r => r.data),
+    queryKey: [...PRODUCTS_KEY, query],
+    queryFn: () => http.get<{ data: SavedProduct[] }>('/catalog/products', query ? { q: query } : undefined).then(r => r.data),
     enabled,
+    placeholderData: keepPreviousData,
     retry: false
   });
 }
@@ -68,10 +74,10 @@ export function useProductLibrary(enabled: boolean) {
 export function useFavoriteProduct() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, isFavorite }: { id: string; isFavorite: boolean }) =>
+    mutationFn: ({ id, isFavorite }: { id: string; isFavorite: boolean; query?: string }) =>
       http.put<{ message: string }>(`/catalog/products/${encodeURIComponent(id)}/favorite`, { isFavorite }),
-    onMutate: ({ id, isFavorite }) => toggleCached<SavedProduct>(qc, PRODUCTS_KEY, id, isFavorite),
-    onError: (_e, _v, previous) => qc.setQueryData(PRODUCTS_KEY, previous),
+    onMutate: ({ id, isFavorite, query = '' }) => toggleCached<SavedProduct>(qc, [...PRODUCTS_KEY, query], id, isFavorite),
+    onError: (_e, { query = '' }, previous) => qc.setQueryData([...PRODUCTS_KEY, query], previous),
     onSettled: () => void qc.invalidateQueries({ queryKey: PRODUCTS_KEY })
   });
 }
@@ -85,12 +91,14 @@ export function useDeleteProduct() {
   });
 }
 
-export function useRecentInvoices(enabled: boolean) {
+/** @param query nhân viên Việt An tìm theo mã bill / tên khách (cả bill phần mềm cũ); trống = 20 invoice gần nhất của khách đang làm. */
+export function useRecentInvoices(enabled: boolean, query = '') {
   return useQuery({
-    queryKey: ['invoices', 'recent'],
-    queryFn: () => http.get<{ data: RecentInvoice[] }>('/invoices/recent', { limit: 20 }).then(r => r.data),
+    queryKey: ['invoices', 'recent', query],
+    queryFn: () => http.get<{ data: RecentInvoice[] }>('/invoices/recent', query ? { q: query } : { limit: 20 }).then(r => r.data),
     enabled,
-    retry: false
+    retry: false,
+    placeholderData: keepPreviousData
   });
 }
 

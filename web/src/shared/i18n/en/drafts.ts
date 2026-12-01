@@ -55,8 +55,6 @@ export const drafts: Record<string, string> = {
   'Chọn tất cả đơn chưa in': 'Select all unprinted orders',
   'Chọn đơn {name}': 'Select order {name}',
   'Đã chọn {n} đơn chưa in': '{n} unprinted orders selected',
-  'Tick chọn các đơn chưa in để in 1 lần': 'Tick unprinted orders to print them at once',
-  'In & cấp bill các đơn đã chọn': 'Issue bills & print selected',
   'Đã cấp {n} mã bill: {bills}': 'Issued {n} bills: {bills}',
   '{n} đơn chưa in được: {reason}': '{n} orders could not be printed: {reason}'
 };

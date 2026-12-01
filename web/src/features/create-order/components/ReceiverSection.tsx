@@ -8,7 +8,7 @@ import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { sanitizePhone } from '@/shared/lib/phone';
 import { euCountryCode, isEuCountry } from '@/shared/config/eu';
 import { fetchRecentReceivers, useAddressSuggestions, useCountries, usePostalSearch, useReceiverBook, useRecentReceivers, useRemoteAreas } from '../api';
-import { COUNTRIES, stateRequired } from '../constants';
+import { COUNTRIES, MYDHL_ADDRESS_CHECK_URL, stateRequired } from '../constants';
 import { RULES, defaultValues, type CreateOrderValues } from '@/features/order-form';
 import { useCombobox } from '../hooks/useCombobox';
 import { usePostalPlaceBox } from '../hooks/usePostalPlaceBox';
@@ -16,10 +16,9 @@ import { useFieldBinder } from '../hooks/useFieldBinder';
 import { splitAddressLines } from '../lib/address';
 import { remoteAreaCarriers } from '../lib/remote-area';
 import { NEW_RECEIVER_CLEARED_FIELDS, receiverFields, recentReceiverQuery, recentReceiverSubtitle, shouldOfferNewReceiver, type RecentReceiver } from '../lib/recent-receivers';
-import { addressQuery, findCountry, normalizePostal, shouldResetAddress, suggestionFields, type AddressSuggestion } from '../lib/geo';
+import { addressQuery, findCountry, normalizePostal, pickedPostalCode, shouldResetAddress, suggestionFields, type AddressSuggestion } from '../lib/geo';
 import { AddressPickerDialog } from './AddressPickerDialog';
 import { SectionTitle } from './SectionTitle';
-import { COUNTRY_INPUT_ID } from './ServiceSection';
 import { SuggestionList } from './SuggestionList';
 import styles from './form.module.css';
 
@@ -75,7 +74,8 @@ export function ReceiverSection() {
   const pickedPostal = useRef<string | null>(null);
   const postalBox = usePostalPlaceBox(postal.data, o => {
     const opts = { shouldDirty: true, shouldValidate: true } as const;
-    setValue('receiver.postal', o.postalCode, opts);
+    // Anh / Canada: nguồn chỉ có phần đầu ("SW1A") — đã gõ đủ "SW1A 1AA" thì giữ mã đầy đủ, chỉ điền thành phố.
+    setValue('receiver.postal', pickedPostalCode(getValues('receiver.postal'), o.postalCode), opts);
     setValue('receiver.city', o.city, opts);
   });
 
@@ -91,7 +91,7 @@ export function ReceiverSection() {
 
   // ---------- Khách đổi sang nước khác → xoá mã bưu chính, thành phố, tỉnh / bang của nước cũ ----------
   /**
-   * Nước nhận ra gần nhất. Ô Nước đến nằm ở khung Hàng & dịch vụ (ServiceSection) nên theo dõi giá trị thay vì sự kiện gõ.
+   * Nước nhận ra gần nhất.
    * Điền sẵn bằng code (sổ địa chỉ, mở nháp, copy đơn) đặt trước giá trị này → không bị xoá nhầm địa chỉ vừa điền.
    */
   // Khách đổi sang nước khác → xoá mã bưu chính / thành phố / tỉnh của nước cũ. CHỈ khi chính khách gõ / chọn ô Nước đến
@@ -119,7 +119,7 @@ export function ReceiverSection() {
   }, [watch, countryList, setValue, clearErrors]);
 
   const postalHint = country && postalQuery && !postal.isFetching && postal.data?.length === 0
-    ? 'Không tìm thấy mã này — vui lòng tự nhập thành phố, tỉnh / bang'
+    ? 'Không tìm thấy mã này — vẫn nhận mã đã nhập, vui lòng tự nhập thành phố, tỉnh / bang'
     : undefined;
 
   /** Xoá toàn bộ thông tin người nhận để nhập lại từ đầu (hỏi lại khi đã có dữ liệu). */
@@ -168,11 +168,12 @@ export function ReceiverSection() {
     <TextField
       label={label}
       required={required}
-      // Địa chỉ 1 | 2 cùng hàng (mỗi ô 30 ký tự), địa chỉ 3 cả hàng
-      wide={name === 'addr3'}
+      // Địa chỉ 1 cả hàng (gợi ý địa chỉ), địa chỉ 2 | 3 cùng hàng (26/11/2026 — trước 1 | 2 cùng hàng, 3 cả hàng)
+      wide={name === 'addr1'}
       // Địa chỉ 3 nhận phần dồn xuống từ địa chỉ 1 / 2: giới hạn theo cột database (250), không hiện bộ đếm.
       maxLength={name === 'addr3' ? RULES.receiverAddress3Max : undefined}
-      aside={name === 'addr3' ? undefined : `${value.length}/${MAX}`}
+      // Bộ đếm chỉ hiện khi gần hết (26/11/2026 — trước luôn hiện "0/30")
+      aside={name === 'addr3' || value.length < MAX - 5 ? undefined : `${value.length}/${MAX}`}
       {...extra?.input}
       {...bind(`receiver.${name}`, { onChange: () => { onAddressInput(name); extra?.onChange?.(); }, onBlur: extra?.onBlur })}
     />
@@ -181,7 +182,7 @@ export function ReceiverSection() {
   // ---------- Gợi ý địa chỉ (Geoapify) khi khách gõ Địa chỉ 1 → điền địa chỉ; thành phố, tỉnh / bang, mã bưu chính chỉ điền ô trống ----------
   const [addrQuery, setAddrQuery] = useState<string | null>(null);
   const scheduleAddr = useDebouncedCallback((value: string | null) => setAddrQuery(value), 350);
-  const addressSuggestions = useAddressSuggestions(countryCode, addrQuery);
+  const addressSuggestions = useAddressSuggestions(countryCode, addrQuery, postalText.trim());
   const addrBox = useCombobox(addrQuery ? addressSuggestions.data ?? [] : [], (s: AddressSuggestion) => {
     scheduleAddr.cancel();
     const opts = { shouldDirty: true, shouldValidate: true } as const;
@@ -238,7 +239,7 @@ export function ReceiverSection() {
 
   return (
     <Card accent
-      title={<SectionTitle plain icon="mapPin" title="Thông tin người nhận" />}
+      title={<SectionTitle icon="mapPin" title="Người nhận" />}
       className={cx(styles.fill, styles.cleanCard)}
       actions={
         <div className={styles.cardActions} data-tour="create-address-book">
@@ -249,11 +250,15 @@ export function ReceiverSection() {
         </div>
       }
     >
-      {/* 2 phần: 01 liên hệ (tên công ty → liên hệ → tax / email → IOSS / EORI nếu nước EU) · 02 địa chỉ (nước / mã bưu chính / thành phố / tỉnh → địa chỉ). */}
-      <p className={styles.partTitle}>01 <span>/</span> {t('Thông tin liên hệ')}</p>
+      {/* 23/11/2026: Nước đến đầu khung · liên hệ (tên công ty | liên hệ · điện thoại | email · Tax ID, nước EU thêm IOSS | EORI
+          cùng hàng) · địa chỉ (địa chỉ 1 | 2 · 3 → mã bưu chính | thành phố | tỉnh cùng hàng). 26/11/2026 bỏ số "01 /", "02 /". */}
       <FormGrid>
-        {/* Tên công ty cả hàng · Người liên hệ | Điện thoại · Email | Tax ID */}
-        <div className={styles.suggestWrap}>
+        {/* Nước đến chỉ nhập ở đây (23/11/2026 bỏ ô ở khung Hàng & dịch vụ) — Dịch vụ / Hub lọc theo nước này */}
+        <TextField label="Nước đến" required list="va-countries" autoComplete="country-name" placeholder="Chọn nước" {...bind('receiver.country')} />
+      </FormGrid>
+      <hr className={styles.partDivider} />
+      <FormGrid>
+        <div className={styles.suggestCell}>
           <TextField
             label="Tên công ty"
             required
@@ -278,34 +283,27 @@ export function ReceiverSection() {
           )}
         </div>
         <TextField label="Người liên hệ" required {...bind('receiver.contact')} />
-        <TextField label="Điện thoại" required type="tel" prefix={dialCode || undefined} {...bind('receiver.tel', { onChange: e => { const clean = sanitizePhone(e.target.value); if (clean !== e.target.value) setValue('receiver.tel', clean, { shouldDirty: true }); } })} />
-        <TextField label="Email" type="email" {...bind('receiver.email')} />
-        <TextField label="Tax ID" {...bind('receiver.taxId')} />
-        {showEuTaxFields && (
-          <>
+      </FormGrid>
+      <div className={styles.rowGap}>
+        {/* Điện thoại | Email | Tax ID cùng 1 hàng (26/11/2026 — trước Tax ID nằm riêng, trống nửa hàng) */}
+        <FormGrid columns={3}>
+          <TextField label="Điện thoại" required type="tel" prefix={dialCode || undefined} {...bind('receiver.tel', { onChange: e => { const clean = sanitizePhone(e.target.value); if (clean !== e.target.value) setValue('receiver.tel', clean, { shouldDirty: true }); } })} />
+          <TextField label="Email" type="email" {...bind('receiver.email')} />
+          <TextField label="Tax ID" {...bind('receiver.taxId')} />
+        </FormGrid>
+      </div>
+      {/* Nước EU: IOSS | EORI hàng dưới */}
+      {showEuTaxFields && (
+        <div className={styles.rowGap}>
+          <FormGrid>
             <TextField label="IOSS No" placeholder="IM1234567890" {...bind('receiver.iossNo', { onBlur: () => void trigger('receiver.iossNo') })} />
             <TextField label="EORI No" placeholder="DE123456789012345" {...bind('receiver.eoriNo', { onBlur: () => void trigger('receiver.eoriNo') })} />
-          </>
-        )}
-      </FormGrid>
+          </FormGrid>
+        </div>
+      )}
       <hr className={styles.partDivider} />
-      <p className={styles.partTitle}>02 <span>/</span> {t('Địa chỉ nhận hàng')}</p>
       <FormGrid>
-        {/* Nước đến chọn ở khung Hàng & dịch vụ (trước Dịch vụ / Hub) — ở đây chỉ hiện để khách thấy */}
-        <div className={styles.countryReadonly}>
-          <span className={styles.countryReadonlyLabel}>{t('Nước đến')}</span>
-          <div className={styles.countryReadonlyBox}>
-            {countryText.trim() ? <strong>{countryText}</strong> : <span>{t('Chưa chọn — chọn ở khung Hàng & dịch vụ')}</span>}
-            <button type="button" onClick={() => document.getElementById(COUNTRY_INPUT_ID)?.focus()}>{t('Đổi')}</button>
-          </div>
-        </div>
-        <div className={styles.suggestCell}>
-          <TextField label="Mã bưu chính" hint={postalHint} {...postalBox.inputProps} {...bind('receiver.postal', { onChange: postalBox.onType, onBlur: postalBox.onBlur })} />
-          {postalBox.list}
-        </div>
-        <TextField label="Thành phố" required {...bind('receiver.city')} />
-        <TextField label="Tỉnh / bang" required={stateRequired(countryText, countryCode)} {...bind('receiver.state')} />
-        <div className={styles.suggestCell}>
+        <div className={cx(styles.suggestCell, styles.wideCell)}>
           {addressField('addr1', 'Địa chỉ 1', addr1, true, addr1Extra)}
           {addrBox.visible.length > 0 && (
             <SuggestionList
@@ -321,6 +319,21 @@ export function ReceiverSection() {
         {addressField('addr2', 'Địa chỉ 2', addr2, true)}
         {addressField('addr3', 'Địa chỉ 3', addr3, false)}
       </FormGrid>
+      <div className={styles.rowGap}>
+        <FormGrid columns={3}>
+          <div className={styles.suggestCell}>
+            <TextField label="Mã bưu chính" hint={postalHint} {...postalBox.inputProps} {...bind('receiver.postal', { onChange: postalBox.onType, onBlur: postalBox.onBlur })} />
+            {postalBox.list}
+          </div>
+          <TextField label="Thành phố" required {...bind('receiver.city')} />
+          <TextField label="Tỉnh / bang" required={stateRequired(countryText, countryCode)} {...bind('receiver.state')} />
+        </FormGrid>
+      </div>
+      {/* Gợi ý mã / địa chỉ lấy từ GeoNames, Geoapify — có thể khác dữ liệu hãng; sai địa chỉ hãng thu phí chỉnh sửa */}
+      <p className={styles.addressCheck}>
+        {t('Chưa chắc mã bưu chính, thành phố, địa chỉ đúng với hãng?')}{' '}
+        <a href={MYDHL_ADDRESS_CHECK_URL} target="_blank" rel="noopener noreferrer">{t('Kiểm tra lại trên MyDHL')}</a>
+      </p>
       <datalist id="va-countries">
         {countryList.map(c => <option key={c.code} value={c.name} />)}
       </datalist>

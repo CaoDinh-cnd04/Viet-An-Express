@@ -1,4 +1,5 @@
 /** API công khai của feature — feature khác chỉ import từ đây. */
-export { TermsDialog, TermsDocumentView, TERMS } from './components/TermsDialog';
+export { PRIVACY, TermsDialog, TermsDocumentView, TERMS } from './components/TermsDialog';
+export { PRIVACY_PATH } from './constants';
 export { TermsFullView } from './components/TermsFullView';
-export { termsEffectiveDate, termsVersion } from './lib/parse-terms';
+export { termsEffectiveDate, termsVersion, type TermsDocument } from './lib/parse-terms';

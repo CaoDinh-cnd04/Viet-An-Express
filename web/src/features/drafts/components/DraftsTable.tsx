@@ -1,18 +1,20 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useI18n } from '@/shared/i18n';
 import { Button, DataTable, Icon, LinkButton, StatusPill, type Column } from '@/shared/ui';
 import { useDeleteDraft, useDrafts, type Draft } from '../api';
 import { TermsDialog } from '@/features/terms';
 import { useIssueAndPrint } from '../hooks/useIssueAndPrint';
 import { issueDocs, issueDocsMany, type IssueDoc } from '../lib/issue-docs';
+import { isFreshDraft } from '../lib/fresh-drafts';
 import styles from '../pages/DraftsPage.module.css';
-import { DraftDetailModal } from './DraftDetailModal';
+import { DraftDetailModal, scrollToTop } from './DraftDetailModal';
 
 /**
  * Bảng đơn nháp & chưa in: bấm vào dòng (hoặc Xem) để xem chi tiết · Sửa · Copy (tạo đơn mới từ nháp) · In & cấp bill (mở bản in A4) · Xóa.
  * Tick chọn nhiều đơn chưa in rồi "In & cấp bill" 1 lần (19/11/2026). Dùng ở trang Đơn nháp và dưới form tạo đơn 1 trang.
+ * `title` (23/11/2026, dưới form tạo đơn): tiêu đề nằm cùng hàng với nút in nhiều đơn — 1 hàng thay vì 2.
  */
-export function DraftsTable({ limit }: { limit?: number }) {
+export function DraftsTable({ limit, title }: { limit?: number; title?: ReactNode }) {
   const { data = [], isLoading, isError, refetch } = useDrafts();
   const print = useIssueAndPrint();
   const remove = useDeleteDraft();
@@ -52,6 +54,7 @@ export function DraftsTable({ limit }: { limit?: number }) {
       render: d => (
         <>
           <span className={styles.strong}>{t(d.cnee || '—')}</span>
+          {isFreshDraft(d.id) && <> <StatusPill tone="success">{t('Mới')}</StatusPill></>}
           {d.createdByVietAn && <> <StatusPill tone="brand">{t('Việt An tạo giúp')}</StatusPill></>}
         </>
       )
@@ -71,8 +74,8 @@ export function DraftsTable({ limit }: { limit?: number }) {
         return (
           <div className={styles.actions}>
             <Button size="sm" onClick={() => setViewing(d)}>{t('Xem')}</Button>
-            <LinkButton size="sm" to={`/orders/new?draft=${encodeURIComponent(d.id)}`}>{t(ready ? 'Sửa' : 'Tiếp tục')}</LinkButton>
-            <LinkButton size="sm" to={`/orders/new?copyDraft=${encodeURIComponent(d.id)}`} title={t('Tạo đơn mới chép từ đơn này')}>{t('Copy')}</LinkButton>
+            <LinkButton size="sm" to={`/orders/new?draft=${encodeURIComponent(d.id)}`} onClick={scrollToTop}>{t(ready ? 'Sửa' : 'Tiếp tục')}</LinkButton>
+            <LinkButton size="sm" to={`/orders/new?copyDraft=${encodeURIComponent(d.id)}`} onClick={scrollToTop} title={t('Tạo đơn mới chép từ đơn này')}>{t('Copy')}</LinkButton>
             <Button size="sm" variant="primary" onClick={() => setTerms({ ids: [d.id], docs: issueDocs(d.payload) })} disabled={!ready || printing || print.pendingMany} title={t(ready ? 'Cấp mã bill và in vận đơn A4, invoice, nhãn A6' : 'Hoàn thiện đơn trước khi in')}>
               {t(printing ? 'Đang in…' : 'In & cấp bill')}
             </Button>
@@ -87,13 +90,16 @@ export function DraftsTable({ limit }: { limit?: number }) {
 
   return (
     <>
-      {readyRows.length > 1 && (
+      {(readyRows.length > 1 || title) && (
         <div className={styles.bulk}>
-          <span className={styles.muted}>{selected.length ? t('Đã chọn {n} đơn chưa in', { n: selected.length }) : t('Tick chọn các đơn chưa in để in 1 lần')}</span>
-          <Button size="sm" variant="primary" disabled={!selected.length || print.isPending}
+          <span className={styles.bulkLead}>
+            {title}
+            <span className={styles.muted}>{selected.length > 0 && t('Đã chọn {n} đơn chưa in', { n: selected.length })}</span>
+          </span>
+          {readyRows.length > 1 && <Button size="sm" variant="primary" disabled={!selected.length || print.isPending}
             onClick={() => setTerms({ ids: selected.map(d => d.id), docs: issueDocsMany(selected.map(d => d.payload)), onDone: () => setPicked(new Set()) })}>
-            {t(print.pendingMany ? 'Đang in…' : 'In & cấp bill các đơn đã chọn')}
-          </Button>
+            {t(print.pendingMany ? 'Đang in…' : 'In & cấp bill')}
+          </Button>}
         </div>
       )}
       <DataTable
@@ -101,6 +107,8 @@ export function DraftsTable({ limit }: { limit?: number }) {
         columns={columns}
         rows={rows}
         rowKey={d => d.id}
+        // Đơn vừa lưu (form / Excel, 23/11/2026): dòng sáng lên rồi nhạt dần để khách dễ thấy.
+        rowClassName={d => (isFreshDraft(d.id) ? styles.rowNew : undefined)}
         loading={isLoading}
         minWidth={1080}
         onRowClick={setViewing}

@@ -198,3 +198,10 @@
   color: var(--color-text-muted);
   text-align: center;
 }
+
+/* Thư viện của các khách (nhân viên Việt An làm khách mới, 20/11/2026) */
+.sharedHint {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}

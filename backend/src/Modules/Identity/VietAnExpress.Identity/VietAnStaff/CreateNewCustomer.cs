@@ -8,8 +8,8 @@ namespace VietAnExpress.Identity.VietAnStaff;
 
 /// <summary>
 /// Nút "Tạo khách mới" (khách lần đầu gửi, chưa có hồ sơ): tạo dòng dbo.TCustomer tạm đánh dấu khách mới
-/// (CustomerSource "Portal - Khách mới", Staff_ID = nhân viên đang làm) rồi cấp phiên làm thay khách đó như "Chọn khách".
-/// Người gửi trên form tạo đơn để trống, sửa được; lưu nháp / in thì ghi vào hồ sơ khách (SaveDraft → FillNewCustomerAsync).
+/// (chưa có mã khách, Staff_ID = nhân viên đang làm) rồi cấp phiên làm thay khách đó như "Chọn khách".
+/// Người gửi trên form tạo đơn để trống, sửa được; in bill thì ghi tên + SĐT vào hồ sơ khách (FillNewCustomerAsync).
 /// </summary>
 internal sealed record CreateNewCustomerCommand(string? RefreshToken) : IRequest<Result<AuthSession>>;
 

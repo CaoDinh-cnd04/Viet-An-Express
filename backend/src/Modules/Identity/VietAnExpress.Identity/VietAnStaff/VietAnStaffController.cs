@@ -62,8 +62,15 @@ internal sealed class VietAnStaffController(IOptions<JwtOptions> jwt) : ApiContr
     [HttpGet("customers")]
     [HasPermission(IdentityPermissions.ActForCustomer)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<ActableCustomerDto>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Customers([FromQuery] string? q, CancellationToken ct) =>
-        FromResult(await Sender.Send(new ListActableCustomersQuery(q), ct));
+    public async Task<IActionResult> Customers([FromQuery] string? q, [FromQuery] bool all, CancellationToken ct) =>
+        FromResult(await Sender.Send(new ListActableCustomersQuery(q, all), ct));
+
+    /// <summary>Khách mới: số điện thoại người gửi đã có ở khách nào (null = chưa có) — form báo ngay dưới ô Điện thoại.</summary>
+    [HttpGet("customers/duplicate")]
+    [HasPermission(IdentityPermissions.ActForCustomer)]
+    [ProducesResponseType<ApiResponse<ActableCustomerDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DuplicateCustomer([FromQuery] string? phone, CancellationToken ct) =>
+        FromResult(await Sender.Send(new FindDuplicateCustomerQuery(phone), ct));
 
     /// <summary>Chọn / đổi khách → cookie phiên mới gắn khách đó.</summary>
     [HttpPost("act-as")]

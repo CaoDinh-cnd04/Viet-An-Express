@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VietAnExpress.Customers.Contracts;
@@ -25,11 +25,13 @@ internal sealed class PrintDraftHandler(
         var customerId = await access.Apply(db.Drafts(), scope).Where(o => o.Id == cmd.Id).Select(o => new { o.CustomerId }).FirstOrDefaultAsync(ct);
         if (customerId is null) return OrderErrors.DraftNotFound;
         // Khách mới CS / quản trị tạo, chưa gán NV kinh doanh → bill sẽ in tên CS ở mục NV kinh doanh: bắt gán trước (19/11/2026).
-        if (customerId.CustomerId is { } cid && (await customers.GetByIdAsync(cid, ct))?.SalesPending == true) return OrderErrors.SalesNotAssigned;
-        var countries = await geo.GetCountriesAsync(ct);
-        var today = VietnamTime.ToVietnam(clock.GetUtcNow()).Date;
+        var owner = customerId.CustomerId is { } cid ? await customers.GetByIdAsync(cid, ct) : null;
+        if (owner?.SalesPending == true) return OrderErrors.SalesNotAssigned;
+        var legacyCountries = await LegacyCountryLookup.LoadAsync(db, ct);
+        var today =VietnamTime.ToVietnam(clock.GetUtcNow()).Date;
 
         long number = 0;
+        OrderPayload? printed = null;
         string? code = null;
         Error? failure = null;
         await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
@@ -57,6 +59,13 @@ internal sealed class PrintDraftHandler(
                 failure = Error.BusinessRule("DRAFT_NOT_READY", $"Đơn còn thiếu: {string.Join(", ", missing)} — mở đơn, hoàn tất rồi bấm In");
                 return;
             }
+            // Khách mới trùng số điện thoại khách đã có → không cấp bill. Hồ sơ khách mới chỉ ghi người gửi khi in (23/11/2026)
+            // nên so theo điện thoại người gửi trên đơn, không theo hồ sơ.
+            if (owner is { IsNew: true } && await access.ExistingCustomerAsync(owner.Id, true, payload.Shipper.Tel, ct) is { } exists)
+            {
+                failure = exists;
+                return;
+            }
             var taxValidation = new ReceiverTaxValidator().Validate(payload.Receiver);
             if (!taxValidation.IsValid)
             {
@@ -65,7 +74,11 @@ internal sealed class PrintDraftHandler(
             }
 
             // VSVX (bảng tĩnh, có cache) ghi vào đơn như hệ thống cũ.
-            var countryCode = RemoteAreaColumns.CountryCode(payload, countries);
+            // Tên nước lưu theo dbo.Countries ("Korea, South", 20/11/2026) không khớp danh sách nước quốc tế → lấy mã theo ConsigneeCountryID.
+            // Mã nước: theo đơn → theo dbo.Countries (ConsigneeCountryID) → cuối cùng mới tải danh sách nước quốc tế (mạng ngoài, chậm — 23/11/2026).
+            var countryCode = RemoteAreaColumns.CountryCode(payload, []) is { Length: > 0 } byCode ? byCode
+                : LegacyCountryLookup.CodeOf(legacyCountries, order.ConsigneeCountryId, order.ConsigneeCountry)
+                  ?? RemoteAreaColumns.CountryCode(payload, await geo.GetCountriesAsync(ct));
             var remote = await remoteAreas.FindAsync(countryCode, payload.Receiver.Postal, payload.Receiver.City, ct);
 
             // Cấp số trong transaction: khóa dãy số tới khi commit (không trùng giữa các lần in trên portal).
@@ -78,10 +91,13 @@ internal sealed class PrintDraftHandler(
             access.StampModifier(order);
             RemoteAreaColumns.Apply(order, remote);
             code = LegacyOrderView.BillOf(order);
+            printed = payload;
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         });
         if (failure is not null) return failure;
+        // Khách mới: in bill mới ghi người gửi vào hồ sơ TCustomer (23/11/2026 — trước ghi từ lúc lưu nháp, nháp chưa tính là khách mới).
+        if (owner is { IsNew: true } && printed is not null) await access.FillNewCustomerAsync(owner.Id, printed, ct);
         // Hệ thống cũ chèn trùng số ngay sau khi commit → cấp số khác trước khi khách nhận bill.
         if ((await numbers.ReissueTakenAsync([cmd.Id], ct)).TryGetValue(cmd.Id, out var reissued)) code = reissued;
         var bill = code ?? number.ToString(CultureInfo.InvariantCulture);

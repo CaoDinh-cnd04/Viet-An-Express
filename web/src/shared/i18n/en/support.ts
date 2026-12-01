@@ -76,7 +76,6 @@ export const support: Record<string, string> = {
   // Không còn trao đổi qua lại; sửa thông tin người gửi là yêu cầu hỗ trợ
   'Cập nhật {date}: {status}': 'Updated {date}: {status}',
   'Sửa thông tin người gửi': 'Update sender details',
-  'Sửa hồ sơ người gửi': 'Update sender profile',
   'Không tải được đơn gốc để copy': 'Could not load the original order to copy',
   'Không có yêu cầu': 'No requests',
 
@@ -103,8 +102,6 @@ export const support: Record<string, string> = {
   'Tốt': 'Good',
   'Rất tốt': 'Very good',
   'Điều bạn thích, điều cần cải thiện…': 'What you like, what to improve…',
-  'SĐT hoặc email để CS liên hệ': 'Phone or email for CS to contact you',
-  'Nhập SĐT hoặc email để CS liên hệ': 'Enter a phone or email for CS to contact you',
   'Viết góp ý của bạn': 'Write your feedback',
   'Viết nội dung cần hỗ trợ': 'Describe what you need help with',
   'Cần xử lý gấp': 'Urgent',
@@ -129,7 +126,6 @@ export const support: Record<string, string> = {
   'Góp ý nâng cấp': 'Improvement suggestion',
 
   // — Hỗ trợ & góp ý: giao diện bảng + form (28/10/2026) —
-  '(đổi)': '(change)',
   'Bạn gửi yêu cầu': 'You sent the request',
   'Chọn tệp…': 'Choose file…',
   'Gửi yêu cầu cho CS Việt An': 'Send a request to Viet An CS',
@@ -157,7 +153,6 @@ export const support: Record<string, string> = {
   'Không có câu hỏi phù hợp.': 'No matching questions.',
   'Chưa tìm thấy câu trả lời bạn cần?': 'Didn\'t find what you need?',
   'Gửi yêu cầu cho CS': 'Send a request to CS',
-  'Có thể câu trả lời đã có ở đây': 'Your answer may already be here',
   'Chờ bạn': 'Waiting for you',
   'Lịch sử trao đổi': 'Conversation',
   'Mới nhất': 'Newest',
@@ -226,5 +221,11 @@ export const support: Record<string, string> = {
   'Anh/chị gửi giúp em ảnh kiện hàng và ảnh bill lúc giao ạ.': 'Please send us photos of the package and the bill at delivery.',
   'Em đã cập nhật thông tin theo yêu cầu, anh/chị kiểm tra lại giúp em ạ.': 'We have updated the details as requested — please check them again.',
   'Khách: ': 'Customer: ',
-  'K': 'C'
+  'K': 'C',
+  'vận đơn': 'shipment',
+  'Vd: tạo trùng đơn, khách hủy gửi, sai thông tin cần tạo lại…': 'E.g. duplicate order, shipment cancelled, wrong details to re-create…',
+  'Nhập lý do xóa đơn': 'Enter the reason for deleting the order',
+  'Gửi yêu cầu xóa': 'Send delete request',
+  'Yêu cầu xóa đơn {bill}': 'Request to delete order {bill}',
+  'CS xem lý do rồi xóa đơn, trả lời trong yêu cầu ở trang Hỗ trợ & góp ý.': 'CS reviews the reason, deletes the order and replies in the request on the Support & feedback page.',
 };

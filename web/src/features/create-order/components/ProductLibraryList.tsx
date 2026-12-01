@@ -10,6 +10,11 @@ import styles from './ProductLibraryList.module.css';
 interface ProductLibraryListProps {
   products: readonly SavedProduct[];
   onPick: (p: SavedProduct) => void;
+  /**
+   * Thư viện của nhiều khách (nhân viên Việt An làm khách mới, 20/11/2026): ô tìm gửi lên máy chủ (backend trả ≤ 30 mặt hàng),
+   * không có nút xóa (xóa là ẩn khỏi thư viện của 1 khách).
+   */
+  shared?: { query: string; onQuery: (q: string) => void };
 }
 
 type Tab = 'all' | 'favorite';
@@ -19,20 +24,23 @@ type Tab = 'all' | 'favorite';
  * và xóa khỏi thư viện (chỉ ẩn — đơn cũ giữ nguyên). Lưu trong dbo.MatHangKhachHang.
  * Bấm vào dòng để thêm mặt hàng vào invoice.
  */
-export function ProductLibraryList({ products, onPick }: ProductLibraryListProps) {
+export function ProductLibraryList({ products, onPick, shared }: ProductLibraryListProps) {
   const { t } = useI18n();
   const toast = useToast();
   const favorite = useFavoriteProduct();
   const remove = useDeleteProduct();
   const [tab, setTab] = useState<Tab>('all');
-  const [query, setQuery] = useState('');
+  const [localQuery, setLocalQuery] = useState('');
+  const query = shared ? shared.query : localQuery;
+  const setQuery = shared ? shared.onQuery : setLocalQuery;
   const favorites = products.filter(p => p.isFavorite).length;
-  const shown = filterProducts(products, query, tab === 'favorite');
+  // Thư viện nhiều khách: máy chủ đã lọc theo từ khóa, chỉ lọc tab Yêu thích ở đây.
+  const shown = filterProducts(products, shared ? '' : query, tab === 'favorite');
 
   const fail = (e: unknown) => toast.show(getErrorMessage(e), 'error');
 
   const toggleStar = (p: SavedProduct) => {
-    if (p.id) favorite.mutate({ id: p.id, isFavorite: !p.isFavorite }, { onError: fail });
+    if (p.id) favorite.mutate({ id: p.id, isFavorite: !p.isFavorite, query: shared?.query }, { onError: fail });
   };
 
   const del = (p: SavedProduct) => {
@@ -57,6 +65,9 @@ export function ProductLibraryList({ products, onPick }: ProductLibraryListProps
           <input placeholder={t('Tìm tên hàng, mã HS…')} aria-label={t('Tìm mặt hàng')} value={query} onChange={e => setQuery(e.target.value)} />
         </label>
       </div>
+      {shared && (
+        <p className={styles.sharedHint}>{t('Mặt hàng đã khai của các khách — hiện tối đa 30 mặt hàng gần nhất, gõ tên hàng hoặc mã HS để tìm thêm.')}</p>
+      )}
 
       {!shown.length ? (
         <p className={styles.empty}>
@@ -93,16 +104,18 @@ export function ProductLibraryList({ products, onPick }: ProductLibraryListProps
                   <Icon name="plus" size={14} /> {t('Thêm')}
                 </span>
               </button>
-              <button
-                type="button"
-                className={cx(styles.icon, styles.delete)}
-                disabled={remove.isPending || !p.id}
-                aria-label={t('Xóa {name} khỏi thư viện', { name: p.descEn || p.descVi })}
-                title={t('Xóa khỏi thư viện')}
-                onClick={() => del(p)}
-              >
-                <Icon name="trash" size={15} />
-              </button>
+              {!shared && (
+                <button
+                  type="button"
+                  className={cx(styles.icon, styles.delete)}
+                  disabled={remove.isPending || !p.id}
+                  aria-label={t('Xóa {name} khỏi thư viện', { name: p.descEn || p.descVi })}
+                  title={t('Xóa khỏi thư viện')}
+                  onClick={() => del(p)}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+              )}
             </li>
           ))}
         </ul>

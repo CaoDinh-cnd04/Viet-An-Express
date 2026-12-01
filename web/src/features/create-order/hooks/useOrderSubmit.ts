@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FieldErrors, UseFormReturn } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { useToast } from '@/shared/ui';
-import { onBeforeIdleLogout, useSession } from '@/features/auth';
+import { useSession } from '@/features/auth';
 import { useIssueAndPrint, useSaveDraft, useUpdateDraft } from '@/features/drafts';
-import { buildDraftPayload, DUTY_TERMS_ENABLED, summarizePackages, toNumber, type CreateOrderValues } from '@/features/order-form';
+import { buildDraftPayload, defaultValues, DUTY_TERMS_ENABLED, summarizePackages, toNumber, type CreateOrderValues } from '@/features/order-form';
 import { useQuote, type ServiceQuote } from '@/features/pricing';
 import { evaluatePackages, type PackageWarning } from '../lib/carrier-limits';
 import { listFormErrors } from '../lib/form-errors';
@@ -19,7 +19,6 @@ interface Options {
   form: UseFormReturn<CreateOrderValues>;
   draftId: Prefill['draftId'];
   finishAutosave: Prefill['finishAutosave'];
-  retainDraft: Prefill['retainDraft'];
 }
 
 /**
@@ -27,7 +26,7 @@ interface Options {
  * Lưu nháp → "Đơn nháp & chưa in". Tạo đơn: kiểm tra form → chặn kiện hãng không nhận → hỏi xác nhận phụ phí / cảnh báo →
  * hỏi Điều khoản dịch vụ → đồng ý: lưu + cấp bill + in; Hủy / đóng: quay lại form, không lưu. Tự đăng xuất: lưu nháp trước.
  */
-export function useOrderSubmit({ form, draftId, finishAutosave, retainDraft }: Options) {
+export function useOrderSubmit({ form, draftId, finishAutosave }: Options) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const toast = useToast();
@@ -47,14 +46,15 @@ export function useOrderSubmit({ form, draftId, finishAutosave, retainDraft }: O
     if (persisting.current) return;
     persisting.current = true;
     const payload = buildDraftPayload(values, status);
-    const onSuccess = (saved: { id: string }) => {
-      finishAutosave(status === 'ready' ? undefined : { keepEditing: values });
+    // Lưu nháp (27/11/2026): nháp nằm ở "Đơn nháp & chưa in", form về trống (giữ người gửi) để tạo tiếp bill khác.
+    const onSuccess = () => {
+      finishAutosave(status === 'ready' ? undefined : { startNew: { ...defaultValues(), shipper: values.shipper } });
       setConfirm(null);
-      toast.show(status === 'ready' ? 'Đã tạo đơn. Bấm "In & cấp bill" để cấp mã bill và in vận đơn A4, invoice, nhãn A6.' : 'Đã lưu nháp.', 'success');
+      toast.show(status === 'ready' ? 'Đã tạo đơn. Bấm "In & cấp bill" để cấp mã bill và in vận đơn A4, invoice, nhãn A6.' : 'Đã lưu nháp — mở lại ở bảng Đơn nháp. Form đã làm mới để tạo đơn tiếp.', 'success');
       if (status === 'ready') navigate('/drafts');
       else {
-        retainDraft(saved.id);
-        navigate(`${pathname}?draft=${encodeURIComponent(saved.id)}`, { replace: true });
+        navigate(pathname, { replace: true });
+        window.scrollTo({ top: 0 });
       }
     };
     const onError = (e: unknown) => toast.show(getErrorMessage(e, 'Không lưu được đơn, vui lòng thử lại'), 'error');
@@ -148,18 +148,6 @@ export function useOrderSubmit({ form, draftId, finishAutosave, retainDraft }: O
     toast.show(list.length ? `${t('Còn ô chưa đúng')} — ${shown}${list.length > 3 ? ' …' : ''}` : 'Còn ô bắt buộc chưa điền — đã tô đỏ giúp bạn', 'error');
     focusFirstError();
   };
-
-  // Tự đăng xuất vì không thao tác: đơn đang làm có thay đổi chưa lưu → lưu vào nháp trước, đăng nhập lại mở trang Đơn nháp.
-  const idleSave = useRef<() => Promise<string | void>>(async () => undefined);
-  idleSave.current = async () => {
-    if (persisting.current || !form.formState.isDirty) return;
-    const draft = buildDraftPayload(form.getValues(), 'draft');
-    if (draftId) await updateDraft.mutateAsync({ id: draftId, draft });
-    else await saveDraft.mutateAsync(draft);
-    finishAutosave(undefined);
-    return '/drafts';
-  };
-  useEffect(() => onBeforeIdleLogout(() => idleSave.current()), []);
 
   return {
     submit: form.handleSubmit(onValid, onInvalid),

@@ -2,10 +2,16 @@
 export const COMPANY = {
   name: 'Việt An Express',
   legalName: 'Viet An Express International Co., Ltd',
+  /** Tên đăng ký kinh doanh, MST, giấy phép bưu chính — công khai ở chân trang giới thiệu (27/11/2026). */
+  fullName: 'Công ty TNHH Dịch vụ Giao nhận Quốc tế Việt An',
+  taxCode: '0310278855',
+  postalLicense: '74/GP-BTTTT',
   foundedYear: 2010,
   copyrightFrom: 2013,
   address: 'Số 14 Sam Sơn, phường Tân Sơn Nhất, TP. Hồ Chí Minh',
-  mapUrl: 'https://www.google.com/maps/search/?api=1&query=14+Sam+S%C6%A1n+T%C3%A2n+S%C6%A1n+Nh%E1%BA%A5t+H%E1%BB%93+Ch%C3%AD+Minh'
+  mapUrl: 'https://www.google.com/maps/search/?api=1&query=14+Sam+S%C6%A1n+T%C3%A2n+S%C6%A1n+Nh%E1%BA%A5t+H%E1%BB%93+Ch%C3%AD+Minh',
+  /** Bản đồ nhúng ở phần Liên hệ trang giới thiệu (27/11/2026) — CSP frame-src phải có https://www.google.com. */
+  mapEmbedUrl: 'https://www.google.com/maps?q=14+Sam+S%C6%A1n+T%C3%A2n+S%C6%A1n+Nh%E1%BA%A5t+H%E1%BB%93+Ch%C3%AD+Minh&output=embed'
 } as const;
 
 export interface ContactLink {

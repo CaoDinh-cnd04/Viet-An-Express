@@ -15,27 +15,6 @@
 }
 
 /* Ô gợi ý cuối cột */
-.tip {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-brand-soft);
-  border-radius: var(--radius-sm);
-  background: var(--color-brand-softer);
-  color: var(--color-brand);
-  font-size: var(--text-xs);
-}
-
-.tip b {
-  font-size: var(--text-sm);
-}
-
-.tip span {
-  color: var(--color-text-muted);
-}
-
 .tabs {
   display: flex;
   gap: 2px;
@@ -93,7 +72,7 @@
   font-size: 12px;
 }
 
-/* Tab Khai invoice: nút dọc có mô tả; Nhập từ Excel | File mẫu là nút tách đôi */
+/* Tab Khai invoice: nút dọc có mô tả (Nhập từ Excel / mẫu chuyển xuống dưới bảng Invoice, 20/11/2026) */
 .actions {
   display: flex;
   flex-direction: column;
@@ -139,36 +118,6 @@
 .action small {
   color: var(--color-text-muted);
   font-size: 11px;
-}
-
-.split {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Tải mẫu Excel: 1 dòng như các công cụ, chữ xanh */
-.splitSide {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-brand);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.splitSide {
-  text-decoration: none;
-}
-
-.splitSide:hover {
-  text-decoration: underline;
 }
 
 .results {

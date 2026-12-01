@@ -1,4 +1,4 @@
-using VietAnExpress.Shipments.Drafts;
+﻿using VietAnExpress.Shipments.Drafts;
 using VietAnExpress.Shipments.OrderData;
 using Xunit;
 
@@ -29,6 +29,14 @@ public class PrintReadinessTests
 
     [Fact]
     public void Don_du_thong_tin_thi_in_duoc() => Assert.Empty(PrintReadiness.Missing(Full()));
+
+    [Fact]
+    public void Don_gia_invoice_bang_0_khong_in_duoc()
+    {
+        var p = Full();
+        p.Invoice.Items[0] = new() { DescEn = "Watch strap", DescVi = "Dây đồng hồ", Qty = "1", Unit = "PCS", Price = "0" };
+        Assert.NotEmpty(PrintReadiness.Missing(p));
+    }
 
     [Theory]
     [InlineData("United States", "")]
@@ -66,7 +74,7 @@ public class PrintReadinessTests
 
         Assert.Equal(
             ["Người liên hệ (người nhận)", "Điện thoại người nhận", "Thành phố", "Địa chỉ 2", "Mô tả hàng hóa", "Chi tiết kiện hàng",
-             "Hình thức xuất khẩu", "Dòng hàng invoice (tên EN / VN, số lượng, đơn vị, đơn giá)"],
+             "Hình thức xuất khẩu", "Dòng hàng invoice (tên EN / VN, số lượng, đơn vị, đơn giá > 0)"],
             missing);
     }
 

@@ -16,14 +16,6 @@ describe('checkImportFile', () => {
   });
 });
 
-describe('serviceHubError', () => {
-  it('không chọn dịch vụ thì không cần hub', () => expect(serviceHubError({ service: '', hub: '' })).toBeNull());
-  it('đã chọn dịch vụ thì bắt buộc hub', () => {
-    expect(serviceHubError({ service: 'DHL', hub: '' })).toMatch(/Hub/);
-    expect(serviceHubError({ service: 'DHL', hub: 'DHL - Singapore' })).toBeNull();
-  });
-});
-
 describe('buildImportForm', () => {
   const file = new File(['x'], 'a.xlsx');
   it('gửi dịch vụ + hub khi có chọn', () => {
@@ -36,6 +28,14 @@ describe('buildImportForm', () => {
     expect(f.has('service')).toBe(false);
     expect(f.has('hub')).toBe(false);
     expect(f.has('branch')).toBe(false);
+  });
+});
+
+describe('serviceHubError', () => {
+  it('chọn dịch vụ mà chưa chọn hub thì báo lỗi', () => {
+    expect(serviceHubError({ service: 'DHL', hub: '' })).toMatch(/Hub/);
+    expect(serviceHubError({ service: 'DHL', hub: 'Singapore' })).toBeNull();
+    expect(serviceHubError({ service: '', hub: '' })).toBeNull();
   });
 });
 

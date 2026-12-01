@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARRIER_HUBS, CARRIERS, carriersFor, defaultHub, hubCountries, hubLabel, hubOptions, hubsFor, stateRequired, toServiceCatalog, vaTrackingLink } from './domain';
+import { CARRIER_HUBS, CARRIERS, carriersFor, defaultHub, hubCountries, hubCurrency, hubLabel, hubOptions, hubsFor, stateRequired, toServiceCatalog, vaTrackingLink } from './domain';
 
 describe('hãng / hub', () => {
   it('đủ 8 hãng theo hệ thống cũ, giá trị hub dạng "Hãng - Hub"', () => {
@@ -102,5 +102,26 @@ describe('link VA Track', () => {
     expect(vaTrackingLink('6188712', 'https://beta.vietanexpress.com.vn')).toBe('https://beta.vietanexpress.com.vn/tracking/6188712');
     expect(vaTrackingLink(' 6188712 ', 'https://portal.test')).toBe('https://portal.test/tracking/6188712');
     expect(vaTrackingLink('{MA_BILL}', 'https://portal.test')).toBe('https://portal.test/tracking/%7BMA_BILL%7D');
+  });
+});
+
+describe('hubCurrency', () => {
+  it('Chuyên tuyến Singapore (kể cả biến thể trong ngoặc) khai invoice bằng SGD', () => {
+    expect(hubCurrency('Chuyên tuyến - Singapore')).toBe('SGD');
+    expect(hubCurrency('Chuyên tuyến - Singapore (Tiết Kiệm)')).toBe('SGD');
+    expect(hubCurrency('Chuyên tuyến - Sin (Đông Lạnh)')).toBe('SGD');
+  });
+
+  it('Chuyên tuyến Úc khai AUD, EU khai EUR', () => {
+    expect(hubCurrency('Chuyên tuyến - AU_AuPost')).toBe('AUD');
+    expect(hubCurrency('Chuyên tuyến - AU_Toll (T.Phẩm/M.Phẩm)')).toBe('AUD');
+    expect(hubCurrency('Chuyên tuyến - AU_Toll Vip (Hàng thường)')).toBe('AUD');
+    expect(hubCurrency('Chuyên tuyến - EU')).toBe('EUR');
+  });
+
+  it('hub khác không bắt tiền tệ', () => {
+    expect(hubCurrency('DHL - Singapore')).toBeNull();
+    expect(hubCurrency('Chuyên tuyến - UK')).toBeNull();
+    expect(hubCurrency(undefined)).toBeNull();
   });
 });

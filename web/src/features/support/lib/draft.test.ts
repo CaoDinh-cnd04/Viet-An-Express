@@ -37,9 +37,9 @@ describe('form gửi yêu cầu → POST /troubles', () => {
     expect(draftError({ ...g, text: ' ' })).toBe('Viết góp ý của bạn');
   });
 
-  it('thiếu vấn đề / nội dung / liên hệ', () => {
+  it('thiếu vấn đề / nội dung; liên hệ không bắt buộc', () => {
     expect(draftError(draft({ bill: ' ' }))).toBe('Viết nội dung cần hỗ trợ');
     expect(draftError(draft({ topic: '' }))).toBe('Chọn vấn đề cần hỗ trợ');
-    expect(draftError(draft({ contact: '' }))).toBe('Nhập SĐT hoặc email để CS liên hệ');
+    expect(draftError(draft({ contact: '' }))).toBeNull();
   });
 });

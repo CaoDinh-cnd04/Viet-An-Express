@@ -99,12 +99,19 @@ internal static class GeoRegistration
             c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         });
-        // Thêm dòng thành phố (Geoapify) vào gợi ý mã bưu chính ở các nước GeoNames hay trả phường / quận — GeoNames vẫn là nguồn chính.
+        // Gợi ý mã bưu chính: Geoapify gọi cùng lúc với GeoNames, gộp 2 danh sách (25/11/2026).
         services.AddHttpClient<IPostalCityProvider, GeoapifyPostalCityProvider>((sp, c) =>
         {
             var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GeoapifyOptions>>().Value;
             c.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
             c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        });
+        // Nguồn thứ ba: danh sách mã của DHL (dct.dhl.com, API trang DCT tự gọi, không key) — 25/11/2026.
+        services.AddHttpClient<Geo.DhlDct.IDhlPostalLocations, Geo.DhlDct.DhlDctPostalProvider>(c =>
+        {
+            c.BaseAddress = new Uri("https://dct.dhl.com/");
+            c.Timeout = TimeSpan.FromSeconds(6);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         });
         services.AddHttpClient<IGeoLookup, GeoLookupService>(c =>
@@ -136,13 +143,28 @@ internal static class GeoRegistration
             c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         });
-        // Hành trình hệ thống cũ: dbo.Orders + dbo.Order_Tracking (chỉ đọc), bổ sung DHL trực tiếp khi cần.
+        // Tra SPX Express Singapore (bill LINEX SIN mã "SPXSG…", 25/11/2026 — tạm nối, API công khai spx.sg; Spx:Enabled = false để tắt).
+        services.AddOptions<SpxOptions>()
+            .Bind(configuration.GetSection(SpxOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddHttpClient<ISpxTracking, SpxTrackingClient>((sp, c) =>
+        {
+            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SpxOptions>>().Value;
+            c.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
+            c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        });
+        // Hành trình hệ thống cũ: dbo.Orders + dbo.Order_Tracking (chỉ đọc), bổ sung DHL / SPX trực tiếp khi cần.
         services.AddScoped<OrderTrackingReader>();
-        services.AddScoped<IOrderTracking>(sp => new DhlOrderTracking(
-            sp.GetRequiredService<OrderTrackingReader>(), sp.GetRequiredService<IDhlTracking>(),
-            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<DhlOptions>>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped<IOrderTracking>(sp => new SpxOrderTracking(
+            new DhlOrderTracking(
+                sp.GetRequiredService<OrderTrackingReader>(), sp.GetRequiredService<IDhlTracking>(),
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<DhlOptions>>(), sp.GetRequiredService<TimeProvider>()),
+            sp.GetRequiredService<ISpxTracking>()));
         // Sổ địa chỉ: người nhận ở bill hệ thống cũ dbo.Orders (chỉ đọc).
         services.AddScoped<AddressBook.ILegacyReceivers, AddressBook.LegacyReceiversReader>();
+        services.AddScoped<Catalog.ILegacyCmsInvoices, Catalog.LegacyCmsInvoicesReader>();
         // VSVX: bảng dbo.VungXauVungXa của hệ thống cũ (dùng DbContext → scoped).
         services.AddScoped<IRemoteAreaLookup, RemoteAreaLookup>();
         // Danh mục dịch vụ → hub: dbo.TGroupBaseCode / dbo.TBaseCode của hệ thống cũ (chỉ đọc, cache 10 phút).

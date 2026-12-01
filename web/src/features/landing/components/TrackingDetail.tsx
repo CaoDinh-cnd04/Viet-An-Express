@@ -57,7 +57,7 @@ export function TrackingDetail({ result: r, actions }: { result: FoundTrackResul
           )}
           <p className={cx(styles.state, styles[`state_${status.tone}`])}>{t(status.label)}</p>
           <p className={styles.when}>
-            {[latest?.time, latest?.location].filter(Boolean).join(' · ') || (total === 0 ? t('Chưa có cập nhật hành trình') : '')}
+            {[latest?.time, latest?.location].filter(Boolean).join(' · ') || (total === 0 ? t('Chưa có cập nhật trạng thái vận đơn') : '')}
           </p>
         </div>
         <div className={styles.eta}>
@@ -100,13 +100,13 @@ export function TrackingDetail({ result: r, actions }: { result: FoundTrackResul
         </div>
       </div>
 
-      <section className={styles.history} aria-label={t('Hành trình vận đơn')}>
+      <section className={styles.history} aria-label={t('Trạng thái vận đơn')}>
         <h3 className={styles.historyTitle}>
-          {t('Hành trình')} <span className={styles.count}>{t('{n} cập nhật', { n: total })}</span>
+          {t('Trạng thái vận đơn')} <span className={styles.count}>{t('{n} cập nhật', { n: total })}</span>
         </h3>
 
         {total === 0 ? (
-          <p className={styles.empty}>{t('Chưa có cập nhật hành trình. Thông tin sẽ hiện khi hàng được xử lý tại kho.')}</p>
+          <p className={styles.empty}>{t('Chưa có cập nhật trạng thái vận đơn. Thông tin sẽ hiện khi hàng được xử lý tại kho.')}</p>
         ) : (
           <div className={styles.timeline}>
             {numberedDays.map((d, di) => (

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using VietAnExpress.Shipments.Drafts;
 using VietAnExpress.Shipments.OrderData;
 using VietAnExpress.Shipments.Shared;
@@ -132,7 +132,8 @@ internal static class LabelA6
         .head { display: grid; grid-template-columns: 22mm 1fr 31mm; gap: 1.5mm; align-items: center; padding: 1mm 1.5mm; height: 23mm; border-bottom: 1px solid #000; }
         /* Hình đầu chiếm 2 cột trái (logo + tên + liên hệ), canh trái, giữ tỉ lệ. */
         .head-img { grid-column: 1 / 3; width: 100%; height: 21mm; object-fit: contain; object-position: left center; }
-        .head-img.logo-custom { object-position: left top; }
+        /* Logo riêng của khách (shipping mark): nhỏ lại cho cân với mã vạch bên phải (23/11/2026, trước chiếm hết 2 cột, cao 21mm). */
+        .head-img.logo-custom { width: auto; max-width: 48mm; height: auto; max-height: 13mm; align-self: center; justify-self: start; }
         .awb { text-align: center; line-height: 1.1; font-family: "Times New Roman", Times, serif; }
         .awb .barcode { display: block; width: 100%; height: 8mm; }
         /* Mã bill dưới mã vạch: chữ thường, cỡ tự nhiên, căn giữa (không kéo giãn bằng mã vạch) */

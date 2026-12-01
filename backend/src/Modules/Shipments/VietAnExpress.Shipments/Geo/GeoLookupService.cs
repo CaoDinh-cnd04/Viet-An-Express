@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -20,7 +20,7 @@ internal interface IGeoLookup
     Task<IReadOnlyList<PostalSuggestion>> SearchPostalAsync(string countryCode, string prefix, CancellationToken cancellationToken);
 
     /// <summary>Gợi ý địa chỉ trong 1 nước theo chữ khách gõ. Rỗng khi chữ quá ngắn, chưa cấu hình hoặc nguồn tạm lỗi.</summary>
-    Task<IReadOnlyList<AddressSuggestion>> SuggestAddressesAsync(string countryCode, string query, CancellationToken cancellationToken);
+    Task<IReadOnlyList<AddressSuggestion>> SuggestAddressesAsync(string countryCode, string query, CancellationToken cancellationToken, string? postal = null);
 }
 
 /// <summary>
@@ -29,14 +29,15 @@ internal interface IGeoLookup
 ///   (REST Countries v3.1 đã ngừng, v5 bắt buộc API key.) Ghim phiên bản để dữ liệu không tự đổi.
 /// - Mã bưu chính: chuẩn hóa + kiểm tra đầu vào, cache, rồi hỏi <see cref="IPostalCodeProvider"/> (hiện là GeoNames);
 ///   mã đầy đủ không có dữ liệu thì thử phần đầu của mã. Có kết quả cache 7 ngày, không có cache 6 giờ, nguồn lỗi không cache.
-/// - Gợi ý mã bưu chính khi gõ: <see cref="IPostalCodeProvider.SearchAsync"/>, cache 1 ngày theo nước + chữ gõ; nước GeoNames hay trả sai cấp
-///   (<see cref="PostalExtraRules.Countries"/>) thêm 1 dòng thành phố của <see cref="IPostalCityProvider"/> (Geoapify) mỗi mã — 18/11/2026.
+/// - Gợi ý mã bưu chính khi gõ: gọi cùng lúc <see cref="IPostalCodeProvider.SearchAsync"/> (GeoNames), <see cref="IPostalCityProvider"/> (Geoapify)
+///   và <see cref="DhlDct.IDhlPostalLocations"/> (DHL dct.dhl.com), gộp bằng <see cref="PostalExtraRules.Combine"/> (thứ tự GeoNames → DHL → Geoapify)
+///   (25/11/2026), cache 1 ngày theo nước + chữ gõ (1 nguồn lỗi: 10 phút).
 /// - Gợi ý địa chỉ: <see cref="IAddressSuggestionProvider"/> (hiện là Geoapify), cache 1 ngày theo nước + chữ gõ để tiết kiệm lượt gọi.
 /// API ngoài lỗi / chậm thì trả rỗng, không làm hỏng form tạo đơn.
 /// </summary>
 internal sealed partial class GeoLookupService(
     HttpClient http, IPostalCodeProvider postalProvider, IAddressSuggestionProvider addressProvider, IPostalCityProvider cityProvider,
-    IMemoryCache cache, ILogger<GeoLookupService> logger) : IGeoLookup
+    IMemoryCache cache, ILogger<GeoLookupService> logger, DhlDct.IDhlPostalLocations? dhlPostal = null) : IGeoLookup
 {
     public const string CountriesUrl = "https://cdn.jsdelivr.net/npm/world-countries@5.1.0/countries.json";
 
@@ -56,6 +57,8 @@ internal sealed partial class GeoLookupService(
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
             logger.LogWarning(e, "Không lấy được danh sách quốc gia (world-countries)");
+            // Nhớ lỗi 5 phút: mạng ngoài chậm / lỗi thì các yêu cầu sau không phải chờ lại tới hết thời gian (23/11/2026).
+            cache.Set("geo:countries", (IReadOnlyList<CountryInfo>)[], TimeSpan.FromMinutes(5));
             return [];
         }
     }
@@ -91,60 +94,39 @@ internal sealed partial class GeoLookupService(
         var key = $"geo:postal-search:{cc}:{postal}";
         if (cache.TryGetValue(key, out IReadOnlyList<PostalSuggestion>? cached) && cached is not null) return cached;
 
-        var result = await postalProvider.SearchAsync(cc, postal, cancellationToken);
-        if (!result.Available) return [];
+        // Gọi cùng lúc 3 nguồn (25/11/2026): GeoNames + Geoapify + DHL (dct.dhl.com) tìm theo chữ đang gõ, gộp lại
+        // (PostalExtraRules.Combine) — GeoNames trước, mỗi mã thêm dòng DHL rồi dòng Geoapify chưa trùng.
+        var geoNamesTask = postalProvider.SearchAsync(cc, postal, cancellationToken);
+        var secondTask = cityProvider.SearchAsync(cc, postal, cancellationToken);
+        var dhlTask = dhlPostal?.SearchAsync(cc, postal, cancellationToken) ?? Task.FromResult(DhlDct.DhlPostalResult.Unavailable);
+        await Task.WhenAll(geoNamesTask, secondTask, dhlTask);
+        var (result, second, dhl) = (geoNamesTask.Result, secondTask.Result, dhlTask.Result);
+        if (!result.Available && !second.Available && !dhl.Available) return [];
+
         IReadOnlyList<PostalSuggestion> items = result.Items;
-        if (items.Count == 0 && await LookupPostalAsync(cc, postal, cancellationToken) is { } info)
+        if (result.Available && items.Count == 0 && await LookupPostalAsync(cc, postal, cancellationToken) is { } info)
             items = info.Places.Select(p => new PostalSuggestion(info.PostalCode, p.City, p.State, p.StateCode, p.Area)).ToList();
-        if (PostalExtraRules.Countries.Contains(cc))
-        {
-            // Thêm 1 dòng thành phố Geoapify mỗi mã (GeoNames giữ nguyên); Geoapify lỗi → chỉ GeoNames, không cache để lần sau có thêm.
-            if (await WithExtraAsync(cc, postal, items, cancellationToken) is not { } merged) return items;
-            items = merged;
-        }
-        cache.Set(key, items, TimeSpan.FromDays(1));
+        items = PostalExtraRules.Combine(cc, postal, items, second.Items, dhl.Items);
+        // 1 nguồn lỗi / hết lượt → vẫn trả nguồn còn lại; cache 10 phút để lần sau có đủ mà không gọi GeoNames liên tục (1000 lượt / giờ).
+        cache.Set(key, items, result.Available && second.Available && dhl.Available ? TimeSpan.FromDays(1) : TimeSpan.FromMinutes(10));
         return items;
     }
 
-    /// <summary>Tối đa số mã trong 1 lần gợi ý được hỏi thêm Geoapify (mỗi mã cache 30 ngày).</summary>
-    private const int MaxExtraCodes = 5;
-
-    /// <summary>
-    /// Dòng thêm của Geoapify cho các mã trong gợi ý (tối đa <see cref="MaxExtraCodes"/>); GeoNames không có mã nào mà khách đã gõ ≥ 4 ký tự
-    /// thì hỏi Geoapify đúng mã đó (CN 200040 Thượng Hải). Null khi Geoapify lỗi.
-    /// </summary>
-    private async Task<IReadOnlyList<PostalSuggestion>?> WithExtraAsync(string cc, string postal, IReadOnlyList<PostalSuggestion> items, CancellationToken ct)
-    {
-        var codes = items.Count > 0
-            ? items.Select(i => i.PostalCode).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxExtraCodes).ToList()
-            : postal.Length >= 4 ? [postal] : [];
-        if (codes.Count == 0) return items;
-        var cities = new System.Collections.Concurrent.ConcurrentDictionary<string, PostalCityResult>(StringComparer.OrdinalIgnoreCase);
-        await Parallel.ForEachAsync(codes, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
-            async (code, token) => cities[code] = await CityAsync(cc, code, token));
-        if (cities.Values.Any(c => !c.Available)) return null;
-        var extras = codes
-            .Select(code => PostalExtraRules.Extra(cc, code, cities[code].City,
-                items.Where(i => string.Equals(i.PostalCode, code, StringComparison.OrdinalIgnoreCase)).ToList()))
-            .OfType<PostalSuggestion>();
-        return PostalExtraRules.Merge(items, extras);
-    }
-
-    /// <summary>Thành phố theo mã từ nguồn thứ hai; trả lời được (kể cả không có mã) thì cache 30 ngày.</summary>
-    private async Task<PostalCityResult> CityAsync(string cc, string postal, CancellationToken ct)
-    {
-        var key = $"geo:postal-city:{cc}:{postal}";
-        if (cache.TryGetValue(key, out PostalCityResult? cached) && cached is not null) return cached;
-        var result = await cityProvider.CityAsync(cc, postal, ct);
-        if (result.Available) cache.Set(key, result, TimeSpan.FromDays(30));
-        return result;
-    }
-
-    public async Task<IReadOnlyList<AddressSuggestion>> SuggestAddressesAsync(string countryCode, string query, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AddressSuggestion>> SuggestAddressesAsync(string countryCode, string query, CancellationToken cancellationToken, string? postal = null)
     {
         if (GeoParsers.NormalizeAddressQuery(countryCode, query) is not { } normalized) return [];
         var (cc, text) = normalized;
 
+        // Đã có mã bưu chính → ghép vào chữ tìm để đưa địa chỉ đúng vùng lên đầu (NZ "70 Park Road 0604" → Titirangi, 21/11/2026);
+        // không có kết quả thì tìm lại không kèm mã. Không ghép tên thành phố: tên GeoNames lệch (Huia) làm Geoapify xếp sai.
+        if (postal is not null && GeoParsers.NormalizePostal(cc, postal) is { } p && PostalPattern().IsMatch(p.PostalCode)
+            && await SuggestAsync(cc, $"{text} {p.PostalCode}", cancellationToken) is { Count: > 0 } near)
+            return near;
+        return await SuggestAsync(cc, text, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<AddressSuggestion>> SuggestAsync(string cc, string text, CancellationToken cancellationToken)
+    {
         var key = $"geo:address:{cc}:{text.ToLowerInvariant()}";
         if (cache.TryGetValue(key, out IReadOnlyList<AddressSuggestion>? cached) && cached is not null) return cached;
 

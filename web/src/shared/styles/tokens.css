@@ -53,6 +53,11 @@
   /* Nút "Lưu nháp" ở trang tạo đơn: cùng màu cam mơ mục đang chọn trên thanh menu, chữ nâu đậm */
   --color-draft: var(--color-sidebar-active-bg);
   --color-draft-hover: #f97316;
+  /* Icon thao tác cuối dòng đơn hàng (23/11/2026): xem xanh lá đậm · copy xanh lá · sự cố cam · xóa đỏ */
+  --color-tool-view: var(--color-brand);
+  --color-tool-copy: var(--color-success);
+  --color-tool-issue: #d97706;
+  --color-tool-delete: var(--color-danger);
   --color-on-draft: var(--color-sidebar-active-text);
   /* Ô trạng thái đơn (Đơn hàng của tôi): nền nhạt cùng màu, ô đang chọn đặc màu */
   --color-status-all: #047857;

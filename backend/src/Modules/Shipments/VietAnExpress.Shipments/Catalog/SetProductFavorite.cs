@@ -15,5 +15,5 @@ internal sealed class SetProductFavoriteHandler(ShipmentsDbContext db, ICurrentU
     : IRequestHandler<SetProductFavoriteCommand, Result>
 {
     public Task<Result> Handle(SetProductFavoriteCommand cmd, CancellationToken ct) =>
-        CatalogMarkStore.MarkProductAsync(db, user, VietnamTime.Now(clock), cmd.Key, (m, now) => m.SetFavorite(cmd.IsFavorite, now), ct);
+        CatalogMarkStore.FavoriteProductAsync(db, user, VietnamTime.Now(clock), cmd.Key, cmd.IsFavorite, ct);
 }

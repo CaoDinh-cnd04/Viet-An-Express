@@ -38,7 +38,7 @@ export const FEEDBACK_TOPICS = ['Chỉnh sửa phần mềm', 'Cập nhật thô
 /** Chủ đề mở sẵn từ nút "Yêu cầu xóa đơn" (đơn chưa đi ở Đơn hàng của tôi, 12/11/2026) — khách không tự xóa, CS xóa giúp. */
 export const DELETE_REQUEST_TOPIC = 'Yêu cầu xóa đơn';
 
-/** Chủ đề mở sẵn từ nút "Sửa hồ sơ người gửi" (form tạo đơn). */
+/** Chủ đề mở sẵn từ link /troubles?new=sender-info (đường dẫn cũ /account/sender-info). */
 export const SENDER_INFO_TOPIC = 'Sửa thông tin người gửi';
 
 /** Tệp đính kèm: tối đa 10 MB, ảnh / PDF / Excel / CSV / Word (khớp backend). */
@@ -162,15 +162,3 @@ export const FAQ: readonly FaqItem[] = [
   }
 ];
 
-/** Vấn đề khách chọn khi gửi → nhóm câu hỏi gợi ý trong form (không có = không gợi ý). */
-export const TOPIC_FAQ: Readonly<Record<string, FaqCategory>> = {
-  'Giao chậm / trễ hẹn': 'gui',
-  'Thất lạc kiện hàng': 'gui',
-  'Phát sai địa chỉ': 'gui',
-  'Tra cứu / tracking': 'gui',
-  'Sai thông tin người nhận': 'don',
-  'Yêu cầu giữ / đổi địa chỉ': 'don',
-  'Hỗ trợ tạo đơn': 'don',
-  'Cước & phụ phí': 'cuoc',
-  'Sửa thông tin người gửi': 'tk'
-};

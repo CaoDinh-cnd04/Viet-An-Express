@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { fill } from '@/shared/i18n';
 import { isPhone, PHONE_MESSAGE } from '@/shared/lib/phone';
-import { DUTY_TERMS_ENABLED, MULTI_CATEGORY, PACKAGE_CATEGORY, PACKAGE_ITEM_DESCRIPTION, RULES } from './constants';
+import { BRANCH_ENABLED, DUTY_TERMS_ENABLED, MULTI_CATEGORY, PACKAGE_CATEGORY, PACKAGE_ITEM_DESCRIPTION, RULES } from './constants';
 import { DEFAULT_UNIT, qtyError, UNIT_MAX } from './lib/units';
 import { hasMaxDecimals } from './lib/decimal';
 import { euCountryCode } from '@/shared/config/eu';
@@ -72,7 +72,7 @@ export const createOrderSchema = z
       taxId: optional,
       email: optionalEmail,
       country: required(),
-      branch: required('Chọn chi nhánh gửi')
+      branch: BRANCH_ENABLED ? required('Chọn chi nhánh gửi') : optional
     }),
     service: z.object({
       carrier: required('Chọn dịch vụ'),
@@ -199,7 +199,9 @@ export const createOrderSchema = z
       if (qtyIssue) issue(['invoice', 'items', i, 'qty'], qtyIssue);
       if (!it.unit.trim()) issue(['invoice', 'items', i, 'unit'], 'Nhập đơn vị tính');
       else if (it.unit.trim().length > UNIT_MAX) issue(['invoice', 'items', i, 'unit'], maxLen(UNIT_MAX));
-      if (!isNumber(it.price) || Number(it.price) < 0) issue(['invoice', 'items', i, 'price'], 'Nhập đơn giá');
+      if (!isNumber(it.price)) issue(['invoice', 'items', i, 'price'], 'Nhập đơn giá');
+      // Đơn giá phải > 0 (23/11/2026 — 0 làm invoice không có giá trị, hải quan không nhận).
+      else if (Number(it.price) <= 0) issue(['invoice', 'items', i, 'price'], 'Đơn giá phải lớn hơn 0');
       else if (!hasMaxDecimals(it.price, RULES.priceDecimals)) issue(['invoice', 'items', i, 'price'], 'Đơn giá tối đa 2 số lẻ');
     });
   }, {

@@ -140,20 +140,6 @@
   font-weight: 600;
 }
 
-/* Gợi ý trong form gửi yêu cầu: gọn hơn, không kẻ dòng */
-.compact {
-  padding: 4px 0;
-  border-bottom: 0;
-}
-
-.compact summary {
-  font-size: 12.5px;
-}
-
-.compact p {
-  font-size: 12.5px;
-}
-
 .empty {
   margin: var(--space-3) 0;
   color: var(--color-text-faint);

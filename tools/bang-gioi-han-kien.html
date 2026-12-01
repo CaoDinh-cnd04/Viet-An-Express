@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giới hạn kiện theo hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  /* Bảng CS điền mức giới hạn kiện (quá khổ / hàng nặng / hãng không nhận) theo dịch vụ – hub, tải Excel gửi dev (23/11/2026).
+     Cùng kiểu với tools/bang-hub-nuoc-den.html: thanh thao tác · trái danh sách dịch vụ · phải bảng hub. Luôn giao diện sáng. */
+  :root {
+    --brand: #0b4d39; --brand-soft: #dcefe8; --brand-softer: #eef7f3;
+    --bg: #f3f4f6; --surface: #ffffff; --muted: #f7f8fa; --line: #d9dee5; --line-soft: #e8ebef;
+    --text: #1a202c; --text-2: #3f4a5a; --text-3: #6b7280; --warn: #a4133c; --warn-soft: #fbe8ed; --amber: #8a5300; --amber-soft: #fff1d6; --ok: #2e8b3e;
+    color-scheme: light;
+    --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  h1 { margin: 0; font-size: 17px; }
+  .sub { color: var(--text-3); font-size: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: center; }
+  button, .btn { font: inherit; font-size: 12.5px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; white-space: nowrap; }
+  button:hover, .btn:hover { border-color: var(--brand); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .primary { background: var(--brand); border-color: var(--brand); color: var(--surface); font-weight: 600; }
+  .danger { color: var(--warn); }
+  .btn input[type=file] { display: none; }
+  .status { color: var(--text-3); font-size: 12px; }
+  .guide { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; color: var(--text-2); font-size: 12.5px; }
+  .guide ol { margin: 4px 0 0; padding-left: 18px; }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .menu { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 0; position: sticky; top: 8px; }
+  .menu a { display: flex; justify-content: space-between; gap: 8px; padding: 6px 14px; color: var(--text); text-decoration: none; border-left: 3px solid transparent; cursor: pointer; }
+  .menu a:hover { background: var(--muted); }
+  .menu a.on { background: var(--brand-softer); border-left-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .cnt { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .cnt.has { color: var(--amber); font-weight: 600; }
+  .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+  .ph { padding: 12px 14px; border-bottom: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+  .ph h2 { margin: 0; font-size: 15px; }
+  .ph .meta { color: var(--text-3); font-size: 12px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; min-width: 880px; border-collapse: collapse; }
+  th { text-align: left; font-size: 11.5px; color: var(--text-2); font-weight: 600; padding: 8px 8px; background: var(--muted); border-bottom: 1px solid var(--line); vertical-align: bottom; }
+  th small { display: block; font-weight: 500; color: var(--text-3); }
+  th.grp-a { box-shadow: inset 0 3px 0 #d6a24a; }
+  th.grp-b { box-shadow: inset 0 3px 0 var(--warn); }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  tr.def td { background: var(--brand-softer); font-weight: 600; }
+  tr.def td:first-child { color: var(--brand); }
+  td.hub { white-space: nowrap; }
+  td.hub small { display: block; color: var(--text-3); font-weight: 400; }
+  input.num { width: 78px; height: 28px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; font: inherit; text-align: right; font-variant-numeric: tabular-nums; }
+  input.num::placeholder { color: #a6adb8; }
+  input.num.set { border-color: var(--amber); background: var(--amber-soft); }
+  input.note { width: 100%; min-width: 160px; height: 28px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; font: inherit; }
+  .reset { height: 26px; padding: 0 8px; font-size: 11.5px; color: var(--text-3); }
+  /* Thử kiện */
+  .try { padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; }
+  .try label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+  .try select { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; font: inherit; min-width: 220px; }
+  .result { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .msg { padding: 7px 10px; border-radius: 6px; font-size: 12.5px; }
+  .msg.warn { background: var(--amber-soft); color: var(--amber); }
+  .msg.crit { background: var(--warn-soft); color: var(--warn); }
+  .msg.ok { background: var(--brand-softer); color: var(--brand); }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .menu { position: static; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Giới hạn kiện theo dịch vụ – hub</h1>
+      <div class="sub">Mức quá khổ, hàng nặng, hãng không nhận — dùng cho cảnh báo "Đơn hàng có thể phát sinh phụ phí" ở trang tạo đơn</div>
+    </div>
+    <div class="actions">
+      <span class="status" id="status"></span>
+      <label class="btn">Nhập Excel<input type="file" id="file" accept=".xlsx,.xls"></label>
+      <button class="danger" id="resetAll">Về mức hiện tại</button>
+      <button class="primary" id="export">Tải Excel</button>
+    </div>
+  </header>
+
+  <div class="guide">
+    <b>Cách điền:</b>
+    <ol>
+      <li>Chọn dịch vụ bên trái. Dòng <b>"Mặc định cả hãng"</b> (nền xanh) áp cho mọi hub của hãng đó — đang điền sẵn đúng mức portal dùng hiện tại.</li>
+      <li>Hub nào có mức khác thì điền vào dòng hub đó (ô điền riêng tô vàng). Ô để trống = theo mặc định của hãng (số mờ).</li>
+      <li><b>Quá khổ / hàng nặng</b> (vạch vàng): vượt thì hiện hộp "có thể phát sinh phụ phí" khi tạo đơn. <b>Hãng không nhận</b> (vạch đỏ): vượt thì báo đỏ ở bảng kiện. Mức "hàng nặng" là <b>từ mức đó trở lên</b> (≥), các mức khác là <b>vượt quá</b> (&gt;).</li>
+      <li>Thử bằng khung "Thử kiện" bên dưới, xong bấm <b>Tải Excel</b> gửi dev. Dữ liệu tự lưu trên máy này.</li>
+    </ol>
+  </div>
+
+  <div class="layout">
+    <nav class="menu" id="menu"></nav>
+    <div class="side">
+      <section class="panel">
+        <div class="ph"><h2 id="title"></h2><span class="meta" id="meta"></span></div>
+        <div class="scroll"><table>
+          <thead><tr>
+            <th>Hub</th>
+            <th class="grp-a">Cạnh dài tối đa<small>quá khổ (cm, &gt;)</small></th>
+            <th class="grp-a">Tổng 3 cạnh tối đa<small>quá khổ (cm, &gt;)</small></th>
+            <th class="grp-a">Hàng nặng từ<small>kg / kiện (≥)</small></th>
+            <th class="grp-b">Hãng không nhận<small>cạnh dài (cm, &gt;)</small></th>
+            <th class="grp-b">Hãng không nhận<small>kg / kiện (&gt;)</small></th>
+            <th>Ghi chú</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>Thử kiện</h2><span class="meta">Nhập 1 kiện để xem hub đang chọn sẽ báo gì</span></div>
+        <div class="try">
+          <label>Dịch vụ – hub<select id="tHub"></select></label>
+          <label>Dài (cm)<input class="num" id="tL" inputmode="decimal"></label>
+          <label>Rộng (cm)<input class="num" id="tW" inputmode="decimal"></label>
+          <label>Cao (cm)<input class="num" id="tH" inputmode="decimal"></label>
+          <label>Cân / kiện (kg)<input class="num" id="tKg" inputmode="decimal"></label>
+        </div>
+        <div class="result" id="tOut"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Danh mục hãng → hub (như danh sách dự phòng ở portal; hub CS thêm sau thì nhập bằng Excel có cột Hub mới)
+  const HUBS = {
+    DHL: ['VN', 'SIN VIP', 'Singapore', 'UK', 'Dubai'],
+    Fedex: ['SIN 1', 'SIN 2', 'SIN 3 (FICP)', 'Singapore', 'UK', 'VN'],
+    UPS: ['Dubai', 'Singapore', 'UK', 'VN Saver', 'TaiWan', 'VN Expedited'],
+    Aramex: ['Dubai'],
+    'Chuyên tuyến': ['Sin (Đông Lạnh)', 'Singapore', 'Singapore (Tiết Kiệm)', 'UK', 'AU_AuPost', 'AU_Toll (T.Phẩm/M.Phẩm)', 'AU_Toll Vip (Hàng thường)', 'Canada', 'Dubai',
+      'Indonesia', 'Korea', 'Laos', 'Saudi', 'USA', 'USA - Sea', 'EU', 'Japan', 'Malaysia', 'China', 'India', 'Russia', 'Taiwan', 'Hong Kong',
+      'Thailand - AIR', 'Thailand - Truck', 'Cambodia', 'Philippines', 'VA'],
+    Ecommerce: ['SING POST', 'Việt An'],
+    SEA: ['Australia', 'Dubai', 'Indonesia', 'Malaysia', 'Philippine', 'Singapore', 'USA'],
+    'Ủy quyền Việt An': ['Tự chọn']
+  };
+  // Mức portal đang dùng (web/src/features/create-order/lib/carrier-limits.ts)
+  const FIELDS = ['maxSide', 'maxSum', 'heavy', 'nonSide', 'nonWeight'];
+  const BASE = { maxSide: 120, maxSum: 300, heavy: 25, nonSide: 200, nonWeight: 100 };
+  const CURRENT = {
+    DHL: { maxSide: 120, maxSum: 300, heavy: 25, nonSide: 120, nonWeight: 70 },
+    Fedex: { maxSide: 121, maxSum: 330, heavy: 25, nonSide: 121, nonWeight: 68 },
+    UPS: { maxSide: 122, maxSum: 330, heavy: 25, nonSide: 122, nonWeight: 70 },
+    Aramex: { maxSide: 120, maxSum: 300, heavy: 25, nonSide: 150, nonWeight: 70 },
+    'Chuyên tuyến': { maxSide: 150, maxSum: 330, heavy: 25, nonSide: 220, nonWeight: 120 },
+    Ecommerce: { maxSide: 100, maxSum: 250, heavy: 25, nonSide: 150, nonWeight: 50 },
+    SEA: { maxSide: 300, maxSum: 600, heavy: 1000, nonSide: 600, nonWeight: 2000 },
+    'Ủy quyền Việt An': { ...BASE }
+  };
+  const KEY = 'va-gioi-han-kien-v1';
+  const fresh = () => {
+    const d = {};
+    for (const c of Object.keys(HUBS)) { d[c] = { _default: { ...CURRENT[c] }, hubs: {} }; for (const h of HUBS[c]) d[c].hubs[h] = {}; }
+    return d;
+  };
+  let data = fresh();
+  try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) data = merge(fresh(), saved); } catch { /* không có bộ nhớ trình duyệt — vẫn dùng được */ }
+  let current = Object.keys(HUBS)[0];
+
+  function merge(base, saved) {
+    for (const [c, v] of Object.entries(saved)) {
+      base[c] ??= { _default: { ...BASE }, hubs: {} };
+      Object.assign(base[c]._default, v._default || {});
+      for (const [h, lim] of Object.entries(v.hubs || {})) base[c].hubs[h] = { ...(base[c].hubs[h] || {}), ...lim };
+    }
+    return base;
+  }
+  function save(msg) {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* bỏ qua */ }
+    document.getElementById('status').textContent = msg || 'Đã lưu trên máy này';
+  }
+  const num = v => { const n = Number(String(v ?? '').replace(',', '.')); return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : undefined; };
+  const effective = (c, h) => { const d = data[c]._default, o = data[c].hubs[h] || {}; const r = {}; for (const f of FIELDS) r[f] = o[f] ?? d[f]; return r; };
+  const overrides = c => Object.values(data[c].hubs).filter(o => FIELDS.some(f => o[f] !== undefined) || o.note).length;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+  function renderMenu() {
+    document.getElementById('menu').innerHTML = Object.keys(data).map(c => {
+      const n = overrides(c);
+      return `<a data-c="${esc(c)}" class="${c === current ? 'on' : ''}">${esc(c)}<span class="cnt ${n ? 'has' : ''}">${n ? n + ' hub riêng' : Object.keys(data[c].hubs).length + ' hub'}</span></a>`;
+    }).join('');
+  }
+  function cell(c, h, f) {
+    const isDef = h === null;
+    const val = isDef ? data[c]._default[f] : data[c].hubs[h][f];
+    const ph = isDef ? '' : data[c]._default[f];
+    return `<td><input class="num ${!isDef && val !== undefined ? 'set' : ''}" data-h="${isDef ? '' : esc(h)}" data-f="${f}" value="${val ?? ''}" placeholder="${ph ?? ''}" inputmode="decimal"></td>`;
+  }
+  function renderTable() {
+    const c = current;
+    document.getElementById('title').textContent = c;
+    document.getElementById('meta').textContent = `${Object.keys(data[c].hubs).length} hub · ${overrides(c)} hub có mức riêng`;
+    const def = `<tr class="def"><td class="hub">Mặc định cả hãng<small>áp cho mọi hub để trống</small></td>${FIELDS.map(f => cell(c, null, f)).join('')}<td><input class="note" data-h="" data-f="note" value="${esc(data[c]._default.note)}" placeholder="vd: theo bảng giá hãng 2026"></td><td></td></tr>`;
+    const hubs = Object.keys(data[c].hubs).map(h => `<tr><td class="hub">${esc(h)}</td>${FIELDS.map(f => cell(c, h, f)).join('')}<td><input class="note" data-h="${esc(h)}" data-f="note" value="${esc(data[c].hubs[h].note)}"></td><td><button class="reset" data-reset="${esc(h)}" title="Xóa mức riêng, theo mặc định hãng">Theo hãng</button></td></tr>`).join('');
+    document.getElementById('rows').innerHTML = def + hubs;
+  }
+  function renderTry() {
+    const sel = document.getElementById('tHub'), keep = sel.value;
+    sel.innerHTML = Object.entries(data).map(([c, v]) => `<optgroup label="${esc(c)}">${Object.keys(v.hubs).map(h => `<option value="${esc(c + '|' + h)}">${esc(c + ' - ' + h)}</option>`).join('')}</optgroup>`).join('');
+    if (keep) sel.value = keep;
+    runTry();
+  }
+  function runTry() {
+    const [c, h] = (document.getElementById('tHub').value || '').split('|');
+    const out = document.getElementById('tOut');
+    if (!c) { out.innerHTML = ''; return; }
+    const lim = effective(c, h);
+    const L = num(tL.value) || 0, W = num(tW.value) || 0, H = num(tH.value) || 0, kg = num(tKg.value) || 0;
+    if (!L && !W && !H && !kg) { out.innerHTML = `<div class="msg ok">Mức đang áp: quá khổ &gt; ${lim.maxSide} cm hoặc tổng 3 cạnh &gt; ${lim.maxSum} cm · hàng nặng ≥ ${lim.heavy} kg/kiện · hãng không nhận &gt; ${lim.nonSide} cm hoặc &gt; ${lim.nonWeight} kg/kiện.</div>`; return; }
+    const longest = Math.max(L, W, H), sum = L + W + H, msgs = [];
+    if (longest > lim.nonSide || kg > lim.nonWeight) msgs.push(['crit', `Vượt mức hãng nhận (cạnh ${longest} cm / tối đa ${lim.nonSide} cm · cân ${kg} kg / tối đa ${lim.nonWeight} kg) — báo đỏ, sẽ bị phụ thu thêm phí của hãng.`]);
+    else {
+      if (longest > lim.maxSide) msgs.push(['warn', `Hàng quá khổ: cạnh dài ${longest} cm > ${lim.maxSide} cm.`]);
+      if (sum > lim.maxSum) msgs.push(['warn', `Tổng kích thước lớn: D+R+C = ${sum} cm > ${lim.maxSum} cm.`]);
+      if (kg >= lim.heavy) msgs.push(['warn', `Quá nặng: ${kg} kg ≥ ${lim.heavy} kg/kiện — phụ phí xử lý hàng nặng.`]);
+    }
+    out.innerHTML = msgs.length ? msgs.map(([k, t]) => `<div class="msg ${k}">${t}</div>`).join('') : '<div class="msg ok">Không cảnh báo.</div>';
+  }
+
+  document.getElementById('menu').addEventListener('click', e => { const a = e.target.closest('a[data-c]'); if (!a) return; current = a.dataset.c; renderMenu(); renderTable(); });
+  document.getElementById('rows').addEventListener('input', e => {
+    const t = e.target; if (!t.dataset.f) return;
+    const target = t.dataset.h ? data[current].hubs[t.dataset.h] : data[current]._default;
+    if (t.dataset.f === 'note') target.note = t.value.trim() || undefined;
+    else { target[t.dataset.f] = num(t.value); if (t.dataset.h) t.classList.toggle('set', target[t.dataset.f] !== undefined); }
+    save(); renderMenu(); document.getElementById('meta').textContent = `${Object.keys(data[current].hubs).length} hub · ${overrides(current)} hub có mức riêng`;
+    if (!t.dataset.h) renderTable(), t.focus && document.querySelector(`input[data-h=""][data-f="${t.dataset.f}"]`)?.focus();
+    runTry();
+  });
+  document.getElementById('rows').addEventListener('click', e => { const b = e.target.closest('[data-reset]'); if (!b) return; data[current].hubs[b.dataset.reset] = {}; save(); renderMenu(); renderTable(); runTry(); });
+  ['tHub', 'tL', 'tW', 'tH', 'tKg'].forEach(id => document.getElementById(id).addEventListener('input', runTry));
+  document.getElementById('resetAll').addEventListener('click', () => { if (!confirm('Xóa hết mức đã điền, về đúng mức portal đang dùng?')) return; data = fresh(); save('Đã về mức hiện tại'); renderAll(); });
+
+  const COLS = ['Dich_Vu', 'Hub', 'Canh_Dai_Qua_Kho_cm', 'Tong_3_Canh_cm', 'Hang_Nang_Tu_kg', 'Khong_Nhan_Canh_cm', 'Khong_Nhan_kg', 'Ghi_Chu'];
+  document.getElementById('export').addEventListener('click', () => {
+    const rows = [];
+    for (const [c, v] of Object.entries(data)) {
+      rows.push([c, '* (mặc định hãng)', ...FIELDS.map(f => v._default[f] ?? ''), v._default.note ?? '']);
+      for (const [h, o] of Object.entries(v.hubs)) if (FIELDS.some(f => o[f] !== undefined) || o.note) rows.push([c, h, ...FIELDS.map(f => o[f] ?? ''), o.note ?? '']);
+    }
+    const ws = XLSX.utils.aoa_to_sheet([COLS, ...rows]);
+    ws['!cols'] = [{ wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 15 }, { wch: 15 }, { wch: 18 }, { wch: 14 }, { wch: 40 }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'GIOI_HAN_KIEN');
+    XLSX.writeFile(wb, 'Gioi_Han_Kien_Theo_Hub.xlsx');
+    document.getElementById('status').textContent = 'Đã tải Excel';
+  });
+  document.getElementById('file').addEventListener('change', async e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    try {
+      const wb = XLSX.read(await f.arrayBuffer());
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      let n = 0;
+      for (const r of rows) {
+        const c = String(r.Dich_Vu).trim(), h = String(r.Hub).trim(); if (!c || !h) continue;
+        data[c] ??= { _default: { ...BASE }, hubs: {} };
+        const lim = {}; [r.Canh_Dai_Qua_Kho_cm, r.Tong_3_Canh_cm, r.Hang_Nang_Tu_kg, r.Khong_Nhan_Canh_cm, r.Khong_Nhan_kg].forEach((v, i) => { const x = num(v); if (x !== undefined) lim[FIELDS[i]] = x; });
+        if (String(r.Ghi_Chu).trim()) lim.note = String(r.Ghi_Chu).trim();
+        if (h.startsWith('*')) Object.assign(data[c]._default, lim); else data[c].hubs[h] = { ...(data[c].hubs[h] || {}), ...lim };
+        n++;
+      }
+      save(`Đã nhập ${n} dòng`); renderAll();
+    } catch { document.getElementById('status').textContent = 'Không đọc được file Excel'; }
+    e.target.value = '';
+  });
+
+  function renderAll() { if (!data[current]) current = Object.keys(data)[0]; renderMenu(); renderTable(); renderTry(); }
+  renderAll();
+</script>
+</body>
+</html>

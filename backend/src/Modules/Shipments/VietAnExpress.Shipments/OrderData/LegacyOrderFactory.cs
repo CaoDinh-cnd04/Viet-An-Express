@@ -47,7 +47,7 @@ internal static class LegacyOrderFactory
     public const string LegacyDocumentExportReason = "ReasonExport";
 
     public static LegacyOrder FromPayload(OrderPayload p, LegacyCustomerRef customer, long orderNumber, DateTime todayVn,
-        int? consigneeCountryId = null)
+        int? consigneeCountryId = null, string? consigneeCountryName = null)
     {
         var isDoc = string.Equals(p.Shipment.Type, "DOC", StringComparison.OrdinalIgnoreCase);
         // Hàng hóa: số kiện = tổng SL các dòng kiện (form không còn ô số kiện riêng); chứng từ: khách khai
@@ -96,8 +96,9 @@ internal static class LegacyOrderFactory
             ConsigneeState = Clip(p.Receiver.State, 50),
             ConsigneePostalCode = Clip(p.Receiver.Postal, 50),
             ConsigneeCountryId = consigneeCountryId,
-            ConsigneeCountry = Clip(p.Receiver.Country, 50),
-            ConsigneeVatTax = Clip(p.Receiver.TaxId, 100),
+            // Tên nước theo dbo.Countries khi tra được ("Korea, South") — PM / CMS khớp tên với bảng này.
+            ConsigneeCountry = Clip(string.IsNullOrWhiteSpace(consigneeCountryName) ? p.Receiver.Country : consigneeCountryName.Trim(), 50),
+                ConsigneeVatTax = Clip(p.Receiver.TaxId, 100),
             ConsigneeIossNo = isEuReceiver ? Clip(p.Receiver.IossNo, 12) : null,
             ConsigneeEoriNo = isEuReceiver ? Clip(p.Receiver.EoriNo, 17) : null,
             // Hệ thống cũ lưu mã điện thoại chỉ gồm chữ số, vd "65", "1".

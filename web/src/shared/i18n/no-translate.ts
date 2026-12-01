@@ -20,5 +20,7 @@ export const NO_TRANSLATE: ReadonlySet<string> = new Set([
   'Mức hài lòng',
   // Nhãn chương trong mục lục Điều khoản dịch vụ — văn bản điều khoản chỉ có tiếng Việt (features/terms/lib/parse-terms.ts)
   'Chương ',
-  'Phụ lục.'
+  'Phụ lục.',
+  // Giá trị hub "Hãng - Hub" gửi backend / hệ thống cũ (shared/config/domain.ts hubCurrency)
+  'Chuyên tuyến - '
 ]);

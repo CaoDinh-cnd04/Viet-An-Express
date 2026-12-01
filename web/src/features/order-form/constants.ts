@@ -22,6 +22,9 @@ export const PACKAGE_CATEGORY = false;
  */
 export const DUTY_TERMS_ENABLED = true;
 
+/** Ô Chi nhánh gửi ở form tạo đơn (23/11/2026 ẩn tạm). Tắt thì không hiện, không bắt chọn — chi nhánh không có cột lưu ở MaVanDon. */
+export const BRANCH_ENABLED = false;
+
 /** Hình thức xuất khẩu — lưu mã vào MaVanDon.Ly_Do_Xuat_Hang (dữ liệu cũ: GIFT, SAMPLE). */
 export const EXPORT_TYPES = [
   { value: 'GIFT', label: 'gift (no commercial value)' },

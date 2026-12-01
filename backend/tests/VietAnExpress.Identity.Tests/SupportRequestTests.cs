@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using VietAnExpress.Customers.Contracts;
@@ -244,7 +244,8 @@ public class SupportRequestTests
         Assert.Null(SupportRequestRules.Validate(Support()));
         Assert.Null(SupportRequestRules.Validate(Support("")));                       // tiêu đề không bắt buộc
         Assert.Equal(SupportRequestErrors.Subject, SupportRequestRules.Validate(Support(new string('a', SupportRequest.SubjectMaxLength + 1))));
-        Assert.Equal(SupportRequestErrors.Contact, SupportRequestRules.Validate(Support() with { Contact = " " }));
+        Assert.Null(SupportRequestRules.Validate(Support() with { Contact = " " }));      // liên hệ không bắt buộc
+        Assert.Equal(SupportRequestErrors.Contact, SupportRequestRules.Validate(Support() with { Contact = new string('0', SupportRequest.ContactMaxLength + 1) }));
         Assert.Null(SupportRequestRules.Validate(Feedback()));
         Assert.Null(SupportRequestRules.Validate(Feedback() with { Type = "Góp ý nâng cấp" }));
         Assert.Equal(SupportRequestErrors.FeedbackTopic, SupportRequestRules.Validate(Feedback() with { Type = "Giao chậm" }));

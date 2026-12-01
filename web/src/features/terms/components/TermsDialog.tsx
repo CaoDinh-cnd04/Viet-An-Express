@@ -2,13 +2,17 @@ import { useState } from 'react';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { Button, Modal } from '@/shared/ui';
+import privacySource from '../content/bao-ve-du-lieu-ca-nhan.txt?raw';
 import source from '../content/dieu-khoan-dich-vu.txt?raw';
-import { parseTerms, termsSectionId } from '../lib/parse-terms';
+import { parseTerms, termsBlocks, termsSectionId, type TermsDocument } from '../lib/parse-terms';
 import styles from './TermsDialog.module.css';
 import docStyles from './TermsFullView.module.css';
 
 /** Văn bản điều khoản (đọc 1 lần khi tải module). Sửa nội dung: sửa file content/dieu-khoan-dich-vu.txt. */
 export const TERMS = parseTerms(source);
+
+/** Chính sách bảo vệ dữ liệu cá nhân CS-DLCN-2026.09 (27/11/2026, Điều khoản dịch vụ khoản 38.6). Sửa nội dung: content/bao-ve-du-lieu-ca-nhan.txt. */
+export const PRIVACY = parseTerms(privacySource);
 
 interface TermsDialogProps {
   open: boolean;
@@ -23,30 +27,45 @@ interface TermsDialogProps {
  * Toàn văn Điều khoản dịch vụ — dùng chung cho hộp thoại lúc tạo / in bill và trang công khai /dieu-khoan (TermsFullView thêm mục lục).
  * 17/11/2026 đồng nhất: chữ đen toàn bộ, chữ 15px, không tô đỏ điều nào (trước hộp thoại tô đỏ điều đánh dấu, chữ nhỏ hơn).
  */
-export function TermsDocumentView() {
+export function TermsDocumentView({ doc = TERMS }: { doc?: TermsDocument }) {
   // 2 dòng đầu giới thiệu (công ty, phiên bản / hiệu lực) canh giữa; các đoạn mở đầu sau đó là văn bản thường.
-  const [company, version, ...lead] = TERMS.intro;
+  const [company, version, ...lead] = doc.intro;
   return (
     <article className={docStyles.doc}>
-      <h3 className={docStyles.title}>{TERMS.title}</h3>
+      <h3 className={docStyles.title}>{doc.title}</h3>
       {company && <p className={docStyles.intro}>{company}</p>}
       {version && <p className={cx(docStyles.intro, docStyles.version)}>{version}</p>}
       {lead.map(line => <p key={line} className={docStyles.clause}>{line}</p>)}
-      {TERMS.notes.map(note => <p key={note} className={docStyles.note}>{note}</p>)}
-      {TERMS.sections.map((s, i) => (
+      {doc.notes.map(note => <p key={note} className={docStyles.note}>{note}</p>)}
+      {doc.sections.map((s, i) => (
         // id theo vị trí để mục lục của trang /dieu-khoan (TermsOutlineNav) cuộn tới.
         <section key={`${s.chapter}-${s.heading}-${i}`} id={termsSectionId(i)} className={docStyles.section}>
-          {s.chapter && s.chapter !== TERMS.sections[i - 1]?.chapter && <h4 className={docStyles.chapter}>{s.chapter}</h4>}
+          {s.chapter && s.chapter !== doc.sections[i - 1]?.chapter && <h4 className={docStyles.chapter}>{s.chapter}</h4>}
           {s.heading && <h5 className={docStyles.heading}>{s.heading}</h5>}
-          {s.clauses.map((c, j) => (
-            <p key={`${c.no}-${j}`} className={docStyles.clause}>
-              {c.no && <b>{c.no} </b>}
-              {c.text}
-            </p>
-          ))}
+          {termsBlocks(s.clauses).map((b, j) =>
+            b.kind === 'table' ? (
+              <div key={j} className={docStyles.tableWrap}>
+                <table className={docStyles.table}>
+                  <thead>
+                    <tr>{b.head.map(h => <th key={h} scope="col">{h}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map(r => (
+                      <tr key={r[0]}>{r.map((cell, k) => <td key={k}>{cell}</td>)}</tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p key={j} className={b.clause.note ? docStyles.note : docStyles.clause}>
+                {b.clause.no && <b>{b.clause.no} </b>}
+                {b.clause.text}
+              </p>
+            )
+          )}
         </section>
       ))}
-      {TERMS.footer && <p className={docStyles.footer}>{TERMS.footer}</p>}
+      {doc.footer && <p className={docStyles.footer}>{doc.footer}</p>}
     </article>
   );
 }

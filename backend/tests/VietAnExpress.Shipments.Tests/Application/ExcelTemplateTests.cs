@@ -5,7 +5,7 @@ using Xunit;
 
 namespace VietAnExpress.Shipments.Tests.Application;
 
-/// <summary>File mẫu web/public/templates/Mau_Excel_Tao_Don.xlsx (mẫu mới 11/11/2026) phải khớp bộ đọc ExcelOrderParser.</summary>
+/// <summary>File mẫu web/public/templates/Mau_Excel_Tao_Don.xlsx (mẫu gọn 20/11/2026, 27 cột) phải khớp bộ đọc ExcelOrderParser.</summary>
 public class ExcelTemplateTests
 {
     private static string TemplatePath()
@@ -29,7 +29,7 @@ public class ExcelTemplateTests
     public void Sheet_DATA_du_cot_bat_buoc_moi_cot_deu_doc_duoc_khong_co_dong_du_lieu()
     {
         using var stream = File.OpenRead(TemplatePath());
-        var sheet = ExcelSheetReader.Read(stream);
+        var sheet = ExcelOrderGrouping.WithNumberedColumns(ExcelSheetReader.Read(stream));
         Assert.Empty(ExcelOrderParser.MissingHeaders(sheet.Headers));
         Assert.DoesNotContain(sheet.Headers, h => !Known(h));
         Assert.Empty(sheet.Rows); // dòng 2 giải thích bị bỏ qua, mẫu không kèm dữ liệu
@@ -45,17 +45,29 @@ public class ExcelTemplateTests
         using var ms = new MemoryStream();
         book.SaveAs(ms);
         ms.Position = 0;
-        var sheet = ExcelSheetReader.Read(ms);
+        var sheet = ExcelOrderGrouping.WithNumberedColumns(ExcelSheetReader.Read(ms));
         var ctx = new ImportContext(new LegacyCustomerRef(42, "SCS CO., LTD", "MR A", "0909000000", "a@scs.vn", Address: "14 Sam Sơn, TP.HCM"),
-            "", "", "TP.HCM", new Dictionary<string, ImportCountry>(StringComparer.OrdinalIgnoreCase)
+            "DHL", "Singapore", "TP.HCM", new Dictionary<string, ImportCountry>(StringComparer.OrdinalIgnoreCase)
             {
                 ["US"] = new("US", "United States", "+1"), ["SG"] = new("SG", "Singapore", "+65"), ["VN"] = new("VN", "Vietnam", "+84")
             });
-        var rows = sheet.Rows.Select(r => ExcelOrderParser.Parse(r, ctx)).ToList();
+        // Mẫu gọn (20/11/2026): đơn 1 ghi 2 dòng cùng STT (2 nhóm kiện, 2 mặt hàng) → 3 dòng dữ liệu = 2 đơn.
+        Assert.Equal(3, sheet.Rows.Count);
+        var rows = ExcelOrderGrouping.Group(sheet.Rows).Select(r => ExcelOrderParser.Parse(r, ctx)).ToList();
         Assert.Equal(2, rows.Count);
         Assert.All(rows, r => Assert.True(r.IsValid, string.Join("; ", r.Errors)));
         Assert.Equal(("PACK", 3, 2), (rows[0].Payload.Shipment.Type, int.Parse(rows[0].Payload.Shipment.Pieces), rows[0].Payload.Invoice.Items.Count));
+        Assert.Equal(11.5m, rows[0].GrossKg);
         Assert.Equal("9258875000", rows[0].Payload.Receiver.Tel);
+        // Cột bỏ khỏi mẫu gọn lấy mặc định.
+        Assert.Equal(("USD", "GIFT", "CARTON"), (rows[0].Payload.Invoice.Currency, rows[0].Payload.Invoice.ExportType, rows[0].Payload.Packages[1].Type));
         Assert.Equal("DOC", rows[1].Payload.Shipment.Type);
+    }
+
+    [Fact]
+    public void Mau_gon_chi_khoang_30_cot()
+    {
+        using var stream = File.OpenRead(TemplatePath());
+        Assert.InRange(ExcelOrderGrouping.WithNumberedColumns(ExcelSheetReader.Read(stream)).Headers.Count, 20, 30);
     }
 }

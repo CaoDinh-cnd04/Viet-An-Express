@@ -30,9 +30,21 @@ internal static class ProductLibrary
             .DistinctBy(p => p.Id)
             .Select(p => marks?.GetValueOrDefault(p.Id) is { } m ? (m.IsDeleted ? null : p with { IsFavorite = m.IsFavorite }) : p)
             .OfType<SavedProductDto>()
+            // Yêu thích lên đầu rồi mới cắt (20/11/2026 — thư viện nhiều khách chỉ 30 dòng, cắt trước thì mất mặt hàng yêu thích);
+            // sắp xếp ổn định: trong mỗi nhóm giữ thứ tự dùng gần đây.
+            .OrderByDescending(p => p.IsFavorite)
             .Take(max)
-            .OrderByDescending(p => p.IsFavorite) // sắp xếp ổn định: trong mỗi nhóm giữ thứ tự dùng gần đây
             .ToList();
+
+    /// <summary>
+    /// Đánh dấu cho nhân viên Việt An: đã xóa theo khách đang làm, yêu thích theo nhân viên (bỏ yêu thích của khách). Hàm thuần — có test.
+    /// </summary>
+    public static IReadOnlyDictionary<string, ProductMark> StaffMarks(IReadOnlyDictionary<string, ProductMark> customerMarks, IEnumerable<string> staffFavorites)
+    {
+        var result = customerMarks.Where(m => m.Value.IsDeleted).ToDictionary(m => m.Key, _ => new ProductMark(false, true));
+        foreach (var key in staffFavorites) if (!result.ContainsKey(key)) result[key] = new ProductMark(true, false);
+        return result;
+    }
 
     /// <summary>
     /// Khóa mặt hàng: SHA-256 (hex thường, 64 ký tự) của tên EN, VN, HS, xuất xứ, đơn vị, nhà sản xuất —

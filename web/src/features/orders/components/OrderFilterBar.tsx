@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '@/shared/i18n';
 import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { Icon } from '@/shared/ui';
+import { CUSTOMER_HISTORY_MONTHS, customerHistoryStart, STAFF_HISTORY_YEARS, staffHistoryStart, todayIso } from '../lib/history';
 import { parseTags, serializeTags } from '../lib/multi-filter';
 import type { OrderFilters } from '../types';
 import { TagSearch } from './TagSearch';
@@ -13,12 +14,22 @@ interface OrderFilterBarProps {
   onReset: () => void;
   /** Nút thao tác đặt sau "Xóa lọc" (In bill, Xuất bảng kê). */
   actions?: ReactNode;
+  /** Ô ngày chỉ chọn trong khoảng backend trả đơn: khách 6 tháng gần nhất, nhân viên Việt An 3 năm, quản trị không giới hạn. */
+  historyLimit: 'customer' | 'staff' | 'none';
 }
 
 type TextKey = 'weightFrom' | 'weightTo';
 
-export function OrderFilterBar({ filters, onChange, onReset, actions }: OrderFilterBarProps) {
+export function OrderFilterBar({ filters, onChange, onReset, actions, historyLimit }: OrderFilterBarProps) {
   const { t } = useI18n();
+  const now = new Date();
+  const earliest = { customer: customerHistoryStart(now), staff: staffHistoryStart(now), none: '' }[historyLimit];
+  const latest = todayIso(now);
+  const historyHint = {
+    customer: t('Chỉ xem được đơn {n} tháng gần nhất', { n: CUSTOMER_HISTORY_MONTHS }),
+    staff: t('Chỉ xem được đơn {n} năm gần nhất', { n: STAFF_HISTORY_YEARS }),
+    none: undefined
+  }[historyLimit];
   // Ô gõ tự do giữ state cục bộ để nhập mượt, đẩy lên URL sau khi ngừng gõ.
   const [draft, setDraft] = useState<Record<TextKey, string>>({ weightFrom: filters.weightFrom, weightTo: filters.weightTo });
   useEffect(() => setDraft({ weightFrom: filters.weightFrom, weightTo: filters.weightTo }), [filters.weightFrom, filters.weightTo]);
@@ -40,9 +51,9 @@ export function OrderFilterBar({ filters, onChange, onReset, actions }: OrderFil
       <div className={styles.row} data-tour="orders-filters">
         <span className={styles.group}>
           <span className={styles.label}>{t('Ngày')}</span>
-          <DateFilter label="Từ ngày" value={filters.fromDate} max={filters.toDate} onCommit={fromDate => onChange({ fromDate })} />
+          <DateFilter label="Từ ngày" hint={historyHint} value={filters.fromDate} min={earliest} max={filters.toDate || latest} onCommit={fromDate => onChange({ fromDate })} />
           <span className={styles.dash} aria-hidden>–</span>
-          <DateFilter label="Đến ngày" value={filters.toDate} min={filters.fromDate} onCommit={toDate => onChange({ toDate })} />
+          <DateFilter label="Đến ngày" hint={historyHint} value={filters.toDate} min={filters.fromDate || earliest} max={latest} onCommit={toDate => onChange({ toDate })} />
         </span>
         <label className={styles.group}>
           <span className={styles.label}>{t('Loại')}</span>
@@ -84,20 +95,25 @@ export function OrderFilterBar({ filters, onChange, onReset, actions }: OrderFil
  * Ô ngày: giữ giá trị gõ dở trong ô, chỉ áp bộ lọc khi đã có đủ năm (4 chữ số, từ 1900) hoặc khi rời ô.
  * Trước đây áp ngay từng phím → gõ năm "2…" thành năm 0002, trang lọc lại và ô năm bị xoá, không gõ tiếp được.
  */
-function DateFilter({ label, value, min, max, onCommit }: { label: string; value: string; min?: string; max?: string; onCommit: (v: string) => void }) {
+function DateFilter({ label, hint, value, min, max, onCommit }: { label: string; hint?: string; value: string; min?: string; max?: string; onCommit: (v: string) => void }) {
   const { t } = useI18n();
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const complete = (v: string) => v === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v) && Number(v.slice(0, 4)) >= 1900);
+  // Ngày gõ tay ngoài khoảng cho phép thì đưa về mốc gần nhất (ô hiện đúng ngày đang lọc) — chuỗi yyyy-mm-dd so sánh được trực tiếp.
+  const clamp = (v: string) => (v && min && v < min ? min : v && max && v > max ? max : v);
   const commit = (v: string) => {
-    if (v !== value && complete(v)) onCommit(v);
+    if (!complete(v)) return;
+    const next = clamp(v);
+    if (next !== v) setText(next);
+    if (next !== value) onCommit(next);
   };
   return (
     <input
       className={styles.date}
       type="date"
       aria-label={t(label)}
-      title={t(label)}
+      title={hint ? `${t(label)} — ${hint}` : t(label)}
       min={min || undefined}
       max={max || undefined}
       value={text}

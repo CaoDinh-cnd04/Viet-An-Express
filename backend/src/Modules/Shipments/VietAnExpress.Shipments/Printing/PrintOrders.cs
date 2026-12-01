@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -38,7 +38,8 @@ internal sealed class PrintOrdersHandler(
             .OfType<long>()
             .ToList();
 
-        var orders = await access.Apply(db.LegacyOrders.AsNoTracking(), await access.ScopeAsync(q.Managed, ct))
+        var scope = await access.ScopeAsync(q.Managed, ct);
+        var orders = await access.WithinHistory(access.Apply(db.LegacyOrders.AsNoTracking(), scope), scope)
             .Where(o => (o.OrderNumber != null && numbers.Contains(o.OrderNumber.Value)) || (o.BillConnect != null && bills.Contains(o.BillConnect)))
             .ToListAsync(ct);
         if (orders.Count == 0) return OrderErrors.NotFound(string.Join(", ", bills));

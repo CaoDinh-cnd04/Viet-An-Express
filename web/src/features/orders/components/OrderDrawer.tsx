@@ -27,7 +27,8 @@ interface OrderDrawerProps {
 const EXPORT_TYPES: Record<string, string> = { GIFT: 'gift (no commercial value)', SAMPLE: 'sample', OTHER: 'khác' };
 
 /**
- * Ngăn chi tiết đơn trượt từ phải — nội dung bố cục như phiếu vận đơn (chữ đen, kẻ ô mảnh, không màu trang trí).
+ * Ngăn chi tiết đơn trượt từ phải. 23/11/2026 (mẫu A): mỗi mục 1 khung riêng, thanh tiêu đề xanh nhạt (Sheet variant "cards"),
+ * trạng thái là nhãn cạnh số bill, dòng tóm tắt dịch vụ / nước / kiện / loại hàng, ô trống thì ẩn, trạng thái vận đơn dạng danh sách mốc.
  * Hiện ngay dữ liệu dòng trong bảng, rồi tải thêm chi tiết (người gửi / nhận, kiện, invoice) từ GET /orders/:bill.
  */
 export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
@@ -71,7 +72,6 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
   const tickets = ticketsOfBill(ticketList.data ?? [], o.bill);
   const openTicket = tickets.find(x => x.id === openTicketId) ?? null;
   const startCopy = () => (managed ? setCopying(true) : navigate(`/orders/new?from=${encodeURIComponent(o.bill)}`, { state: { freshCopy: true } }));
-  let no = 0;
 
   return (
     <>
@@ -85,12 +85,11 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
               <button type="button" className={styles.iconBtn} onClick={() => void copy(o.bill, t('Đã sao chép mã bill'))} aria-label={t('Sao chép mã bill')} title={t('Sao chép mã bill')}>
                 <Icon name="copy" size={14} />
               </button>
+              {o.deleted ? <StatusPill tone="danger">{t('Đã xóa')}</StatusPill> : <StatusPill tone={status.tone}>{t(status.label)}</StatusPill>}
             </h2>
             <p className={styles.headMeta}>
-              {t('Trạng thái')}: <strong>{o.deleted ? t('Đã xóa') : t(status.label)}</strong>
-              {o.deleted && <> · {o.deleted.at}{o.deleted.by ? ` · ${o.deleted.by}` : ''}{o.deleted.reason ? ` — ${o.deleted.reason}` : ''}</>}
-              {o.ref && <> · Ref: {o.ref}</>}
-              {o.customer && <> · {t('Khách')}: {o.customer.code} — {o.customer.name}</>}
+              {[o.ref && `Ref: ${o.ref}`, o.created && `${t('Ngày tạo')} ${o.created}`, o.customer && `${t('Khách')}: ${o.customer.code} — ${o.customer.name}`].filter(Boolean).join(' · ')}
+              {o.deleted && <> · {t('Xóa')} {o.deleted.at}{o.deleted.by ? ` · ${o.deleted.by}` : ''}{o.deleted.reason ? ` — ${o.deleted.reason}` : ''}</>}
             </p>
           </div>
           <button type="button" className={styles.close} onClick={onClose} aria-label={t('Đóng')}>
@@ -125,19 +124,21 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
         </div>
 
         <div className={styles.body}>
-          <Sheet>
-            <SheetBox no={++no} title="Vận đơn">
+          <Sheet variant="cards">
+            {/* Tóm tắt: 4 thông tin chính của đơn */}
+            <dl className={styles.summary}>
+              {([['Dịch vụ', t(o.route)], ['Nước đến', o.ct], ['Kiện / cân', t(o.pcs)], ['Loại hàng', o.type]] as const).map(([k, v]) => (
+                <div key={k}><dt>{t(k)}</dt><dd>{v || '—'}</dd></div>
+              ))}
+            </dl>
+
+            <SheetBox title="Vận đơn">
               <SheetFields
                 columns={3}
+                hideEmpty
                 items={[
-                  ['Dịch vụ', t(o.route)],
-                  ['Chi nhánh', o.branch ? t(o.branch) : ''],
-                  ['Nước đến', o.ct],
-                  ['VSVX', o.remoteArea ?? t('Không')],
-                  ['Loại hàng', o.type],
-                  ['Kiện / cân', t(o.pcs)],
-                  ['Ngày tạo', o.created],
                   ['Ngày gửi', o.sent || t('Chưa gửi')],
+                  ['VSVX', o.remoteArea ?? t('Không')],
                   ['Mã tracking hãng', o.connect ?? ''],
                   ['Giao hàng (POD)', o.pod ? `${o.pod.date} ${o.pod.time}`.trim() : ''],
                   [o.pod ? 'Người ký' : 'Dự kiến giao', o.pod ? o.pod.signer : estimate]
@@ -146,7 +147,7 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
             </SheetBox>
 
             {tickets.length > 0 && (
-              <SheetBox no={++no} title="Sự cố của đơn" aside={t('{n} sự cố', { n: tickets.length })}>
+              <SheetBox title="Sự cố của đơn" aside={t('{n} sự cố', { n: tickets.length })}>
                 <ul className={styles.tickets}>
                   {tickets.map(x => (
                     <li key={x.id}>
@@ -169,21 +170,21 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
               <SheetBox title="Người gửi & người nhận"><p className={styles.muted}>{t('Đang tải chi tiết đơn…')}</p></SheetBox>
             ) : (
               <SheetRow>
-                <SheetBox no={++no} title="Người gửi (Shipper)">
+                <SheetBox title="Người gửi (Shipper)">
                   <SheetName>{s?.company || '—'}</SheetName>
                   <SheetLines lines={[s?.address ?? '']} />
-                  <SheetFields items={[['Người liên hệ', s?.contact ?? ''], ['Điện thoại', s?.tel ?? ''], ['MST / CCCD', s?.taxId ?? ''], ['Email', s?.email ?? '']]} />
+                  <SheetFields hideEmpty items={[['Người liên hệ', s?.contact ?? ''], ['Điện thoại', s?.tel ?? ''], ['MST / CCCD', s?.taxId ?? ''], ['Email', s?.email ?? '']]} />
                 </SheetBox>
-                <SheetBox no={++no} title="Người nhận (Consignee)">
+                <SheetBox title="Người nhận (Consignee)">
                   <SheetName>{r?.company || o.cnee}</SheetName>
                   <SheetLines lines={r ? receiverAddress(r) : [o.ct]} />
-                  <SheetFields items={[['Người liên hệ', r?.contact ?? ''], ['Điện thoại', r?.tel ?? ''], ['Tax ID', r?.taxId ?? ''], ['IOSS No', r?.iossNo ?? ''], ['EORI No', r?.eoriNo ?? ''], ['Email', r?.email ?? '']]} />
+                  <SheetFields hideEmpty items={[['Người liên hệ', r?.contact ?? ''], ['Điện thoại', r?.tel ?? ''], ['Tax ID', r?.taxId ?? ''], ['IOSS No', r?.iossNo ?? ''], ['EORI No', r?.eoriNo ?? ''], ['Email', r?.email ?? '']]} />
                 </SheetBox>
               </SheetRow>
             )}
 
             {packages.length > 0 && sum && (
-              <SheetBox no={++no} title="Chi tiết kiện" aside={t('{n} kiện', { n: sum.pieces })}>
+              <SheetBox title="Chi tiết kiện" aside={t('{n} kiện', { n: sum.pieces })}>
                 <SheetTable
                   head={['SL', 'Bao bì', 'D × R × C (cm)', 'Cân / kiện', 'Quy đổi']}
                   numeric={[0, 3, 4]}
@@ -207,7 +208,7 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
 
             {items.length > 0 ? (
               <SheetBox
-                no={++no}
+               
                 title="Invoice"
                 aside={[o.invoice?.exportType ? t(EXPORT_TYPES[o.invoice.exportType] ?? o.invoice.exportType) : '', cur].filter(Boolean).join(' · ')}
               >
@@ -235,19 +236,26 @@ export function OrderDrawer({ order, onClose, actions }: OrderDrawerProps) {
                 />
               </SheetBox>
             ) : (
-              <SheetBox no={++no} title="Hàng hóa">
+              <SheetBox title="Hàng hóa">
                 <div>{o.content || '—'}</div>
               </SheetBox>
             )}
 
-            <SheetBox no={++no} title="Hành trình" aside={<TrackingLinks bill={o.bill} refNo={o.ref} />}>
+            <SheetBox title="Trạng thái vận đơn" aside={<TrackingLinks bill={o.bill} refNo={o.ref} />}>
               {events.data?.length ? (
-                <SheetTable
-                  head={['Thời gian', 'Cập nhật', 'Nơi']}
-                  rows={events.data.map(ev => [<span key="t" className="tabular">{ev.time}</span>, t(ev.title), ev.location || '—'])}
-                />
+                <ol className={styles.events}>
+                  {events.data.map((ev, i) => (
+                    <li key={`${ev.time}-${i}`}>
+                      <time className="tabular">{ev.time}</time>
+                      <div>
+                        <span className={i === 0 ? styles.eventLatest : undefined}>{t(ev.title)}</span>
+                        {ev.location && <small>{ev.location}</small>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
               ) : (
-                <p className={styles.muted}>{t(events.isLoading ? 'Đang tải…' : 'Chưa có cập nhật hành trình — xem chi tiết qua VA Track.')}</p>
+                <p className={styles.muted}>{t(events.isLoading ? 'Đang tải…' : 'Chưa có cập nhật trạng thái vận đơn — xem chi tiết qua VA Track.')}</p>
               )}
             </SheetBox>
           </Sheet>

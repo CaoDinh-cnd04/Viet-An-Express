@@ -3,14 +3,14 @@ using VietAnExpress.Customers.Contracts;
 namespace VietAnExpress.Customers.NewCustomers;
 
 /// <summary>
-/// Khách mới nhân viên Việt An tạo trên portal (khách lần đầu gửi, chưa có hồ sơ): dòng dbo.TCustomer tạm,
-/// đánh dấu bằng cột có sẵn <c>CustomerSource</c> = <see cref="Marker"/> (người dùng chốt 06/11/2026, không thêm cột).
-/// CS hoàn thiện hồ sơ ở CMS và đổi nguồn khách → hết là "khách mới", portal thôi ghi đè thông tin người gửi.
+/// Khách mới nhân viên Việt An tạo trên portal (khách lần đầu gửi, chưa có hồ sơ): dòng dbo.TCustomer tạm, chưa có mã khách.
+/// Từ 26/11/2026 nhận ra bằng <c>CustomerCode</c> trống (máy chủ không có khách cũ nào trống mã — người dùng đã kiểm tra); không ghi
+/// <c>CustomerSource</c> nữa (trước ghi "Portal - Khách mới" — chữ không có trong danh mục nguồn khách của CMS).
+/// CS hoàn thiện hồ sơ ở CMS và đặt mã khách → hết là "khách mới", portal thôi ghi tên / SĐT vào hồ sơ.
 /// Hàm thuần — có test.
 /// </summary>
 internal static class NewCustomerRules
 {
-    public const string Marker = "Portal - Khách mới";
 
     /// <summary>Vai trò (dbo.ACL_ROLES.NAME) được gán nhân viên phụ trách cho khách mới.</summary>
     public static readonly IReadOnlySet<string> AssignerRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Administrator", "CS" };
@@ -18,14 +18,15 @@ internal static class NewCustomerRules
     /// <summary>Vai trò nhân viên được chọn làm người phụ trách (sales / CS).</summary>
     public static readonly IReadOnlySet<string> SupportRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Sale", "Sales", "CS" };
 
-    public static bool IsNew(string? source) => string.Equals(source?.Trim(), Marker, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Khách mới = chưa có mã khách (TCustomer.CustomerCode trống).</summary>
+    public static bool IsNew(string? customerCode) => string.IsNullOrWhiteSpace(customerCode);
 
     /// <summary>
     /// Khách mới chưa được gán người phụ trách: lúc tạo Staff_ID tạm = người tạo (Reg_ID, cột NOT NULL) — còn bằng nhau là chưa gán,
     /// trừ khi quản trị / CS đã gán (<paramref name="assigned"/>, sổ <see cref="NewCustomerAssignments"/>) — gán đúng người tạo vẫn là đã gán.
     /// </summary>
-    public static bool ManagerPending(string? source, int managerId, int? createdBy, bool assigned = false) =>
-        IsNew(source) && (managerId <= 0 || (managerId == createdBy && !assigned));
+    public static bool ManagerPending(bool isNew, int managerId, int? createdBy, bool assigned = false) =>
+        isNew && (managerId <= 0 || (managerId == createdBy && !assigned));
 
     /// <summary>Vai trò nhân viên kinh doanh — tên in ở mục "NV kinh doanh" trên bill A4 (TCustomer.Staff_ID).</summary>
     public static readonly IReadOnlySet<string> SalesRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Sale", "Sales" };

@@ -179,12 +179,57 @@
   color: var(--color-text);
 }
 
+/* ===== Kiểu "cards": mỗi ô 1 khung riêng, thanh tiêu đề xanh nhạt (chi tiết đơn hàng, 23/11/2026) ===== */
+.cards {
+  gap: var(--space-3);
+  border: 0;
+  background: none;
+}
+
+.cards .box,
+.cards .row {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.cards .box + .box,
+.cards .row + .box,
+.cards .box + .row,
+.cards .row + .row {
+  border-top: 1px solid var(--color-border);
+}
+
+.cards .row > .box {
+  border: 0;
+  border-radius: 0;
+}
+
+.cards .row > .box + .box {
+  border-left: 1px solid var(--color-border);
+}
+
+.cards .boxHead {
+  padding: 8px var(--space-3);
+  border-bottom: 1px solid var(--color-brand-soft);
+  background: var(--color-brand-softer);
+}
+
+.cards .boxHead h3 {
+  color: var(--color-brand);
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 @media (max-width: 640px) {
   .row {
     grid-auto-flow: row;
   }
 
-  .row > .box + .box {
+  .row > .box + .box,
+  .cards .row > .box + .box {
     border-left: 0;
     border-top: 1px solid var(--color-border-strong);
   }

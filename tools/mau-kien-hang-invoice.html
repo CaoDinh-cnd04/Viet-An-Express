@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mẫu — Chi tiết kiện hàng + Invoice (bản gọn)</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --brand:#0b4d39; --brand-soft:#dcefe8; --text:#1a202c; --muted:#5b6575; --faint:#8a93a0; --border:#d9dde4; --border-strong:#b5bcc8; --bg:#f3f4f6; --danger:#c42e28; --filled:#073eaa; --head:#f4f6f8; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; font:12.5px/1.45 'Plus Jakarta Sans',system-ui,sans-serif; color:var(--text); background:var(--bg); }
+  .wrap { max-width:1240px; display:flex; flex-direction:column; gap:16px; }
+
+  .card { background:#fff; border:1px solid var(--border-strong); border-radius:6px; }
+  .head { display:flex; align-items:center; justify-content:space-between; min-height:46px; padding:6px 16px; border-bottom:1px solid var(--border); }
+  .title { display:flex; align-items:center; gap:8px; font-size:15px; font-weight:700; }
+  .ico { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:4px; background:var(--brand-soft); color:var(--brand); }
+  .ico svg { width:14px; height:14px; }
+  .acts { display:flex; gap:14px; align-items:center; }
+  .acts a { color:var(--muted); text-decoration:none; font-size:12.5px; }
+  .acts a:hover { color:var(--brand); text-decoration:underline; }
+  .body { padding:12px 16px 14px; }
+
+  label, .lbl { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
+  i.r { color:var(--danger); font-style:normal; }
+  input, select { width:100%; height:32px; padding:0 8px; font:inherit; font-weight:600; color:var(--filled); border:1px solid var(--border-strong); border-radius:4px; background:#fff; }
+  input::placeholder { color:var(--faint); font-weight:400; }
+  .num { text-align:right; }
+  /* Ô trong bảng thấp hơn ô form: 26px như bản đang chạy */
+  td input, td select { height:26px; padding:0 6px; }
+  td.idx, td.calc { padding-top:10px; } td.del { padding-top:9px; }
+
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-weight:500; font-size:12px; color:var(--muted); background:var(--head); padding:7px 6px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  th.n, td.n { text-align:right; }
+  td { padding:6px; vertical-align:top; }
+  tr + tr td { border-top:1px solid #eef0f3; }
+  td.idx { color:var(--faint); width:28px; padding-top:13px; }
+  td.calc { padding-top:13px; font-weight:600; white-space:nowrap; }
+  td.del { width:32px; padding-top:12px; text-align:center; }
+  .del a { color:var(--faint); text-decoration:none; font-size:12px; }
+  .del a:hover { color:var(--danger); }
+
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:10px; flex-wrap:wrap; }
+  .btn { height:30px; padding:0 12px; font:inherit; font-weight:500; color:var(--text); background:#fff; border:1px solid var(--border-strong); border-radius:4px; cursor:pointer; }
+  .btn:hover { border-color:var(--brand); color:var(--brand); }
+  .totals { display:flex; gap:18px; color:var(--muted); }
+  .totals b { color:var(--text); margin-left:4px; }
+  .sep { border:0; border-top:1px solid var(--border); margin:12px 0; }
+
+  .inline { display:grid; grid-template-columns:auto minmax(0,420px) auto; align-items:center; gap:10px; }
+  .inline .lbl { margin:0; }
+  .inline a { color:var(--brand); font-size:12px; }
+
+  .g3 { display:grid; grid-template-columns:1fr 1fr 200px; gap:12px; }
+  .check { display:flex; align-items:center; gap:6px; margin:10px 0 0; font-size:12.5px; }
+  .check input { width:auto; height:auto; }
+
+  .desc { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .desc input:first-child { grid-column:1 / -1; }
+  .qty { display:grid; grid-template-columns:64px 76px; gap:6px; }
+
+  .notes { max-width:1240px; margin-top:24px; background:#fff; border:1px solid var(--border); border-radius:6px; padding:14px 18px; }
+  .notes h3 { margin:0 0 8px; font-size:14px; }
+  .notes ol { margin:0; padding-left:20px; } .notes li { margin:3px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- CHI TIẾT KIỆN HÀNG -->
+  <section class="card">
+    <div class="head">
+      <div class="title"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg></span>Chi tiết kiện hàng</div>
+      <div class="acts"><a href="#">Xóa trắng</a></div>
+    </div>
+    <div class="body">
+      <table>
+        <thead><tr>
+          <th>#</th><th style="width:70px">SL <i class="r">*</i></th><th style="width:190px">Loại bao bì <i class="r">*</i></th>
+          <th>Dài (cm)</th><th>Rộng (cm)</th><th>Cao (cm)</th><th>Cân / kiện (kg)</th>
+          <th class="n">Quy đổi</th><th class="n">Tính cước</th><th></th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td class="idx">1</td><td><input class="num" value="2"></td>
+            <td><select><option>Thùng carton</option></select></td>
+            <td><input class="num" value="40"></td><td><input class="num" value="30"></td><td><input class="num" value="30.2"></td><td><input class="num" value="6.4"></td>
+            <td class="calc n">7,5 kg</td><td class="calc n">15 kg</td><td class="del"><a href="#">Xóa</a></td>
+          </tr>
+          <tr>
+            <td class="idx">2</td><td><input class="num" value="1"></td>
+            <td><select><option>Thùng carton</option></select></td>
+            <td><input class="num"></td><td><input class="num"></td><td><input class="num"></td><td><input class="num"></td>
+            <td class="calc n" style="color:var(--faint)">—</td><td class="calc n" style="color:var(--faint)">—</td><td class="del"><a href="#">Xóa</a></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="foot">
+        <button class="btn">Thêm kiện</button>
+        <div class="totals"><span>Tổng kiện<b>3</b></span><span>Cân thực<b>12,8 kg</b></span><span>Quy đổi<b>15 kg</b></span><span>Tính cước<b>15 kg</b></span></div>
+      </div>
+      <hr class="sep">
+      <div class="inline">
+        <span class="lbl">Dịch vụ thêm (có tính phí)</span>
+        <select style="color:var(--text);font-weight:400"><option>Không sử dụng dịch vụ</option></select>
+        <a href="#">Xem biểu phí</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- INVOICE -->
+  <section class="card">
+    <div class="head">
+      <div class="title"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6v18h12V7l-4-4zM14 3v4h4"/></svg></span>Invoice</div>
+      <div class="acts"><a href="#">Dán từ Excel</a><a href="#">Xóa trắng</a></div>
+    </div>
+    <div class="body">
+      <div class="g3">
+        <div><label>Hình thức xuất khẩu <i class="r">*</i></label><select><option>gift (no commercial value)</option></select></div>
+        <div><label>Hình thức chịu thuế <i class="r">*</i></label><select><option>DDU — người nhận chịu thuế</option></select></div>
+        <div><label>Tiền tệ <i class="r">*</i></label><select><option>USD</option></select></div>
+      </div>
+      <label class="check"><input type="checkbox"> Bỏ qua invoice — nhân viên Việt An sẽ khai hộ</label>
+      <hr class="sep">
+      <table>
+        <thead><tr>
+          <th>#</th><th>Mô tả hàng hóa <i class="r">*</i></th><th style="width:70px">Xuất xứ</th><th style="width:110px">Mã HS</th>
+          <th style="width:150px">SL <i class="r">*</i> / ĐVT</th><th style="width:110px">Đơn giá <i class="r">*</i></th><th class="n" style="width:110px">Thành tiền</th><th></th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td class="idx">1</td>
+            <td><div class="desc"><input placeholder="Tên tiếng Anh (vd: Cotton T-shirt)" value="Cotton T-shirt"><input placeholder="Tên tiếng Việt"><input placeholder="Nhà sản xuất, địa chỉ"></div></td>
+            <td><input value="VN"></td><td><input value="6109.10"></td>
+            <td><div class="qty"><input class="num" value="10"><select><option>PCS</option></select></div></td>
+            <td><input class="num" value="5"></td>
+            <td class="calc n">50,00 USD</td><td class="del"><a href="#">Xóa</a></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="foot">
+        <button class="btn">Thêm mặt hàng</button>
+        <div class="totals"><span>1 mặt hàng</span><span>Tổng giá trị<b>50,00 USD</b></span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="notes">
+  <h3>Đổi so với bản đang chạy</h3>
+  <ol>
+    <li>Bỏ dòng phụ dưới tên khung ("Kích thước tính bằng cm · Khối lượng tính bằng kg", "Khai báo hải quan") — đơn vị đã có ở tiêu đề cột.</li>
+    <li>Quy đổi / Tính cước / Thành tiền: chữ số thường bên phải, không còn ô xám trông như ô nhập bị khóa; kiện chưa nhập hiện "—" thay "0".</li>
+    <li>Số thứ tự "01" → "1", chữ xám nhạt.</li>
+    <li>Nút "Thêm kiện", "Thêm mặt hàng" chỉ chữ (bỏ dấu +); xóa dòng là chữ "Xóa" xám (đỏ khi rê) thay icon thùng rác.</li>
+    <li>Tổng kiện / cân nằm cùng hàng nút Thêm kiện, căn phải — như cũ, chữ số đậm hơn.</li>
+    <li>Invoice: 3 ô mô tả cao (textarea) → tên tiếng Anh cả hàng, dưới là tên tiếng Việt | nhà sản xuất cùng hàng — mỗi mặt hàng thấp đi gần một nửa.</li>
+    <li>"Dán từ Excel" lên dòng tiêu đề khung Invoice (cạnh Xóa trắng), dưới bảng chỉ còn "Thêm mặt hàng".</li>
+    <li>"Xem biểu phí dịch vụ" → link xanh "Xem biểu phí" ngay sau ô chọn dịch vụ.</li>
+    <li>Ô Tiền tệ hẹp lại (chỉ 3 chữ), 2 ô hình thức rộng ra.</li>
+  </ol>
+</div>
+</body>
+</html>

@@ -7,8 +7,10 @@ namespace VietAnExpress.Identity.VietAnStaff;
 /// 1 khách trong danh sách chọn khách của nhân viên Việt An. <see cref="IsNew"/> = khách mới tạo trên portal, CS chưa hoàn thiện ở CMS;
 /// <see cref="ManagerName"/> = nhân viên phụ trách (TCustomer.Staff_ID).
 /// </summary>
+/// <see cref="OutOfScope"/> = khách ngoài phạm vi nhân viên (gợi ý tên công ty của khách mới tìm trên mọi khách, 20/11/2026) —
+/// chỉ để biết khách đã có, không làm thay được; kèm người phụ trách để liên hệ.
 internal sealed record ActableCustomerDto(long Id, string Code, string CompanyName, string? Phone, string? Address, string? LoginUserName,
-    bool IsNew = false, int? ManagerId = null, string? ManagerName = null);
+    bool IsNew = false, int? ManagerId = null, string? ManagerName = null, bool OutOfScope = false);
 
 /// <summary>Nhân viên sales / CS chọn làm người phụ trách khách mới.</summary>
 internal sealed record SupportStaffDto(int Id, string UserName, string FullName);
@@ -53,7 +55,6 @@ internal static class VietAnStaffErrors
 
     public static readonly Error CannotAssignManager = Error.Forbidden("VIETAN_CANNOT_ASSIGN",
         "Chỉ quản trị / CS được gán nhân viên phụ trách");
-
     public static readonly Error AssignFailed = Error.BusinessRule("VIETAN_ASSIGN_FAILED",
         "Không gán được — khách không còn là khách mới (CS đã hoàn thiện ở CMS) hoặc nhân viên không thuộc sales / CS");
 

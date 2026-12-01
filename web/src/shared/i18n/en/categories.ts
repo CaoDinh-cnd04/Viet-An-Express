@@ -37,8 +37,8 @@ export const categories: Record<string, string> = {
 
   // Shipper gốc (forwarder)
   'Tên shipper gốc': 'Original shipper name',
-  'Khi forwarder gửi hộ': 'When a forwarder ships on behalf',
   'Shipper gốc': 'Original shipper',
+  'Shipper gốc (nếu gửi hộ)': 'Original shipper (if shipping on behalf)',
   'Mở rộng': 'Expand',
   'Invoice (khai báo hải quan)': 'Invoice (customs declaration)',
   'Chọn nhóm hàng hóa': 'Select a goods category',
@@ -67,8 +67,6 @@ export const categories: Record<string, string> = {
   'VD: Quần áo, mỹ phẩm, đồ gia dụng': 'e.g. Clothing, cosmetics, household items',
   'Bấm để sửa thông tin người gửi': 'Click to edit shipper details',
   // Thông tin đơn hàng: mô tả tổng quan (PACK), chứng từ mặc định Document
-  'Chứng từ không cần khai thêm — nội dung mặc định là Document. Trên {kg}kg sẽ tự chuyển sang hàng hóa (PACK).':
-    'Documents need nothing more — the content defaults to "Document". Over {kg}kg they are switched to parcel (PACK) automatically.',
   'Nhập mô tả chi tiết hàng hóa': 'Describe the goods in detail',
   'Dịch vụ cộng thêm (nếu cần)': 'Add-on services (if needed)',
   'Tăng {label}': 'Increase {label}',

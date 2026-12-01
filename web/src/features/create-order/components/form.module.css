@@ -49,21 +49,22 @@
 
 /* ---------- Loại hàng DOC / PACK ---------- */
 /* Loại hàng: nhãn trên, nút gạt DOC / PACK rộng hết khung (2 nửa bằng nhau) */
+/* Nhãn "Loại hàng" bên trái nút gạt cùng 1 hàng (26/11/2026 — trước nhãn nằm trên, khung Hàng & dịch vụ cao thừa) */
 .typeRow {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-4);
   margin-block: var(--space-4);
 }
 
+/* Nút gạt DOC / PACK gọn theo chữ (26/11/2026 — trước kéo rộng hết khung) */
 .typeRow [role='radiogroup'] {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  align-self: center;
+  padding: 2px;
 }
 
 .typeRow [role='radiogroup'] > label {
-  justify-content: center;
+  padding: 1px var(--space-4);
 }
 
 .typeLabel {
@@ -81,45 +82,41 @@
 }
 
 /*
- * Khung có icon tiêu đề (SectionTitle): tiêu đề nền trắng không đường kẻ, chỉ icon được tô màu (ô vuông xanh nhạt);
- * nút trên tiêu đề nền xanh nhạt — Card đọc các biến này.
+ * Khung chính của trang Tạo đơn (26/11/2026, mẫu số 4): tiêu đề nền trắng, ô vuông xanh nhạt icon xanh trước tên khung (chữ đen),
+ * kẻ ngang ngăn với thân; nút trên tiêu đề (làm mới, Sổ địa chỉ) nền xanh nhạt như cũ. Card đọc các biến này.
  */
 .cleanCard {
-  --card-head-border: 0;
+  --card-head-border: 1px solid var(--color-border);
   --color-section-head-bg: transparent;
   --color-section-accent: var(--color-text);
   --card-action-border: transparent;
   --card-action-bg: var(--color-brand-soft);
   --card-action-color: var(--color-brand);
+  --card-title-size: 15px;
+  border-color: var(--color-border-strong);
+  border-radius: 6px;
+  box-shadow: none;
 }
 
-/* Tiêu đề khung kiểu thoáng: icon trong ô vuông xanh nhạt · tên · mô tả nhỏ */
+.cleanCard > header {
+  border-radius: 0;
+}
+
+/* Tiêu đề khung: ô icon · tên (· mô tả nhỏ) */
 .sectionTitle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  white-space: nowrap;
 }
 
-.sectionIcon {
+.sectionNum {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   flex: none;
-  border-radius: var(--radius-sm);
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-}
-
-/* Icon tiêu đề khung bước 1: cùng kiểu tô màu với icon ô vuông */
-.sectionIconPlain {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: var(--radius-sm);
+  border-radius: 4px;
+  /* Nền xanh nhạt, icon xanh (26/11/2026 — người dùng: xanh mờ thôi) */
   background: var(--color-brand-soft);
   color: var(--color-brand);
 }
@@ -159,7 +156,7 @@
   padding-block: var(--space-3);
 }
 
-/* Cột số thứ tự dòng (01, 02…) */
+/* Cột số thứ tự dòng (1, 2…) */
 .colIdx {
   width: 36px;
 }
@@ -171,16 +168,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Ô số tự tính (quy đổi, tính cước, thành tiền): ô xám chỉ đọc cùng chiều cao ô nhập */
+/* Ô số tự tính (quy đổi, tính cước, thành tiền): chữ số thường căn phải, cao bằng ô nhập trong bảng — không nền xám
+   (26/11/2026, trước ô xám trông như ô nhập bị khóa) */
 .readBox {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  min-height: var(--control-h, 30px);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
+  min-height: var(--control-h-sm, 26px);
+  padding: 0 var(--space-2);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -241,8 +237,8 @@
 
 .rowNo {
   padding-top: 14px !important;
-  font-weight: 600;
-  color: var(--color-brand-strong);
+  /* Xám nhạt như số dòng bảng kiện (26/11/2026) */
+  color: var(--color-text-faint);
   text-align: center;
 }
 
@@ -253,7 +249,7 @@
   line-height: var(--control-h-sm);
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--color-surface);
   font-size: var(--text-sm);
 }
@@ -328,6 +324,19 @@
   gap: var(--space-4);
   flex-wrap: wrap;
   margin-top: var(--space-3);
+}
+
+/* "Tải mẫu Excel" cạnh nút Nhập từ Excel dưới bảng Invoice: link chữ xanh */
+.templateLink {
+  color: var(--color-brand);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.templateLink:hover {
+  text-decoration: underline;
 }
 
 .totals {
@@ -711,10 +720,6 @@
     overflow: hidden;
   }
 
-  .shipperCard .sectionTitle {
-    gap: var(--space-2);
-  }
-
   .shipperBranch {
     grid-template-columns: 100px;
   }
@@ -756,23 +761,11 @@
 }
 
 /* Link "Sửa hồ sơ người gửi" cùng hàng với ô Quốc gia gửi, canh phải */
-.profileLink {
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-end;
-}
 
 
-/* Người nhận chia 2 phần: "01 / Thông tin liên hệ", "02 / Địa chỉ nhận hàng" */
-.partTitle {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.partTitle span {
-  color: var(--color-text-faint);
-  font-weight: 400;
+/* Hàng lưới tiếp theo trong cùng phần (Tax ID / IOSS / EORI, mã bưu chính / thành phố / tỉnh) */
+.rowGap {
+  margin-top: var(--form-row-gap, var(--space-3));
 }
 
 .partDivider {
@@ -787,7 +780,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  justify-content: center;
   width: 100%;
+  min-height: 36px;
   padding: var(--space-3) var(--space-4);
   padding-right: 90px;
   border: 1px solid var(--color-brand-soft);
@@ -812,9 +807,11 @@
 }
 
 .summaryEdit {
+  /* Giữa theo chiều dọc — người gửi trống (khách mới) thẻ thấp, đặt top cố định thì chữ tràn ra ngoài thẻ */
   position: absolute;
-  top: var(--space-3);
+  top: 50%;
   right: var(--space-4);
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1220,15 +1217,14 @@
 }
 
 /* ---------- Gợi ý địa chỉ dưới ô Địa chỉ 1 ---------- */
-/* Ô cả hàng có danh sách sổ xuống (tên công ty người nhận) */
-.suggestWrap {
-  position: relative;
-  grid-column: 1 / -1;
-}
-
-/* Ô 1 cột có danh sách sổ xuống (mã bưu chính) */
+/* Ô 1 cột có danh sách sổ xuống (tên công ty người nhận, mã bưu chính, địa chỉ 1) */
 .suggestCell {
   position: relative;
+}
+
+/* Ô có gợi ý chiếm cả hàng (Địa chỉ 1 người nhận) */
+.wideCell {
+  grid-column: 1 / -1;
 }
 
 .suggestPanel {
@@ -1312,13 +1308,9 @@
 }
 
 /* Hàng & dịch vụ: Nước đến | Dịch vụ | Hub trên 1 hàng (mẫu B 04/11/2026), Số tham chiếu cả hàng; màn hẹp xếp dọc */
-.serviceWrap {
-  container: service-grid / inline-size;
-}
-
 .serviceGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--form-row-gap, var(--space-3)) var(--form-col-gap, var(--space-4));
 }
 
@@ -1326,60 +1318,10 @@
   grid-column: 1 / -1;
 }
 
-/* Khung hẹp (3 ô chỉ còn ~110px, chữ "Chọn dịch vụ" bị cắt): Nước đến 1 hàng riêng, Dịch vụ | Hub hàng dưới */
-@container service-grid (max-width: 500px) {
-  .serviceGrid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .serviceGrid > :first-child {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 640px) {
   .serviceGrid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-/* Khung người nhận: nước đến chỉ hiện (chọn ở khung Hàng & dịch vụ), nút "Đổi" nhảy lên ô chọn */
-.countryReadonly {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.countryReadonlyLabel {
-  font-size: var(--field-label-size, var(--text-sm));
-  font-weight: 500;
-}
-
-.countryReadonlyBox {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-h, 32px);
-  padding: 0 var(--space-3);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-}
-
-.countryReadonlyBox strong {
-  color: var(--color-text);
-}
-
-.countryReadonlyBox button {
-  margin-left: auto;
-  border: 0;
-  background: none;
-  color: var(--color-brand);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 /* Ô "Dán dữ liệu Excel" của khung Invoice (như hệ thống cũ) */
@@ -1435,9 +1377,32 @@
 
 /* Ghi chú khách mới (nhân viên Việt An vừa tạo) ở đầu khung người gửi */
 .newCustomerHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+/* Khách mới gõ tên công ty trùng khách đã có (20/11/2026): báo đỏ dưới ô + nút "Tiếp tục khách này". */
+.sameNameError {
+  margin: var(--space-1) 0 0;
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+}
+
+.sameNameError button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-brand);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /*
@@ -1543,4 +1508,34 @@
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
+}
+
+/* Hộp "Chép invoice từ đơn cũ" của nhân viên Việt An: ô tìm mã bill / tên khách + ghi chú (20/11/2026) */
+.invoiceSearch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+/* Ô tìm dùng lại .search (flex: 1 cho hàng ngang) — trong cột thì giữ đúng cao 34px, không bị dẹt. */
+.invoiceSearch > label {
+  flex: none;
+}
+
+/* Dòng nhắc kiểm tra địa chỉ trên MyDHL, dưới khung địa chỉ người nhận */
+.addressCheck {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.addressCheck a {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+
+/* Nút "Tra cứu & hỗ trợ": khung bo 4px như ô nhập / nút trong form (26/11/2026) */
+.helpTrigger {
+  border-radius: 4px;
 }

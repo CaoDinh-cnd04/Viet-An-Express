@@ -6,9 +6,12 @@
   --text-md: 12px;
   --text-lg: 13.5px;
   --control-h: 28px;
-  /* Nhãn ô nhập 11px, chữ gõ trong ô 10,5px */
-  --field-label-size: var(--text-xs);
+  /* Nhãn trên ô 11,5px (27/11/2026, trước 11px), chữ gõ trong ô 10,5px */
+  --field-label-size: 11.5px;
   --field-input-size: 10.5px;
+  /* Nhãn xám, ô nhập bo 4px (26/11/2026, mẫu gọn) */
+  --field-label-color: var(--color-text-muted);
+  --radius-control: 4px;
   /* Khoảng cách giữa các ô nhập (hàng và cột) — thưa cho dễ nhìn */
   --form-row-gap: var(--space-6);
   --form-col-gap: var(--space-6);
@@ -21,7 +24,7 @@
   font-size: var(--text-sm);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-6);
   min-width: 0;
 }
 
@@ -90,14 +93,14 @@
 .parties {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: var(--space-4);
+  gap: var(--space-6);
   align-items: stretch;
 }
 
 .column {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-6);
   min-width: 0;
 }
 
@@ -127,6 +130,18 @@
 @media (max-width: 1100px) {
   .parties {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /*
+   * 1 cột: người gửi → người nhận → hàng & dịch vụ (25/11/2026). Nước đến chọn ở khung người nhận mới hiện hàng & dịch vụ —
+   * trước khung hàng & dịch vụ nằm trên người nhận nên chọn nước xong phải cuộn ngược lên.
+   */
+  .column {
+    display: contents;
+  }
+
+  .goods {
+    order: 1;
   }
 
   .layout {
@@ -181,6 +196,17 @@
 
 .spacer {
   flex: 1;
+}
+
+.draftsTitle {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.draftsTitle small {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
 }
 
 .drafts {

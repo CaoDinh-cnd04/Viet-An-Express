@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import { orderKeys } from '@/features/orders';
+import { draftKeys, markFreshDrafts } from '@/features/drafts';
 import { buildImportForm } from './lib/import-rows';
 import type { ImportDefaults, ImportResult } from './types';
 
@@ -27,5 +28,17 @@ export function useCommitImport() {
   return useMutation({
     mutationFn: ({ file, defaults }: ImportInput) => http.post<ImportResponse>('/orders/import', buildImportForm(file, defaults)),
     onSuccess: () => void qc.invalidateQueries({ queryKey: orderKeys.all })
+  });
+}
+
+/** Lưu nháp các dòng hợp lệ (23/11/2026) — đơn chưa in, chưa cấp số; xem / sửa / in ở "Đơn nháp & chưa in". */
+export function useDraftImport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, defaults }: ImportInput) => http.post<ImportResponse>('/orders/import/draft', buildImportForm(file, defaults)),
+    onSuccess: res => {
+      markFreshDrafts(res.data.draftIds ?? []);
+      void qc.invalidateQueries({ queryKey: draftKeys.all });
+    }
   });
 }

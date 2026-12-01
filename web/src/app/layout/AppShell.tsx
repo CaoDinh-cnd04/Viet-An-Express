@@ -2,7 +2,8 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useLocalStorage } from '@/shared/lib/useLocalStorage';
 import { cx } from '@/shared/lib/cx';
-import { ActingBanner, IdleLogout, MANAGED_ORDERS_PATH, useSession } from '@/features/auth';
+import { ActingBanner, IdleLogout, isVietAnAgent, MANAGED_ORDERS_PATH, useSession } from '@/features/auth';
+import { useLogoutDraftSaver } from '@/features/create-order';
 import { LoginNotices } from '@/features/notifications';
 import { OnboardingTour, useOnboardingTour } from '@/features/onboarding';
 import { useI18n } from '@/shared/i18n';
@@ -29,8 +30,10 @@ export function AppShell() {
   const { pathname } = useLocation();
   const { t } = useI18n();
   const session = useSession();
-  const customerCode = session.data?.status === 'authenticated' ? session.data.user.customerCode : undefined;
-  const tour = useOnboardingTour(customerCode, pathname);
+  useLogoutDraftSaver();
+  const user = session.data?.status === 'authenticated' ? session.data.user : undefined;
+  // Nhân viên Việt An không tự hiện hướng dẫn (20/11/2026) — vẫn mở tay được ở menu tài khoản / nút hướng dẫn trang.
+  const tour = useOnboardingTour(isVietAnAgent(user) ? undefined : user?.customerCode, pathname);
 
   const menuCollapsed = collapsed || autoCollapsed;
 

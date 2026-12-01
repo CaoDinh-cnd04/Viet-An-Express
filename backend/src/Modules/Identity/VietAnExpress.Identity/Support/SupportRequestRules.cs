@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using VietAnExpress.Customers.Contracts;
 using VietAnExpress.Identity.Shared;
@@ -35,8 +35,8 @@ internal static class SupportRequestRules
         if (r.Lv is not null && !SupportRequestPriority.All.Contains(r.Lv)) return SupportRequestErrors.Priority;
         if ((r.Desc?.Trim().Length ?? 0) is < SupportRequest.DescriptionMinLength or > SupportRequest.DescriptionMaxLength) return SupportRequestErrors.Description;
         if ((r.Req?.Trim().Length ?? 0) > SupportRequest.RequesterMaxLength) return SupportRequestErrors.Requester;
-        var contact = r.Contact?.Trim().Length ?? 0;
-        if ((support && contact == 0) || contact > SupportRequest.ContactMaxLength) return SupportRequestErrors.Contact;
+        // Liên hệ không bắt buộc (23/11/2026 bỏ ô ở form — lấy SĐT / email theo tài khoản, CS có hồ sơ khách trong email báo).
+        if ((r.Contact?.Trim().Length ?? 0) > SupportRequest.ContactMaxLength) return SupportRequestErrors.Contact;
         if (file is not null)
         {
             if (file.Data.Length is 0 or > SupportRequest.FileMaxBytes) return SupportRequestErrors.FileTooLarge;

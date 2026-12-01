@@ -66,7 +66,11 @@ const PATHS = {
   /** Tai nghe — CS Việt An trong lịch sử trao đổi */
   headset: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z',
   checkCircle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 12l2.5 2.5 4.5-5',
-  arrowUpRight: 'M7 17 17 7M9 7h8v8'
+  arrowUpRight: 'M7 17 17 7M9 7h8v8',
+  /** Copy đơn — tạo đơn mới từ đơn này (2 tờ giấy + dấu cộng) */
+  copyPlus: 'M8 8h13v13H8zM16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3M14.5 11.5v6M11.5 14.5h6',
+  /** Báo sự cố — khung chat có dấu chấm than */
+  messageAlert: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v4M12 14h.01'
 } as const;
 
 export type IconName = keyof typeof PATHS;

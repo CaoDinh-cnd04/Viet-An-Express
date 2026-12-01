@@ -92,7 +92,7 @@ const CREATE_QUICK: readonly TourStep[] = [
     target: 'create-shipper',
     placement: 'bottom',
     title: 'Người gửi',
-    body: 'Điền sẵn theo hồ sơ tài khoản. Chọn chi nhánh gửi hàng; bấm mũi tên hoặc vào khung thông tin để sửa người liên hệ, điện thoại cho đơn này. Đổi tên công ty / địa chỉ: bấm "Sửa hồ sơ người gửi" để gửi yêu cầu cho CS.'
+    body: 'Điền sẵn theo hồ sơ tài khoản. Bấm mũi tên hoặc vào khung thông tin để sửa người liên hệ, điện thoại cho đơn này. Đổi tên công ty / địa chỉ trong hồ sơ: gửi yêu cầu cho CS ở "Hỗ trợ & góp ý".'
   },
   {
     target: 'create-service',
@@ -189,7 +189,7 @@ const ORDERS: readonly TourStep[] = [
   {
     target: 'orders-tracking',
     placement: 'bottom',
-    title: 'Hành trình',
+    title: 'Trạng thái vận đơn',
     body: 'Link tra hành trình vận đơn trên trang Việt An và trang của hãng.'
   },
   {

@@ -8,10 +8,10 @@ import { searchFaq, type FaqCategory, type FaqItem } from '../lib/faq';
 import styles from './SupportFaq.module.css';
 
 /** 1 câu hỏi mở / đóng được — dùng ở khung Câu hỏi thường gặp và gợi ý trong form gửi yêu cầu. */
-export function FaqEntry({ item, compact }: { item: FaqItem; compact?: boolean }) {
+export function FaqEntry({ item }: { item: FaqItem }) {
   const { t } = useI18n();
   return (
-    <details className={cx(styles.qa, compact && styles.compact)}>
+    <details className={styles.qa}>
       <summary>{t(item.q)}</summary>
       <p>
         {t(item.a)}

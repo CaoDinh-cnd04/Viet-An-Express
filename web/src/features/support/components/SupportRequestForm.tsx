@@ -3,12 +3,10 @@ import { useSession } from '@/features/auth';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { Button, Icon } from '@/shared/ui';
-import { useBillLookup, useCreateSupportRequest, useRecentBills } from '../api';
-import { FAQ, FEEDBACK_TOPICS, FILE_ACCEPT, FILE_MAX_MB, HELP_TOPICS, SUPPORT_KIND_ORDER, SUPPORT_KINDS, TOPIC_FAQ } from '../constants';
-import { faqForTopic } from '../lib/faq';
+import { useBillLookup, useCreateSupportRequest } from '../api';
+import { FEEDBACK_TOPICS, FILE_ACCEPT, FILE_MAX_MB, HELP_TOPICS, SUPPORT_KIND_ORDER, SUPPORT_KINDS } from '../constants';
 import { draftError, newDraft, toNewSupportRequest, type RequestDraft, type RequestPreset } from '../lib/draft';
 import type { SupportTicket } from '../types';
-import { FaqEntry } from './SupportFaq';
 import styles from './SupportRequestForm.module.css';
 
 const RATES = ['Rất tệ', 'Tệ', 'Tạm', 'Tốt', 'Rất tốt'];
@@ -24,7 +22,8 @@ interface SupportRequestFormProps {
 
 /**
  * Form "Gửi yêu cầu mới" 1 cột, nhãn bên trái — lưu dbo.TContact như form "Yêu cầu" của Bill Online cũ.
- * Hỗ trợ & sự cố: mã vận đơn không bắt buộc (gợi ý đơn gần đây, hiện người nhận khi tra đúng); có mã thì nội dung không bắt buộc.
+ * Hỗ trợ & sự cố: mã vận đơn không bắt buộc (hiện người nhận khi tra đúng); có mã thì nội dung không bắt buộc.
+ * Liên hệ lấy theo tài khoản, không có ô nhập (23/11/2026 bỏ ô Liên hệ, dòng "Đơn gần đây" và khung gợi ý câu hỏi thường gặp).
  */
 export function SupportRequestForm({ preset = {}, onSent, onCancel }: SupportRequestFormProps) {
   const { t } = useI18n();
@@ -35,13 +34,10 @@ export function SupportRequestForm({ preset = {}, onSent, onCancel }: SupportReq
   const [draft, setDraft] = useState<RequestDraft>(() => newDraft(preset, account));
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
-  const [editContact, setEditContact] = useState(!account.contact);
   const [tried, setTried] = useState(false);
   const help = draft.kind !== 'gop_y';
   const set = (patch: Partial<RequestDraft>) => setDraft(d => ({ ...d, ...patch }));
 
-  const recent = useRecentBills();
-  const suggestions = faqForTopic(FAQ, TOPIC_FAQ, draft.topic);
   const found = useBillLookup(help ? draft.bill.trim() : '').data;
 
   const pickFile = (f: File | undefined) => {
@@ -85,14 +81,6 @@ export function SupportRequestForm({ preset = {}, onSent, onCancel }: SupportReq
             <input id="support-bill" className={cx(styles.input, styles.bill)} value={draft.bill} onChange={e => set({ bill: e.target.value })}
               placeholder={t('Không bắt buộc — vd 6179215')} />
             {found && <div className={styles.found}><Icon name="check" size={12} /> {found.cnee} · {found.ct} · {found.pcs}</div>}
-            {!!recent.data?.length && (
-              <div className={styles.chips}>
-                <span>{t('Đơn gần đây:')}</span>
-                {recent.data.map(o => (
-                  <button key={o.bill} type="button" onClick={() => set({ bill: o.bill })}>{o.bill}</button>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -105,16 +93,6 @@ export function SupportRequestForm({ preset = {}, onSent, onCancel }: SupportReq
           {(help ? HELP_TOPICS : FEEDBACK_TOPICS).map(x => <option key={x} value={x}>{t(x)}</option>)}
         </select>
       </div>
-
-      {help && !!suggestions.length && (
-        <div className={styles.row}>
-          <span />
-          <div className={styles.suggest}>
-            <div className={styles.suggestTitle}>{t('Có thể câu trả lời đã có ở đây')}</div>
-            {suggestions.map(f => <FaqEntry key={f.q} item={f} compact />)}
-          </div>
-        </div>
-      )}
 
       {!help && (
         <div className={styles.row}>
@@ -147,21 +125,6 @@ export function SupportRequestForm({ preset = {}, onSent, onCancel }: SupportReq
           {fileError && <div className={styles.error}>{fileError}</div>}
         </div>
       </div>
-
-      {help && (
-        <div className={styles.row}>
-          <label className={styles.label} htmlFor="support-contact">{t('Liên hệ')} <b>*</b></label>
-          {editContact ? (
-            <input id="support-contact" className={styles.input} value={draft.contact} onChange={e => set({ contact: e.target.value })}
-              placeholder={t('SĐT hoặc email để CS liên hệ')} aria-invalid={tried && !draft.contact.trim()} />
-          ) : (
-            <span className={styles.value}>
-              {[draft.requester, draft.contact].filter(Boolean).join(' · ')}{' '}
-              <button type="button" className={styles.link} onClick={() => setEditContact(true)}>{t('(đổi)')}</button>
-            </span>
-          )}
-        </div>
-      )}
 
       <div className={styles.actions}>
         {help ? (

@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VietAnExpress.SharedKernel.Application;
 using VietAnExpress.SharedKernel.Results;
@@ -38,7 +38,7 @@ internal sealed class GetOrdersHandler(ShipmentsDbContext db, OrderAccess access
         var scope = await access.ScopeAsync(q.Managed, ct);
         // Deleted = mục "Đơn đã xóa" (Status 2, 12/11/2026): cùng bộ lọc / phân trang, dòng kèm ngày / người / lý do xóa.
         var source = OrderSource.Of(db, q.Deleted);
-        var query = access.Apply(source.AsNoTracking(), scope);
+        var query = access.WithinHistory(access.Apply(source.AsNoTracking(), scope), scope);
         query = OrderListFilter.Apply(query, q, await access.CustomerMatchesAsync(scope, q, ct));
 
         var statuses = OrderListFilter.Statuses(q.Status);

@@ -102,14 +102,15 @@ internal sealed class SessionService(
         customer is null
             ? new SessionUserDto(0, agent.UserName, agent.FullName, AccountTypes.VietAn, "", "", null, null,
                 AvatarUrl: null, DefaultBranch: null, VietAnRoles, VietAnPermissions(null),
-                IsAdmin: false, AgentUserName: agent.UserName, AgentName: agent.FullName, CanAssignManager: agent.CanAssignManager)
+                IsAdmin: false, AgentUserName: agent.UserName, AgentName: agent.FullName, CanAssignManager: agent.CanAssignManager,
+                IsAdministrator: agent.IsAdministrator)
             : new SessionUserDto(customer.Id, agent.UserName, agent.FullName, AccountTypes.VietAn,
                 customer.Code, customer.CompanyName, customer.ContactName, customer.Email,
                 AvatarUrl: null, DefaultBranch: null, VietAnRoles, VietAnPermissions(customer),
                 Phone: customer.Phone, Address: customer.Address, TaxCode: customer.TaxCode, IsAdmin: true,
                 AgentUserName: agent.UserName, AgentName: agent.FullName, NewCustomer: customer.IsNew, CanAssignManager: agent.CanAssignManager,
                 ManagerPending: customer.ManagerPending, SalesPending: customer.SalesPending,
-                ManagerId: customer.ManagerId, ManagerName: customer.ManagerName);
+                ManagerId: customer.ManagerId, ManagerName: customer.ManagerName, IsAdministrator: agent.IsAdministrator);
 
     public async Task<SessionUserDto?> BuildUserAsync(CustomerLogin login, CancellationToken ct)
     {

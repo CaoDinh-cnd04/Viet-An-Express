@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using ClosedXML.Excel;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -39,7 +39,7 @@ internal sealed class ExportOrdersHandler(ShipmentsDbContext db, OrderAccess acc
         var today = nowVn.Date;
 
         var scope = await access.ScopeAsync(f.Managed, ct);
-        var query = OrderListFilter.Apply(access.Apply(db.LegacyOrders.AsNoTracking(), scope), f, await access.CustomerMatchesAsync(scope, f, ct));
+        var query = OrderListFilter.Apply(access.WithinHistory(access.Apply(db.LegacyOrders.AsNoTracking(), scope), scope), f, await access.CustomerMatchesAsync(scope, f, ct));
         query = OrderListFilter.ApplyStatus(query, f.Status, today);
         IQueryable<LegacyOrder> sorted = OrderListFilter.Sort(query, f.SortBy, f.SortDir);
         if (f.Page is not null && f.PageSize is not null)

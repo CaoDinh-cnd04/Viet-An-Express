@@ -23,6 +23,20 @@
   gap: var(--space-2);
 }
 
+/* Nút "Lưu nháp": cùng màu cam mơ như nút Lưu nháp ở trang tạo đơn */
+.draftButton {
+  border-color: var(--color-draft);
+  background: var(--color-draft);
+  color: var(--color-on-draft);
+  font-weight: 600;
+}
+
+.draftButton:hover:not(:disabled) {
+  border-color: var(--color-draft-hover);
+  background: var(--color-draft-hover);
+  color: var(--color-on-draft);
+}
+
 .cnee {
   display: grid;
   gap: 2px;

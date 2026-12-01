@@ -12,6 +12,11 @@ internal sealed class CatalogMark
     public const string Product = "SP";
     /// <summary>Loại đánh dấu: nhóm hàng chung (khóa = ID trong dbo.NhomHangHoa).</summary>
     public const string Category = "NHOM";
+    /// <summary>
+    /// Mặt hàng nhân viên Việt An đánh dấu yêu thích (20/11/2026): CustomerID = dbo.USERS.ID của nhân viên, không phải khách —
+    /// yêu thích của nhân viên riêng từng nhân viên, không lẫn vào thư viện của khách đang làm thay.
+    /// </summary>
+    public const string StaffProduct = "SP_NV";
     public const int KindMaxLength = 10;
     public const int KeyMaxLength = 64;
 

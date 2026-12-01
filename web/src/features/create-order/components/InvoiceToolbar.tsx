@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react';
-import { getErrorMessage, isNotImplemented } from '@/shared/api/http';
+import { useState } from 'react';
+import { isNotImplemented } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
-import { readFileAsText } from '@/shared/lib/files';
+import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
+import { isVietAnAgent, useSession } from '@/features/auth';
 import { Icon, Modal, Notice, useToast } from '@/shared/ui';
-import { importInvoiceFile, INVOICE_TEMPLATE_URL, useProductLibrary, useRecentInvoices } from '../api';
-import { parseInvoiceCsv } from '../lib/invoice-import';
+import { useProductLibrary, useRecentInvoices } from '../api';
 import type { InvoiceItemValues } from '@/features/order-form';
 import { invoiceItemFromProduct } from '../lib/product-library';
 import { ProductLibraryList } from './ProductLibraryList';
 import styles from './form.module.css';
 import panel from './QuickLookup.module.css';
+import libraryCss from './ProductLibraryList.module.css';
 
 interface InvoiceToolbarProps {
   /** Thêm dòng vào invoice; replace = thay toàn bộ (dùng khi chép invoice cũ). */
@@ -17,42 +18,35 @@ interface InvoiceToolbarProps {
 }
 
 /**
- * Khai invoice nhanh (tab "Khai invoice" của khung Hỗ trợ khách hàng): thư viện mặt hàng, chép invoice cũ,
- * nhập từ Excel (file mẫu Mau_Import_Invoice.xlsx, đọc ở backend; vẫn nhận .csv mẫu cũ) kèm tải file mẫu Excel.
+ * Khai invoice nhanh (tab "Khai invoice" của khung Hỗ trợ khách hàng): thư viện mặt hàng, chép invoice cũ.
+ * Nhập từ Excel / tải mẫu chuyển xuống hàng nút dưới bảng Invoice (InvoiceExcelImport, 20/11/2026).
  */
 export function InvoiceToolbar({ onItems }: InvoiceToolbarProps) {
   const toast = useToast();
   const { t } = useI18n();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [dialog, setDialog] = useState<'library' | 'recent' | null>(null);
-  const library = useProductLibrary(dialog === 'library');
-  const recent = useRecentInvoices(dialog === 'recent');
-
-  const [importing, setImporting] = useState(false);
-  // Excel (.xlsx) theo file mẫu: đọc ở backend; .csv (mẫu cũ) đọc ngay trên trình duyệt
-  const importFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (!/\.(xlsx|csv)$/i.test(file.name)) return toast.show('Chỉ nhận file Excel (.xlsx) theo mẫu hoặc .csv', 'error');
-    let items: InvoiceItemValues[];
-    let skipped: string[];
-    if (/\.csv$/i.test(file.name)) ({ items, skipped } = parseInvoiceCsv(await readFileAsText(file)));
-    else {
-      setImporting(true);
-      try {
-        ({ items, skipped } = await importInvoiceFile(file));
-      } catch (e) {
-        return toast.show(getErrorMessage(e, 'Không đọc được file Excel'), 'error');
-      } finally {
-        setImporting(false);
-      }
-    }
-    if (items.length) onItems(items, 'append');
-    const added = t('Đã thêm {n} mặt hàng vào Invoice', { n: items.length });
-    const errors = skipped.length
-      ? t(', bỏ qua {n} dòng lỗi ({list})', { n: skipped.length, list: skipped.slice(0, 2).map(s => t(s)).join('; ') + (skipped.length > 2 ? '…' : '') })
-      : '';
-    toast.show(added + errors, items.length ? 'success' : 'error');
+  // Nhân viên Việt An làm khách mới (20/11/2026): thư viện của các khách trong phạm vi nhân viên, tìm trên máy chủ (≤ 30 mặt hàng).
+  const session = useSession();
+  const user = session.data?.status === 'authenticated' ? session.data.user : null;
+  const sharedLibrary = isVietAnAgent(user) && user?.newCustomer === true;
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const scheduleQuery = useDebouncedCallback((q: string) => setQuery(q), 300);
+  const library = useProductLibrary(dialog === 'library', sharedLibrary ? query : '');
+  const onSearch = (q: string) => {
+    setSearch(q);
+    scheduleQuery(q.trim().length >= 2 ? q.trim() : '');
   };
+  // Nhân viên Việt An (20/11/2026): tìm invoice theo mã bill / tên khách trong phạm vi nhân viên, cả bill phần mềm cũ.
+  const agent = isVietAnAgent(user);
+  const [billSearch, setBillSearch] = useState('');
+  const [billQuery, setBillQuery] = useState('');
+  const scheduleBillQuery = useDebouncedCallback((q: string) => setBillQuery(q), 400);
+  const onBillSearch = (q: string) => {
+    setBillSearch(q);
+    scheduleBillQuery(q.trim().length >= 2 ? q.trim() : '');
+  };
+  const recent = useRecentInvoices(dialog === 'recent', agent ? billQuery : '');
 
   const unavailable = (e: unknown) =>
     isNotImplemented(e) ? <Notice tone="warning">{t('Chức năng đang được kết nối máy chủ.')}</Notice> : <Notice tone="danger">{t('Không tải được dữ liệu.')}</Notice>;
@@ -67,29 +61,34 @@ export function InvoiceToolbar({ onItems }: InvoiceToolbarProps) {
         <Icon name="clock" size={15} />
         <span><b>{t('Invoice cũ')}</b></span>
       </button>
-      {/* Nhập từ Excel | File mẫu: 1 chức năng, nút tách đôi */}
-      <div className={panel.split}>
-        <button type="button" className={panel.action} onClick={() => fileRef.current?.click()} disabled={importing} title={t('File Excel theo mẫu, tối đa 49 mặt hàng')}>
-          <Icon name="upload" size={15} />
-          <span><b>{t(importing ? 'Đang đọc file…' : 'Nhập từ Excel')}</b></span>
-        </button>
-        <a className={panel.splitSide} href={INVOICE_TEMPLATE_URL} download="Mau_Import_Invoice.xlsx">
-          <Icon name="download" size={15} /> {t('Tải mẫu Excel')}
-        </a>
-      </div>
-      <input ref={fileRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="visually-hidden" tabIndex={-1} onChange={e => { void importFile(e.target.files?.[0]); e.target.value = ''; }} />
 
       <Modal open={dialog === 'library'} title="Thư viện mặt hàng" size="lg" onClose={() => setDialog(null)}>
-        {library.isError ? unavailable(library.error) : library.isLoading ? <p className={styles.pickerEmpty}>{t('Đang tải…')}</p> : !library.data?.length ? (
+        {library.isError ? unavailable(library.error) : library.isLoading ? <p className={styles.pickerEmpty}>{t('Đang tải…')}</p> : !library.data?.length && !sharedLibrary ? (
           <p className={styles.pickerEmpty}>{t('Chưa có mặt hàng đã lưu.')}</p>
         ) : (
-          <ProductLibraryList products={library.data} onPick={p => { onItems([invoiceItemFromProduct(p)], 'append'); setDialog(null); toast.show(t('Đã thêm vào Invoice'), 'success'); }} />
+          <ProductLibraryList
+            products={library.data ?? []}
+            shared={sharedLibrary ? { query: search, onQuery: onSearch } : undefined}
+            onPick={p => { onItems([invoiceItemFromProduct(p)], 'append'); setDialog(null); toast.show(t('Đã thêm vào Invoice'), 'success'); }}
+          />
         )}
       </Modal>
 
       <Modal open={dialog === 'recent'} title="Chép invoice từ đơn cũ" size="lg" onClose={() => setDialog(null)}>
+        {agent && (
+          <div className={styles.invoiceSearch}>
+            <label className={libraryCss.search}>
+              <Icon name="search" size={15} />
+              <input placeholder={t('Mã bill hoặc tên khách hàng…')} aria-label={t('Tìm invoice theo mã bill hoặc tên khách hàng')}
+                value={billSearch} onChange={e => onBillSearch(e.target.value)} />
+            </label>
+            <p className={libraryCss.sharedHint}>
+              {t('Gõ mã bill hoặc tên / mã khách để tìm invoice của các khách (cả bill phần mềm cũ) — tối đa 20 bill gần nhất.')}
+            </p>
+          </div>
+        )}
         {recent.isError ? unavailable(recent.error) : recent.isLoading ? <p className={styles.pickerEmpty}>{t('Đang tải…')}</p> : !recent.data?.length ? (
-          <p className={styles.pickerEmpty}>{t('Chưa có invoice nào.')}</p>
+          <p className={styles.pickerEmpty}>{t(billQuery ? 'Không tìm thấy invoice nào.' : 'Chưa có invoice nào.')}</p>
         ) : (
           <ul className={styles.pickerList}>
             {recent.data.map(inv => (
@@ -97,6 +96,7 @@ export function InvoiceToolbar({ onItems }: InvoiceToolbarProps) {
                 <button type="button" className={styles.pickerItem} onClick={() => { onItems(inv.items.map(invoiceItemFromProduct), 'replace'); setDialog(null); toast.show(t('Đã chép invoice {bill}', { bill: inv.bill }), 'success'); }}>
                   <span className={styles.pickerText}>
                     <strong>{inv.bill} · {inv.cnee}</strong>
+                    {inv.customer && <span>{inv.customer}</span>}
                     <span>{inv.date} · {t('{n} mặt hàng', { n: inv.items.length })} · {inv.currency}</span>
                   </span>
                   <span className={styles.pickerGo}>{t('Chép')}</span>

@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using VietAnExpress.SharedKernel.Authorization;
@@ -37,13 +37,25 @@ internal sealed class OrderImportController : ApiControllerBase
     [ProducesResponseType<ApiResponse<ImportResultDto>>(StatusCodes.Status200OK)]
     public Task<IActionResult> ImportCommit([FromForm] ImportForm form, CancellationToken ct) => Import(form, commit: true, ct);
 
-    private async Task<IActionResult> Import(ImportForm form, bool commit, CancellationToken ct)
+    /// <summary>
+    /// Lưu nháp các dòng hợp lệ của file (23/11/2026) — mỗi dòng 1 đơn chưa in (dbo.MaVanDon Status 0, chưa cấp số), xem / sửa / in
+    /// ở "Đơn nháp &amp; chưa in"; dòng lỗi bị bỏ qua.
+    /// </summary>
+    [HttpPost("import/draft")]
+    [HasPermission(ShipmentsPermissions.Create)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ImportOrdersCommand.MaxBytes + 64 * 1024)]
+    [ProducesResponseType<ApiResponse<ImportResultDto>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> ImportDraft([FromForm] ImportForm form, CancellationToken ct) => Import(form, commit: true, ct, asDraft: true);
+
+    private async Task<IActionResult> Import(ImportForm form, bool commit, CancellationToken ct, bool asDraft = false)
     {
         if (form.File is not { Length: > 0 } file) return Problem(ImportErrors.Empty);
         await using var stream = file.OpenReadStream();
         var result = await Sender.Send(
-            new ImportOrdersCommand(stream, file.FileName, file.Length, form.Service, form.Hub, form.Branch, commit), ct);
+            new ImportOrdersCommand(stream, file.FileName, file.Length, form.Service, form.Hub, form.Branch, commit, asDraft), ct);
         var message = !result.IsSuccess ? null
+            : asDraft ? $"Đã lưu {result.Value.Created} đơn nháp"
             : commit ? $"Đã tạo {result.Value.Created} đơn"
             : $"{result.Value.Valid}/{result.Value.Total} dòng hợp lệ";
         return FromResult(result, message);

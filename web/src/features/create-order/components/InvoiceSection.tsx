@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useState } from 'react';
 import { get, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
-import { isPerPackageInvoice } from '@/shared/config/domain';
+import { hubCurrency, isPerPackageInvoice } from '@/shared/config/domain';
+import { isVietAnAgent, useSession } from '@/features/auth';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { Button, Card, Icon, Notice, SelectField, TextField } from '@/shared/ui';
 import { CURRENCIES, DUTY_TERMS } from '../constants';
 import { DUTY_TERMS_ENABLED, EXPORT_OTHER_MAX, EXPORT_TYPES, OTHER_EXPORT_TYPE, RULES, invoiceTotal, lineTotal, copyPreviousPackage, invoicePackageCount, packageGroups, syncPackageItems, emptyInvoiceItem, writeInvoiceItems, type CreateOrderValues } from '@/features/order-form';
 import { useFieldBinder } from '../hooks/useFieldBinder';
+import { InvoiceExcelImport } from './InvoiceExcelImport';
 import { InvoicePaste } from './InvoicePaste';
 import { ResetButton } from './ResetButton';
 import { SectionTitle } from './SectionTitle';
@@ -26,7 +28,7 @@ const autoGrow = (e: React.FormEvent<HTMLTextAreaElement>) => {
 export function InvoiceSection() {
   const bind = useFieldBinder();
   const { t } = useI18n();
-  const { control, register, formState, trigger, getValues } = useFormContext<CreateOrderValues>();
+  const { control, register, formState, trigger, getValues, setValue } = useFormContext<CreateOrderValues>();
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'invoice.items' });
   const [type, items = [], currency, shippingFee] = useWatch({ control, name: ['shipment.type', 'invoice.items', 'invoice.currency', 'invoice.shippingFee'] });
   const [hub, packages = [], pieces] = useWatch({ control, name: ['service.hub', 'packages', 'shipment.pieces'] });
@@ -45,9 +47,24 @@ export function InvoiceSection() {
   const exportType = useWatch({ control, name: 'invoice.exportType' });
   const otherExport = exportType === OTHER_EXPORT_TYPE;
   // Bỏ qua invoice — nhân viên Việt An khai hộ (12/11/2026): ẩn bảng mặt hàng, vẫn in & cấp bill được.
+  // Từ 20/11/2026 chỉ nhân viên Việt An thấy ô này; khách luôn khai invoice — đơn mở lại không có dòng invoice (tự tích) thì bỏ tích.
   const byVietAn = useWatch({ control, name: 'invoice.byVietAn' }) === true;
+  const session = useSession();
+  const user = session.data?.status === 'authenticated' ? session.data.user : null;
+  const agent = isVietAnAgent(user);
+  useEffect(() => {
+    if (!user || agent || !byVietAn) return;
+    setValue('invoice.byVietAn', false);
+    if ((getValues('invoice.items') ?? []).length === 0) replace([emptyInvoiceItem()]);
+  }, [user, agent, byVietAn, setValue, getValues, replace]);
   const exportTypes = [...EXPORT_TYPES, ...(exportType && !EXPORT_TYPES.some(o => o.value === exportType) ? [{ value: exportType, label: exportType }] : [])];
-  const currencies = CURRENCIES.some(c => c === currency) || !currency ? CURRENCIES : [...CURRENCIES, currency];
+  // Chuyên tuyến Singapore / Úc / EU: tiền tệ khóa SGD / AUD / EUR (23/11/2026) — chỉ còn 1 lựa chọn, tự đổi khi chọn hub.
+  // Không dùng disabled: react-hook-form bỏ giá trị ô bị khóa khi kiểm tra.
+  const lockedCurrency = hubCurrency(hub);
+  useEffect(() => {
+    if (lockedCurrency && getValues('invoice.currency') !== lockedCurrency) setValue('invoice.currency', lockedCurrency, { shouldDirty: true, shouldValidate: true });
+  }, [lockedCurrency, getValues, setValue]);
+  const currencies = lockedCurrency ? [lockedCurrency] : CURRENCIES.some(c => c === currency) || !currency ? CURRENCIES : [...CURRENCIES, currency];
   const fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
   const err = (i: number, key: ItemKey) => get(formState.errors, `invoice.items.${i}.${key}`)?.message as string | undefined;
   // numeric: chỉ nhận số; maxDecimals: số chữ số sau dấu chấm tối đa (đơn giá: 2).
@@ -105,7 +122,7 @@ export function InvoiceSection() {
   );
 
   return (
-    <Card accent className={styles.cleanCard} title={<SectionTitle icon="file" title="Invoice" sub="Khai báo hải quan" />}
+    <Card accent className={styles.cleanCard} title={<SectionTitle icon="file" title="Invoice" />}
       actions={<ResetButton section="invoice" />}>
       {type === 'DOC' ? (
         <p className={styles.hint}>{t('Đơn chứng từ (DOC) không cần khai invoice. Chỉ khai shipping fee bên dưới nếu có.')}</p>
@@ -124,10 +141,12 @@ export function InvoiceSection() {
             )}
             <SelectField label="Tiền tệ" required placeholder="Tiền tệ" options={currencies} {...bind('invoice.currency')} />
           </div>
-          <label className={styles.skipInvoice}>
-            <input type="checkbox" {...register('invoice.byVietAn', { onChange: () => void trigger('invoice') })} />
-            {t('Bỏ qua invoice — nhân viên Việt An sẽ khai hộ')}
-          </label>
+          {agent && (
+            <label className={styles.skipInvoice}>
+              <input type="checkbox" {...register('invoice.byVietAn', { onChange: () => void trigger('invoice') })} />
+              {t('Bỏ qua invoice — nhân viên Việt An sẽ khai hộ')}
+            </label>
+          )}
           {byVietAn ? (
             <p className={styles.notice}>
               {t('Không cần khai mặt hàng: đơn vẫn tạo và in bill được, chưa kèm invoice. Nhân viên Việt An sẽ khai invoice giúp bạn.')}
@@ -164,7 +183,7 @@ export function InvoiceSection() {
                               {fmt.format(g.indices.reduce((s, i) => s + (items[i] ? lineTotal(items[i]) : 0), 0))} {currency}
                             </span>
                             {!g.extra && g.pkg > 1 && (
-                              <Button size="sm" variant="ghost" onClick={() => replace(copyPreviousPackage(getValues('invoice.items') ?? [], g.pkg))}>
+                              <Button size="sm" variant="primary" onClick={() => replace(copyPreviousPackage(getValues('invoice.items') ?? [], g.pkg))}>
                                 {t('Chép từ kiện trước')}
                               </Button>
                             )}
@@ -176,7 +195,7 @@ export function InvoiceSection() {
                         <tr className={styles.packageFoot}>
                           <td colSpan={8}>
                             <Button size="sm" onClick={() => append({ ...emptyInvoiceItem(), package: String(g.pkg) })}>
-                              <Icon name="plus" size={15} /> {t('Thêm mặt hàng')}
+                              {t('Thêm mặt hàng')}
                             </Button>
                           </td>
                         </tr>
@@ -196,7 +215,7 @@ export function InvoiceSection() {
           <div className={styles.tableFooter}>
             {!perPackage && (
               <Button size="sm" onClick={() => append(emptyInvoiceItem())}>
-                <Icon name="plus" size={15} /> {t('Thêm mặt hàng')}
+                {t('Thêm mặt hàng')}
               </Button>
             )}
             {!pasting && (
@@ -204,6 +223,8 @@ export function InvoiceSection() {
                 {t('Dán từ Excel')}
               </Button>
             )}
+            {/* Nhập từ Excel · Tải mẫu Excel: chỉ hiện sau khi bấm "Dán từ Excel" (20/11/2026) */}
+            {pasting && <InvoiceExcelImport onItems={list => addPasted(list, 1)} />}
           </div>
           {pasting && <InvoicePaste onItems={addPasted} packageCount={perPackage ? count : undefined} onClose={() => setPasting(false)} />}
           </>)}

@@ -34,8 +34,6 @@ internal sealed class LegacyCustomer
     public string? SubTer { get; private set; }
     /// <summary>Tên đăng nhập portal / hệ thống cũ (TCustomer.Login_UserName) — chỉ để nhân viên Việt An tìm khách.</summary>
     public string? LoginUserName { get; private set; }
-    /// <summary>Nguồn khách (TCustomer.CustomerSource) — <see cref="NewCustomers.NewCustomerRules.Marker"/> = khách mới tạo từ portal, CS cần hoàn thiện ở CMS.</summary>
-    public string? Source { get; private set; }
     /// <summary>Nhân viên tạo hồ sơ (TCustomer.Reg_ID → USERS.ID). Khách mới: Staff_ID = Reg_ID nghĩa là chưa ai gán người phụ trách.</summary>
     public int? CreatedBy { get; private set; }
 
@@ -65,6 +63,5 @@ internal sealed class LegacyCustomerConfiguration : IEntityTypeConfiguration<Leg
         b.Property(x => x.SubTer).HasMaxLength(500);
         b.Property(x => x.LoginUserName).HasColumnName("Login_UserName").HasMaxLength(50);
         b.Property(x => x.CreatedBy).HasColumnName("Reg_ID");
-        b.Property(x => x.Source).HasColumnName("CustomerSource").HasMaxLength(LegacyCustomer.TextMaxLength);
     }
 }

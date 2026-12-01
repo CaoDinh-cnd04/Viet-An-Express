@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mẫu tiêu đề khung (đợt 3) — tô màu 1 phần</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --brand:#0b4d39; --brand-soft:#e6f4ea; --text:#1a202c; --muted:#5b6575; --border:#c9ced6; --border-strong:#b5bcc8; --bg:#f3f4f6; --danger:#c42e28; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; font:13px/1.45 'Plus Jakarta Sans',system-ui,sans-serif; color:var(--text); background:var(--bg); }
+  h1 { font-size:16px; margin:0 0 4px; }
+  .intro { margin:0 0 20px; color:var(--muted); }
+  .list { display:grid; grid-template-columns:repeat(2, minmax(0, 560px)); gap:28px 24px; }
+  .tag { margin:0 0 8px; font-weight:600; }
+  .tag span { font-weight:400; color:var(--muted); }
+
+  .card { background:#fff; border:1px solid var(--border); border-radius:6px; }
+  .head { display:flex; align-items:center; justify-content:space-between; min-height:44px; padding:0 16px; border-bottom:1px solid var(--border); }
+  .head h2 { margin:0; font-size:15px; font-weight:700; }
+  .links { display:flex; gap:14px; font-size:12.5px; }
+  .links a { color:var(--muted); text-decoration:none; }
+  .body { padding:12px 16px 14px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; margin-bottom:10px; }
+  .row:last-child { margin-bottom:0; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
+  label i { color:var(--danger); font-style:normal; }
+  input { width:100%; height:32px; padding:0 9px; font:inherit; border:1px solid var(--border-strong); border-radius:4px; }
+
+  /* 1 — tab nhạt: nền nhạt sau tên + gạch xanh dưới (đang chạy) */
+  .v1 .head { padding-left:0; }
+  .v1 .head h2 { align-self:stretch; display:flex; align-items:center; padding:0 16px; margin-bottom:-1px; background:var(--brand-soft); color:var(--brand); border-bottom:3px solid var(--brand); border-radius:6px 0 0 0; }
+
+  /* 2 — dải màu đứng ở mép trái của tiêu đề (chỉ cao bằng dòng tiêu đề) */
+  .v2 .head { position:relative; }
+  .v2 .head::before { content:''; position:absolute; left:-1px; top:-1px; bottom:-1px; width:5px; background:var(--brand); border-radius:6px 0 0 0; }
+  .v2 .head h2 { color:var(--brand); }
+
+  /* 3 — bút dạ quang: vệt xanh nhạt sau nửa dưới chữ */
+  .v3 .head h2 { background:linear-gradient(transparent 55%, #bfe3cf 55%); padding:0 3px; }
+
+  /* 4 — ô số xanh đậm trước tên, tên chữ đen */
+  .v4 .head h2 { display:flex; align-items:center; gap:10px; }
+  .v4 .num { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:4px; background:var(--brand); color:#fff; font-size:13px; }
+
+  /* 5 — chữ xanh + kẻ xanh dưới tiêu đề chỉ bằng bề rộng chữ (như tab đang chọn) */
+  .v5 .head { align-items:stretch; }
+  .v5 .head h2 { display:flex; align-items:center; color:var(--brand); border-bottom:2px solid var(--brand); margin-bottom:-1px; }
+  .v5 .links { align-self:center; }
+
+  /* 6 — viền trái cả khung xanh, tiêu đề chữ đen */
+  .v6 .card { border-left:4px solid var(--brand); }
+
+  /* 7 — nhãn xanh nhạt bo tròn sau tên (chỉ ôm chữ) */
+  .v7 .head h2 { background:var(--brand-soft); color:var(--brand); padding:3px 12px; border-radius:4px; }
+
+  /* 8 — chữ trắng trong ô xanh đậm góc trái (đã thử, bạn chê) */
+  .v8 .head { padding-left:0; align-items:stretch; }
+  .v8 .head h2 { display:flex; align-items:center; padding:0 16px; background:var(--brand); color:#fff; border-radius:6px 0 6px 0; }
+  .v8 .links { align-self:center; }
+</style>
+</head>
+<body>
+<h1>Tiêu đề khung — chỉ tô màu 1 phần (1–7)</h1>
+<p class="intro">Phần còn lại của tiêu đề nền trắng. Số 8 là kiểu đã thử lúc nãy, để so.</p>
+<div class="list" id="list"></div>
+<template id="t">
+  <div class="body">
+    <div class="row"><div><label>Tên công ty / người gửi <i>*</i></label><input></div><div><label>Shipper gốc (nếu gửi hộ)</label><input></div></div>
+    <div class="row"><div><label>Người liên hệ <i>*</i></label><input></div><div><label>Điện thoại <i>*</i></label><input></div></div>
+  </div>
+</template>
+<script>
+  const items = [
+    [1, 'Tab nhạt', 'nền xanh nhạt sau tên + gạch xanh dưới — đang chạy'],
+    [2, 'Dải màu mép trái', 'chỉ cao bằng dòng tiêu đề, chữ xanh'],
+    [3, 'Bút dạ quang', 'vệt xanh nhạt sau nửa dưới chữ'],
+    [4, 'Ô số trước tên', 'số trắng trong ô xanh, tên chữ đen'],
+    [5, 'Gạch xanh dưới chữ', 'dài bằng chữ, như tab đang chọn'],
+    [6, 'Viền trái cả khung', 'tiêu đề chữ đen'],
+    [7, 'Nhãn nhạt ôm chữ', 'nền xanh nhạt chỉ quanh tên'],
+    [8, 'Ô xanh đậm chữ trắng', 'đã thử lúc nãy']
+  ];
+  const body = document.getElementById('t').innerHTML;
+  document.getElementById('list').innerHTML = items.map(([n, name, note]) => `
+    <div class="v${n}">
+      <p class="tag">${n}. ${name} <span>— ${note}</span></p>
+      <section class="card">
+        <div class="head"><h2>${n === 4 ? '<span class="num">1</span>' : ''}Người gửi</h2><div class="links"><a href="#">Điền lại</a></div></div>
+        ${body}
+      </section>
+    </div>`).join('');
+</script>
+</body>
+</html>

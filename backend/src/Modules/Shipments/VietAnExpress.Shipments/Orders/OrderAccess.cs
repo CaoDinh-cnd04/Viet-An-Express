@@ -1,4 +1,4 @@
-using VietAnExpress.Customers.Contracts;
+﻿using VietAnExpress.Customers.Contracts;
 using VietAnExpress.SharedKernel.Application;
 using VietAnExpress.SharedKernel.Results;
 using VietAnExpress.Shipments.Catalog;
@@ -21,7 +21,11 @@ internal static class OrderErrors
         Error.BusinessRule("DRAFT_INVALID_PAYLOAD", "Dữ liệu đơn nháp không đọc được — vui lòng mở đơn và lưu lại");
     public static readonly Error CustomerNotFound = Error.BusinessRule("CUSTOMER_NOT_FOUND",
         "Không tìm thấy hồ sơ khách hàng — vui lòng liên hệ nhân viên kinh doanh Việt An");
-    public static readonly Error CustomerRequired = Error.Forbidden("ORDER_CUSTOMER_REQUIRED",
+    public static Error CustomerExists(string? code, string name, string? manager) => Error.BusinessRule("CUSTOMER_EXISTS",
+        $"Số điện thoại người gửi đã có ở khách \"{name}\"{(string.IsNullOrWhiteSpace(code) ? "" : $" ({code})")}" +
+        $"{(string.IsNullOrWhiteSpace(manager) ? "" : $", phụ trách: {manager}")} — không tạo khách mới trùng. " +
+        "Khách của bạn thì chọn \"Tiếp tục khách này\"; khách do sale khác phụ trách thì nhờ sale đó hoặc CS tạo đơn");
+    public static readonly Error CustomerRequired =Error.Forbidden("ORDER_CUSTOMER_REQUIRED",
         "Vui lòng đăng nhập bằng tài khoản khách hàng để tạo đơn");
 }
 
@@ -30,7 +34,9 @@ internal static class OrderErrors
 /// chỉ lấy đơn tài khoản con đó tạo (MaVanDon.Customer_Staff_ID).
 /// Nhân viên Việt An xem đơn khách mình phụ trách: <paramref name="CustomerIds"/> = các khách đó, <paramref name="AllCustomers"/> = mọi khách.
 /// </summary>
-internal sealed record OrderScope(long CustomerId, long? StaffId, IReadOnlyList<long>? CustomerIds = null, bool AllCustomers = false)
+/// <param name="Administrator">Nhân viên Việt An vai trò Administrator — xem đơn không giới hạn thời gian (<see cref="OrderAccess.WithinHistory"/>).</param>
+internal sealed record OrderScope(long CustomerId, long? StaffId, IReadOnlyList<long>? CustomerIds = null, bool AllCustomers = false,
+    bool Administrator = false)
 {
     /// <summary>Đơn của nhiều khách (trang "Đơn các khách hàng") — dòng cần kèm mã / tên khách.</summary>
     public bool IsManaged => AllCustomers || CustomerIds is not null;
@@ -40,7 +46,7 @@ internal sealed record OrderScope(long CustomerId, long? StaffId, IReadOnlyList<
 /// Phạm vi đơn: khách chỉ thấy / ghi đơn có CustomerID = mã khách của mình (dbo.TCustomer.CustomerID).
 /// Tài khoản con chỉ thấy đơn và nháp mình tạo; tài khoản chính thấy hết.
 /// </summary>
-internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers)
+internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers, TimeProvider? clock = null)
 {
     /// <summary>Chưa đăng nhập bằng tài khoản khách → không thấy đơn nào (Id không tồn tại).</summary>
     private const long NoCustomer = -1;
@@ -50,8 +56,14 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers)
     /// <summary>Tài khoản con đang đăng nhập (ghi vào MaVanDon.Customer_Staff_ID khi tạo đơn); null = tài khoản chính.</summary>
     public long? CreatorStaffId => user.StaffId;
 
-    public Task<OrderScope> ScopeAsync(CancellationToken ct) =>
-        Task.FromResult(new OrderScope(user.CustomerId ?? NoCustomer, user.RestrictedStaffId()));
+    public async Task<OrderScope> ScopeAsync(CancellationToken ct)
+    {
+        var scope = new OrderScope(user.CustomerId ?? NoCustomer, user.RestrictedStaffId());
+        // Nhân viên Việt An làm thay khách: quản trị xem đơn không giới hạn thời gian.
+        return user.VietAnUserId is { } agentId && await customers.GetVietAnUserAsync(agentId, ct) is { IsAdministrator: true }
+            ? scope with { Administrator = true }
+            : scope;
+    }
 
     /// <param name="managed">true = đơn mọi khách nhân viên Việt An đang đăng nhập phụ trách (không phụ thuộc khách đang chọn).</param>
     public Task<OrderScope> ScopeAsync(bool managed, CancellationToken ct) => managed ? ManagedScopeAsync(ct) : ScopeAsync(ct);
@@ -65,8 +77,8 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers)
         if (user.VietAnUserId is not { } agentId || await customers.GetVietAnUserAsync(agentId, ct) is not { } agent)
             return new OrderScope(NoCustomer, null);
         return agent.ViewAllCustomers
-            ? new OrderScope(NoCustomer, null, AllCustomers: true)
-            : new OrderScope(NoCustomer, null, await customers.GetCustomerIdsOfManagerAsync(agent.Id, ct));
+            ? new OrderScope(NoCustomer, null, AllCustomers: true, Administrator: agent.IsAdministrator)
+            : new OrderScope(NoCustomer, null, await customers.GetCustomerIdsOfManagerAsync(agent.Id, ct), Administrator: agent.IsAdministrator);
     }
 
     /// <summary>
@@ -138,6 +150,31 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers)
         return result;
     }
 
+    /// <summary>Khách chỉ xem được đơn tạo trong ngần này tháng gần nhất (01/12/2026).</summary>
+    public const int CustomerHistoryMonths = 6;
+
+    /// <summary>Ngày đầu tiên khách còn xem được đơn (theo ngày giờ Việt Nam). Hàm thuần — có test.</summary>
+    public static DateTime CustomerHistoryStart(DateTime today) => today.Date.AddMonths(-CustomerHistoryMonths);
+
+    /// <summary>Nhân viên Việt An chỉ xem đơn tạo trong ngần này năm gần nhất (01/12/2026).</summary>
+    public const int StaffHistoryYears = 3;
+
+    /// <summary>Ngày đầu tiên nhân viên Việt An còn xem được đơn. Hàm thuần — có test.</summary>
+    public static DateTime StaffHistoryStart(DateTime today) => today.Date.AddYears(-StaffHistoryYears);
+
+    /// <summary>
+    /// Giới hạn đơn xem được (danh sách, chi tiết, hành trình, in, xuất bảng kê): khách / tài khoản con chỉ thấy đơn tạo trong
+    /// <see cref="CustomerHistoryMonths"/> tháng gần nhất; nhân viên Việt An (làm thay khách hoặc trang "Tất cả đơn hàng") <see cref="StaffHistoryYears"/> năm;
+    /// vai trò Administrator không giới hạn.
+    /// </summary>
+    public IQueryable<LegacyOrder> WithinHistory(IQueryable<LegacyOrder> query, OrderScope scope)
+    {
+        if (scope.Administrator) return query;
+        var today = VietnamTime.Now(clock ?? TimeProvider.System);
+        var start = scope.IsManaged || user.VietAnUserId is not null ? StaffHistoryStart(today) : CustomerHistoryStart(today);
+        return query.Where(o => o.CreateDate >= start);
+    }
+
     public IQueryable<LegacyOrder> Apply(IQueryable<LegacyOrder> query, OrderScope scope)
     {
         if (scope.AllCustomers) return query.Where(o => o.CustomerId != null && o.CustomerId > 0);
@@ -178,14 +215,23 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers)
     }
 
     /// <summary>
-    /// Khách mới (nút "Tạo khách mới" của nhân viên Việt An): người gửi của đơn vừa lưu → hồ sơ dbo.TCustomer, để CS hoàn thiện ở CMS.
-    /// Khách đã được CS hoàn thiện (hết đánh dấu khách mới) thì module Customers bỏ qua.
+    /// Khách mới mà số điện thoại người gửi trùng khách đã có (kể cả dòng khách mới sale khác tạo hôm trước) → không cho tạo khách mới
+    /// (20/11/2026, người dùng chốt: không xét tên — khách cá nhân hay để tên thường). Khách đã có / SĐT không trùng → null.
     /// </summary>
-    public async Task FillNewCustomerAsync(LegacyCustomerRef customer, OrderPayload payload, CancellationToken ct)
+    public async Task<Error?> ExistingCustomerAsync(long customerId, bool isNew, string? phone, CancellationToken ct)
     {
-        if (!customer.IsNew) return;
+        if (!isNew || await customers.FindDuplicateCustomerAsync(customerId, phone, ct) is not { } dup) return null;
+        return OrderErrors.CustomerExists(dup.Customer.Code, dup.Customer.CompanyName, dup.ManagerName);
+    }
+
+    /// <summary>
+    /// Khách mới (nút "Tạo khách mới" của nhân viên Việt An): người gửi của bill vừa in → hồ sơ dbo.TCustomer, để CS hoàn thiện ở CMS.
+    /// Khách không phải khách mới / đã được CS hoàn thiện (hết đánh dấu khách mới) thì module Customers bỏ qua.
+    /// </summary>
+    public async Task FillNewCustomerAsync(long customerId, OrderPayload payload, CancellationToken ct)
+    {
         var s = payload.Shipper;
-        await customers.FillNewCustomerAsync(customer.LegacyCustomerId,
+        await customers.FillNewCustomerAsync(customerId,
             new NewCustomerInfo(s.Company, s.Contact, s.Tel, s.Address, s.TaxId, s.Email), VietAnUserId, ct);
     }
 }

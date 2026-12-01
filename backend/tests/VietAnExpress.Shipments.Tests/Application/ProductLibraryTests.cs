@@ -65,6 +65,25 @@ public class ProductLibraryTests
     }
 
     [Fact]
+    public void Thu_vien_30_dong_van_giu_mat_hang_yeu_thich_cu()
+    {
+        var lines = new[] { Line(9, 3, "Dress", 12.5m), Line(8, 3, "Scarf", 5m), Line(7, 3, "Shirt", 8m) };
+        var shirt = ProductLibrary.ToDto(lines[2]).Id;
+        var library = ProductLibrary.Build(lines, max: 1, new Dictionary<string, ProductMark> { [shirt] = new(true, false) });
+        Assert.Equal(["Shirt"], library.Select(p => p.DescEn));
+    }
+
+    [Fact]
+    public void Nhan_vien_Viet_An_yeu_thich_theo_nhan_vien_da_xoa_theo_khach()
+    {
+        var customer = new Dictionary<string, ProductMark> { ["a"] = new(true, false), ["b"] = new(false, true) };
+        var marks = ProductLibrary.StaffMarks(customer, ["c", "b"]);
+        Assert.False(marks.ContainsKey("a")); // yêu thích của khách không áp cho nhân viên
+        Assert.Equal(new ProductMark(false, true), marks["b"]); // khách đã xóa → vẫn ẩn
+        Assert.Equal(new ProductMark(true, false), marks["c"]);
+    }
+
+    [Fact]
     public void Invoice_cu_gom_theo_don_moi_nhat_truoc()
     {
         var newer = new LegacyOrder { Id = 3, OrderNumber = 90000003, ConsigneeName = "LINEX", CreateDate = new DateTime(2026, 9, 29), Currency = "SGD" };
@@ -82,5 +101,22 @@ public class ProductLibraryTests
         Assert.Equal(("LINEX", "29/09/2026", "USD"), (recent[0].Cnee, recent[0].Date, recent[0].Currency));
         Assert.Equal(["Dress", "Scarf"], recent[0].Items.Select(i => i.DescEn)); // giữ thứ tự khai trong đơn
         Assert.Single(ProductLibrary.Recent(lines, max: 1));
+    }
+
+    [Fact]
+    public void Tim_invoice_gop_bill_portal_va_phan_mem_cu_trung_so_lay_ban_portal()
+    {
+        DatedInvoice Inv(string bill, int day, string en, long customer = 1) => new(customer, new DateTime(2026, 11, day),
+            InvoiceSearch.ToInvoice(bill, " ACME ", new DateTime(2026, 11, day), null, en.Length == 0 ? [] : [Line(1, 1, en, 3m)]));
+
+        var merged = InvoiceSearch.Merge(
+            [Inv("6194898", 10, "Dress")],
+            [Inv("6194898", 9, "Old"), Inv("5000001", 12, "Scarf"), Inv("5000002", 15, "")],
+            max: 10);
+
+        Assert.Equal(["5000001", "6194898"], merged.Select(x => x.Invoice.Bill)); // mới nhất trước, bỏ bill không có mặt hàng
+        Assert.Equal("Dress", merged[1].Invoice.Items[0].DescEn);                // trùng số bill → bản portal
+        Assert.Equal(("ACME", "12/11/2026", "USD"), (merged[0].Invoice.Cnee, merged[0].Invoice.Date, merged[0].Invoice.Currency));
+        Assert.Single(InvoiceSearch.Merge([Inv("1", 1, "A")], [Inv("2", 2, "B")], max: 1));
     }
 }

@@ -6,14 +6,10 @@ import { useFieldBinder } from '../hooks/useFieldBinder';
 import { useServiceCatalog, type CreateOrderValues } from '@/features/order-form';
 import styles from './form.module.css';
 
-/** id ô Nước đến — khung Người nhận có nút "Đổi" nhảy về ô này. */
-export const COUNTRY_INPUT_ID = 'order-country';
-
 /**
- * Nước đến · Dịch vụ · Hub trên 1 hàng (mẫu B, 04/11/2026) + Số tham chiếu — đầu khung "Hàng & dịch vụ".
- * Chọn nước trước: chưa có nước thì Dịch vụ / Hub chưa có lựa chọn; có nước thì chỉ hiện hãng / hub đi được nước đó
+ * Dịch vụ · Hub + Số tham chiếu — đầu khung "Hàng & dịch vụ". Nước đến nhập ở khung Địa chỉ nhận hàng (23/11/2026, trước nằm ở đây).
+ * Chưa có nước thì cả khung Hàng & dịch vụ ẩn (CreateOrderPage, 23/11/2026); danh sách vẫn trống khi chưa có nước; có nước thì chỉ hiện hãng / hub đi được nước đó
  * (bảng CS điền + nước hãng không phục vụ, shared/config/hub-countries.ts). Đổi nước làm dịch vụ / hub đang chọn không còn hợp → bỏ chọn.
- * Gợi ý tên nước (datalist "va-countries"), mã điện thoại, xoá địa chỉ khi khách đổi nước: ReceiverSection (chỉ khi khách gõ / chọn ô này, không khi nạp nháp).
  */
 export function ServiceSection() {
   const bind = useFieldBinder();
@@ -45,21 +41,11 @@ export function ServiceSection() {
   }, [code, catalog, getValues, setValue]);
 
   return (
-    <div className={styles.serviceWrap}>
     <div className={styles.serviceGrid}>
-      <TextField
-        id={COUNTRY_INPUT_ID}
-        label="Nước đến"
-        required
-        list="va-countries"
-        autoComplete="country-name"
-        placeholder="Chọn nước"
-        {...bind('receiver.country')}
-      />
       <SelectField
         label="Dịch vụ"
         required
-        placeholder={noCountry ? 'Chọn nước trước' : 'Chọn dịch vụ'}
+        placeholder="Chọn dịch vụ"
         options={carriers}
         {...bind('service.carrier', { onChange: () => setValue('service.hub', defaultHub(getValues('service.carrier'), code, catalog), { shouldDirty: true }) })}
         value={carrier ?? ''}
@@ -68,7 +54,6 @@ export function ServiceSection() {
           → ô <select> không điều khiển hiện trống dù form vẫn giữ dịch vụ / hub, khách tưởng mất phải chọn lại. */}
       <SelectField label="Hub" required placeholder="Chọn hub" options={hubs} {...bind('service.hub')} value={hub ?? ''} />
       <TextField className={styles.serviceRef} label="Số tham chiếu" placeholder="Mã đơn hàng của bạn" {...bind('service.reference')} />
-    </div>
     </div>
   );
 }

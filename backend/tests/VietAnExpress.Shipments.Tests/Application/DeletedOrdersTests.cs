@@ -53,10 +53,10 @@ public class DeletedOrdersTests
     private static async Task<ShipmentsDbContext> SeedAsync()
     {
         var db = Db();
-        db.LegacyOrders.Add(new LegacyOrder { Id = 1, CustomerId = 42, OrderNumber = 6900001, Status = LegacyOrder.IssuedStatus });
-        db.LegacyOrders.Add(new LegacyOrder { Id = 2, CustomerId = 42, OrderNumber = 6900002, Status = LegacyOrder.IssuedStatus, SentDate = new DateTime(2026, 11, 10) });
-        db.LegacyOrders.Add(new LegacyOrder { Id = 3, CustomerId = 42, OrderNumber = 6900003, Status = LegacyOrder.IssuedStatus, Pod = "12/11/2026 09:00 JOHN" });
-        db.LegacyOrders.Add(new LegacyOrder { Id = 4, CustomerId = 99, OrderNumber = 6900004, Status = LegacyOrder.IssuedStatus });
+        db.LegacyOrders.Add(new LegacyOrder { Id = 1, CustomerId = 42, OrderNumber = 6900001, CreateDate = DateTime.Today, Status = LegacyOrder.IssuedStatus });
+        db.LegacyOrders.Add(new LegacyOrder { Id = 2, CustomerId = 42, OrderNumber = 6900002, CreateDate = DateTime.Today, Status = LegacyOrder.IssuedStatus, SentDate = new DateTime(2026, 11, 10) });
+        db.LegacyOrders.Add(new LegacyOrder { Id = 3, CustomerId = 42, OrderNumber = 6900003, CreateDate = DateTime.Today, Status = LegacyOrder.IssuedStatus, Pod = "12/11/2026 09:00 JOHN" });
+        db.LegacyOrders.Add(new LegacyOrder { Id = 4, CustomerId = 99, OrderNumber = 6900004, CreateDate = DateTime.Today, Status = LegacyOrder.IssuedStatus });
         await db.SaveChangesAsync(Ct);
         return db;
     }

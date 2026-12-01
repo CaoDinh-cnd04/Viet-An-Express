@@ -35,7 +35,8 @@
 .label {
   font-size: var(--field-label-size, var(--text-sm));
   font-weight: 500;
-  color: var(--color-text);
+  /* Trang cần nhãn xám đặt --field-label-color (vd trang Tạo đơn) */
+  color: var(--field-label-color, var(--color-text));
 }
 
 .required {

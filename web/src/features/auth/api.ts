@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, getErrorMessage, http, isNotImplemented, waitForPendingRefresh } from '@/shared/api/http';
 import { markLogin } from '@/shared/lib/login-mark';
 import { useToast } from '@/shared/ui';
+import { runBeforeIdleLogout } from './lib/idle';
 import { can } from './lib/permissions';
 import { isVietAnAgent, STAFF_LOGIN_PATH } from './lib/session';
 import type { ActableCustomer, LoginRequest, OtpChallenge, OtpKind, Session, SessionUser, SupportStaff } from './types';
@@ -108,10 +109,25 @@ export function useVerifyOtp(kind: OtpKind) {
 }
 
 /** Khách nhân viên Việt An được làm thay, tìm theo mã / tên / SĐT / tên đăng nhập. */
-export function useActableCustomers(query: string) {
+/**
+ * Khách mới: số điện thoại người gửi đã có ở khách nào (20/11/2026 — chỉ xét SĐT, không xét tên); null = chưa có.
+ * Cùng kiểm tra backend làm lúc lưu nháp / in bill (`CUSTOMER_EXISTS`).
+ */
+export function useDuplicateCustomer(phone: string | null, enabled = true) {
   return useQuery({
-    queryKey: ['vietan-customers', query],
-    queryFn: () => http.get<{ data: ActableCustomer[] }>('/auth/vietan/customers', { q: query }).then(r => r.data),
+    queryKey: ['vietan-customers', 'duplicate', phone],
+    queryFn: () => http.get<{ data: ActableCustomer | null }>('/auth/vietan/customers/duplicate', { phone: phone ?? '' }).then(r => r.data),
+    enabled: enabled && phone !== null,
+    staleTime: 60_000
+  });
+}
+
+/** @param all gợi ý tên công ty của khách mới (20/11/2026): tìm trên mọi khách, khách sale khác phụ trách có `outOfScope`. */
+export function useActableCustomers(query: string, enabled = true, all = false) {
+  return useQuery({
+    queryKey: ['vietan-customers', query, all],
+    queryFn: () => http.get<{ data: ActableCustomer[] }>('/auth/vietan/customers', all ? { q: query, all: true } : { q: query }).then(r => r.data),
+    enabled,
     staleTime: 60_000
   });
 }
@@ -187,7 +203,10 @@ export function useAssignManager() {
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (_?: { idle?: boolean; next?: string }) => {
+    mutationFn: async (options?: { idle?: boolean; next?: string }) => {
+      // Bấm Đăng xuất: chạy việc trang đã đăng ký như lúc tự đăng xuất (Tạo đơn: lưu đơn đang làm vào nháp, 27/11/2026).
+      // Tự đăng xuất đã chạy ở IdleLogout trước khi gọi.
+      if (!options?.idle) await runBeforeIdleLogout();
       await waitForPendingRefresh();
       return http.post<{ message: string }>('/auth/logout').catch(() => undefined);
     },

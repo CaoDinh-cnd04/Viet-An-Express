@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VietAnExpress.SharedKernel.Application;
 using VietAnExpress.SharedKernel.Results;
@@ -21,6 +21,8 @@ internal sealed class SaveDraftHandler(ShipmentsDbContext db, OrderAccess access
         if (payload is null) return OrderErrors.InvalidPayload;
         var writer = await access.WriterAsync(ct);
         if (writer.IsFailure) return writer.Error;
+        if (await access.ExistingCustomerAsync(writer.Value.LegacyCustomerId, writer.Value.IsNew, payload.Shipper.Tel, ct) is { } exists)
+            return exists;
 
         LegacyOrder? existing = null;
         if (cmd.Id is { } id)
@@ -32,8 +34,12 @@ internal sealed class SaveDraftHandler(ShipmentsDbContext db, OrderAccess access
 
         var today = VietnamTime.ToVietnam(clock.GetUtcNow()).Date;
         var countries = await LegacyCountryLookup.LoadAsync(db, ct);
-        var countryCode = RemoteAreaColumns.CountryCode(payload, await geo.GetCountriesAsync(ct));
-        var fresh = DraftOrders.Build(payload, writer.Value, today, LegacyCountryLookup.FindId(countries, countryCode, payload.Receiver.Country));
+        // Form gửi sẵn mã nước → không cần danh sách nước quốc tế (tải 1,4 MB từ cdn.jsdelivr.net khi chưa có trong bộ nhớ đệm —
+        // mạng chậm làm lưu nháp mất ~20 giây, 23/11/2026). Chỉ tải khi thiếu mã (nháp cũ).
+        var countryCode = RemoteAreaColumns.CountryCode(payload,
+            payload.Receiver.CountryCode.Trim().Length == 2 ? [] : await geo.GetCountriesAsync(ct));
+        var legacyCountry = LegacyCountryLookup.Find(countries, countryCode, payload.Receiver.Country);
+        var fresh = DraftOrders.Build(payload, writer.Value, today, legacyCountry?.Id, legacyCountry?.Name);
 
         var saved = existing ?? fresh;
         Error? failure = null;
@@ -70,8 +76,8 @@ internal sealed class SaveDraftHandler(ShipmentsDbContext db, OrderAccess access
             }
             await tx.CommitAsync(ct);
         });
+        // Khách mới: lưu nháp chưa ghi người gửi vào hồ sơ TCustomer — chỉ khi in bill (PrintDraft, 23/11/2026).
         if (failure is not null) return failure;
-        await access.FillNewCustomerAsync(writer.Value, payload, ct);
 
         var (packages, items) = await DraftStore.LinesAsync(db, [saved.Id], ct);
         return DraftOrders.ToDto(saved, packages[(int)saved.Id].ToList(), items[(int)saved.Id].ToList());

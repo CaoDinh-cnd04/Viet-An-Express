@@ -1,8 +1,8 @@
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { useCopyToClipboard } from '@/shared/lib/useCopyToClipboard';
-import { Icon } from '@/shared/ui';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
+import { Icon } from '@/shared/ui';
 import { SEARCH_FIELDS } from '../constants';
 import { addTags, billsBySpace, MAX_TERMS, pastedValues, TAG_SEPARATOR, tagsText, tokenize, type SearchTag } from '../lib/multi-filter';
 import { useOrdersSource } from '../source';
@@ -33,8 +33,9 @@ const TAG_LABEL: Record<OrderSearchField, string> = {
  * - Mỗi thẻ nhớ trường đang chọn lúc tạo (Người nhận, Nước đến…).
  * - Từ khóa được có dấu cách (vd tên người nhận "HONG AN DUONG"); riêng mã bill (trường Bill, hoặc "Tất cả" khi gõ mã có số) thì dấu cách chốt thẻ như dấu phẩy.
  * - Dán cả cột từ Excel: mỗi dòng 1 thẻ. Backspace ở ô trống xóa thẻ cuối.
- * - Chép lại (11/11/2026): bôi đen các thẻ rồi Ctrl+C, hoặc ô trống bấm Ctrl+A (chọn hết thẻ) rồi Ctrl+C, hoặc nút chép —
- *   mỗi từ khóa 1 dòng. Đang chọn hết mà bấm Delete / Backspace thì xóa hết.
+ * - Chép lại (11/11/2026): bôi đen các thẻ rồi Ctrl+C, hoặc ô trống bấm Ctrl+A (chọn hết thẻ) rồi Ctrl+C —
+ *   mỗi từ khóa 1 dòng (20/11/2026 bỏ nút chép cạnh "Xóa hết"). Đang chọn hết mà bấm Delete / Backspace thì xóa hết.
+ * - Nút kính lúp cuối ô (23/11/2026): bấm = Enter, cho khách không biết phím tắt.
  */
 export function TagSearch({ tags, onTagsChange, field, onFieldChange }: TagSearchProps) {
   const { t } = useI18n();
@@ -159,16 +160,13 @@ export function TagSearch({ tags, onTagsChange, field, onFieldChange }: TagSearc
           />
         </div>
         {tags.length > 0 && (
-          <button type="button" className={styles.copyAll} onClick={() => void copy(tagsText(tags), t('Đã chép {n} từ khóa', { n: tags.length }))}
-            title={t('Chép tất cả từ khóa (mỗi từ 1 dòng)')} aria-label={t('Chép tất cả từ khóa (mỗi từ 1 dòng)')}>
-            <Icon name="copy" size={14} />
-          </button>
-        )}
-        {tags.length > 0 && (
           <button type="button" className={styles.clearAll} onClick={() => onTagsChange([])}>
             {t('Xóa hết')}
           </button>
         )}
+        <button type="button" className={styles.searchButton} aria-label={t('Tìm')} title={t('Tìm')} onClick={() => commit(text)}>
+          <Icon name="search" size={16} />
+        </button>
       </div>
     </div>
   );

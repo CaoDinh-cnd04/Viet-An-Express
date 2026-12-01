@@ -4,6 +4,7 @@ import { useI18n } from '@/shared/i18n';
 import { useToast } from '@/shared/ui';
 import { orderKeys } from '@/features/orders';
 import { TERMS, termsVersion } from '@/features/terms';
+import { markFreshDrafts } from './lib/fresh-drafts';
 
 /** Đơn nháp — docs/API_CONTRACT.md §2. 'draft' = đang làm dở, 'ready' = đã xong, chờ in. */
 export interface Draft {
@@ -37,7 +38,10 @@ export function useSaveDraft() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (draft: NewDraft) => http.post<{ data: Draft }>('/drafts', draft).then(r => r.data),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: draftKeys.all })
+    onSuccess: res => {
+      markFreshDrafts([res.id]);
+      void qc.invalidateQueries({ queryKey: draftKeys.all });
+    }
   });
 }
 

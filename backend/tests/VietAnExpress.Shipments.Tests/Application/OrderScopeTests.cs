@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Moq;
 using VietAnExpress.Customers.Contracts;
 using VietAnExpress.SharedKernel.Application;
@@ -73,6 +73,52 @@ public class OrderScopeTests
         Assert.Contains("[Customer_Staff_ID] =", await Where(User(StaffId)));
         Assert.DoesNotContain("[Customer_Staff_ID] =", await Where(User(null)));
         Assert.Contains("[Status] = 0", await Where(User(null)));
+    }
+
+    [Theory]
+    [InlineData("2026-12-01", "2026-06-01")]
+    [InlineData("2026-08-31", "2026-02-28")]
+    [InlineData("2026-03-15", "2025-09-15")]
+    public void Khach_chi_xem_don_6_thang_gan_nhat(string today, string start) =>
+        Assert.Equal(DateTime.Parse(start), OrderAccess.CustomerHistoryStart(DateTime.Parse(today).AddHours(15)));
+
+    [Theory]
+    [InlineData("2026-12-01", "2023-12-01")]
+    [InlineData("2028-02-29", "2025-02-28")]
+    public void Nhan_vien_Viet_An_xem_don_3_nam_gan_nhat(string today, string start) =>
+        Assert.Equal(DateTime.Parse(start), OrderAccess.StaffHistoryStart(DateTime.Parse(today).AddHours(9)));
+
+    [Fact]
+    public async Task Khach_xem_6_thang_nhan_vien_Viet_An_xem_3_nam()
+    {
+        using var db = CreateDb();
+        async Task<string> Where(ICurrentUser user)
+        {
+            var access = new OrderAccess(user, Mock.Of<ICustomersApi>());
+            var scope = await access.ScopeAsync(Ct);
+            return access.WithinHistory(access.Apply(db.LegacyOrders, scope), scope).ToQueryString();
+        }
+        Assert.Contains("[CreateDate] >=", await Where(User(null)));
+        Assert.Contains("[CreateDate] >=", await Where(User(StaffId)));
+        var staffStart = OrderAccess.StaffHistoryStart(DateTime.Today).ToString("yyyy-MM-dd");
+        Assert.Contains($"'{staffStart}", await Where(User(null, 42)));
+        Assert.DoesNotContain($"'{staffStart}", await Where(User(null)));
+    }
+
+    [Fact]
+    public async Task Quan_tri_Administrator_xem_don_khong_gioi_han_thoi_gian()
+    {
+        using var db = CreateDb();
+        var customers = new Mock<ICustomersApi>();
+        customers.Setup(c => c.GetVietAnUserAsync(42, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new VietAnUserLogin(42, "admin", "Admin", true, "x", IsAdministrator: true));
+        var access = new OrderAccess(User(null, 42), customers.Object);
+        foreach (var managed in new[] { false, true })
+        {
+            var scope = await access.ScopeAsync(managed, Ct);
+            Assert.True(scope.Administrator);
+            Assert.DoesNotContain("[CreateDate] >=", access.WithinHistory(access.Apply(db.LegacyOrders, scope), scope).ToQueryString());
+        }
     }
 
     [Fact]

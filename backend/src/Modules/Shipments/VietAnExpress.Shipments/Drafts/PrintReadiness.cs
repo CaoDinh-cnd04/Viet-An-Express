@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using VietAnExpress.Shipments.OrderData;
 
 namespace VietAnExpress.Shipments.Drafts;
@@ -53,8 +53,8 @@ internal static class PrintReadiness
         if (items.Count == 0) return missing;
         Need(p.Invoice.ExportType, "Hình thức xuất khẩu");
         if (items.Any(i => string.IsNullOrWhiteSpace(i.DescEn) || string.IsNullOrWhiteSpace(i.DescVi)
-                || string.IsNullOrWhiteSpace(i.Unit) || Number(i.Qty) <= 0 || Number(i.Price) < 0))
-            missing.Add("Dòng hàng invoice (tên EN / VN, số lượng, đơn vị, đơn giá)");
+                || string.IsNullOrWhiteSpace(i.Unit) || Number(i.Qty) <= 0 || Number(i.Price) <= 0)) // đơn giá > 0 (23/11/2026)
+            missing.Add("Dòng hàng invoice (tên EN / VN, số lượng, đơn vị, đơn giá > 0)");
         return missing;
     }
 

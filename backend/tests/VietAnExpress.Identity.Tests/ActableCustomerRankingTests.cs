@@ -30,12 +30,12 @@ public class ActableCustomerRankingTests
     [Fact]
     public void Khach_moi_con_phu_trach_la_nguoi_tao_la_chua_gan()
     {
-        Assert.True(NewCustomerRules.ManagerPending(NewCustomerRules.Marker, 9, 9));
-        Assert.True(NewCustomerRules.ManagerPending(NewCustomerRules.Marker, 0, 9));
-        Assert.False(NewCustomerRules.ManagerPending(NewCustomerRules.Marker, 7, 9));
-        Assert.False(NewCustomerRules.ManagerPending("Tự tìm", 9, 9));
+        Assert.True(NewCustomerRules.ManagerPending(true, 9, 9));
+        Assert.True(NewCustomerRules.ManagerPending(true, 0, 9));
+        Assert.False(NewCustomerRules.ManagerPending(true, 7, 9));
+        Assert.False(NewCustomerRules.ManagerPending(false, 9, 9));
         // Quản trị / CS đã gán đúng người tạo (vd sale tự tạo khách, CS gán lại cho chính sale đó) → đã gán, không "Chưa gán".
-        Assert.False(NewCustomerRules.ManagerPending(NewCustomerRules.Marker, 9, 9, assigned: true));
+        Assert.False(NewCustomerRules.ManagerPending(true, 9, 9, assigned: true));
     }
 
     [Fact]

@@ -22,6 +22,16 @@ public class AccountManagerTests
     }
 
     [Fact]
+    public void SDT_khach_lay_cot_dau_tien_co_so_dien_thoai()
+    {
+        // Dữ liệu laptop 20/11/2026: ContactPhone ghi tên người, số thật ở Phone.
+        Assert.Equal("0395.103.816", CustomersApi.CustomerPhone("Nguyễn Đức Vũ", null, "0395.103.816"));
+        Assert.Equal("0901954970", CustomersApi.CustomerPhone("ketoan@lasuzie.com", " 0901954970 ", "0869197393"));
+        Assert.Equal("0330 685 470", CustomersApi.CustomerPhone("0330 685 470", "0330 685 470", null));
+        Assert.Null(CustomersApi.CustomerPhone("VAT 8%", " ", null));
+    }
+
+    [Fact]
     public void Ten_ngan_sale_tren_shipping_mark_uu_tien_LAST_NAME_trong_thi_FIRST_NAME()
     {
         Assert.Equal("Thúy Kiều (Sale)", CustomersApi.SalesShortName("Thúy Kiều Lê", " Thúy Kiều (Sale) "));
@@ -108,8 +118,9 @@ public class AccountManagerTests
         Assert.True(NewCustomerRules.IsSupportStaff(["Accounting", "Sale"]));
         Assert.True(NewCustomerRules.IsSupportStaff(["CS"]));
         Assert.False(NewCustomerRules.IsSupportStaff(["Accounting", null]));
-        Assert.True(NewCustomerRules.IsNew(" portal - khách mới "));
-        Assert.False(NewCustomerRules.IsNew("Tự tìm"));
+        Assert.True(NewCustomerRules.IsNew(null));
+        Assert.True(NewCustomerRules.IsNew("  "));
+        Assert.False(NewCustomerRules.IsNew("NGUYENTHIBICHLIEU"));
 
         var clean = NewCustomerRules.Clean(new NewCustomerInfo("  ABC  ", "", null, new string('x', 300), " 0312 ", "a@b.vn"));
         Assert.Equal("ABC", clean.CompanyName);

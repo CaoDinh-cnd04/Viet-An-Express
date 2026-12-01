@@ -41,6 +41,9 @@ internal static class VietAnRoles
         return Has(roles, Administrator) || Has(roles, Cs) || !(Has(roles, Sale) || Has(roles, Sales));
     }
 
+    /// <summary>Vai trò Administrator — xem đơn không giới hạn thời gian (01/12/2026).</summary>
+    public static bool IsAdministrator(IEnumerable<string?> roleNames) => Has(roleNames, Administrator);
+
     /// <summary>CS được giao khách qua TCustomer.SubTer; sale và vai trò khác chỉ theo Staff_ID.</summary>
     public static bool UsesSubTer(IEnumerable<string?> roleNames) => Has(roleNames, Cs);
 

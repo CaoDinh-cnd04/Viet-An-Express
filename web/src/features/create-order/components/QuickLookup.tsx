@@ -61,13 +61,6 @@ export function QuickLookup() {
       )}
       {isDoc ? <p className={styles.hint}>{t('Đơn chứng từ (DOC) không cần khai invoice.')}</p> : <InvoiceToolbar onItems={writeItems} />}
 
-      {/* Gợi ý nhanh cuối cột */}
-      <div className={styles.tip}>
-        <Icon name="help" size={15} />
-        <b>{t('Gửi hàng nhanh hơn')}</b>
-        <span>{t('Chọn người nhận từ Sổ địa chỉ để tự động điền thông tin.')}</span>
-      </div>
-
       <HsLookupDialog open={hsOpen} onClose={() => setHsOpen(false)} />
     </section>
   );

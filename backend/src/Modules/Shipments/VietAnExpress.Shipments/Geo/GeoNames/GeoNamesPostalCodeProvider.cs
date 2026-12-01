@@ -36,7 +36,7 @@ internal sealed class GeoNamesPostalCodeProvider(
                 logger.LogWarning("GeoNames lỗi khi gợi ý {Country}/{Prefix}: {Error}", countryCode, prefix, error);
                 return PostalSearchResult.Unavailable;
             }
-            return new PostalSearchResult(true, GeoNamesParser.Suggestions(doc, countryCode));
+            return new PostalSearchResult(true, GeoNamesParser.Suggestions(doc, countryCode, prefix));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -96,8 +96,11 @@ internal static class GeoNamesParser
     /// <summary>Số dòng gợi ý khi khách đang gõ mã.</summary>
     public const int MaxSuggestions = 50;
 
-    /// <summary>postalCodeSearchJSON: { postalCodes: [ { postalCode, placeName, adminName1… } ] } → gợi ý (bỏ dòng trùng, giữ thứ tự).</summary>
-    public static IReadOnlyList<PostalSuggestion> Suggestions(JsonDocument doc, string countryCode)
+    /// <summary>
+    /// postalCodeSearchJSON: { postalCodes: [ { postalCode, placeName, adminName1… } ] } → gợi ý (bỏ dòng trùng, giữ thứ tự).
+    /// Mã khách gõ đủ (<paramref name="typed"/>) thì thêm dòng các cấp hành chính của mã đó (<see cref="AdminRows"/>).
+    /// </summary>
+    public static IReadOnlyList<PostalSuggestion> Suggestions(JsonDocument doc, string countryCode, string? typed = null)
     {
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) return [];
@@ -113,8 +116,40 @@ internal static class GeoNamesParser
             var item = new PostalSuggestion(postal, p.City, p.State, p.StateCode, p.Area);
             if (!list.Contains(item)) list.Add(item);
         }
+        return typed is null ? list : AdminRows(list, codes, countryCode, typed);
+    }
+
+    /// <summary>Nước đã tự lấy thành phố từ cấp hành chính (<see cref="RawPlace"/>) — không thêm dòng cấp hành chính.</summary>
+    private static readonly HashSet<string> OwnCityCountries = ["SG", "CN", "KR"];
+
+    /// <summary>
+    /// GeoNames chỉ có 1 nơi / mã ở nhiều nước (NZ 0604 → Huia; DHL nhận Titirangi, Auckland…) — 21/11/2026 người dùng: sổ thêm các cấp
+    /// hành chính liên quan (adminName3 → 2 → 1: phường / quận → thành phố → tỉnh) làm dòng thành phố, khách chọn dòng hợp.
+    /// Chỉ cho mã đúng bằng mã khách gõ (gõ dở thì danh sách giữ gọn), chèn ngay sau các dòng của mã đó, bỏ tên đã có.
+    /// </summary>
+    private static IReadOnlyList<PostalSuggestion> AdminRows(List<PostalSuggestion> list, JsonElement codes, string countryCode, string typed)
+    {
+        if (OwnCityCountries.Contains(countryCode)) return list;
+        var key = Compact(typed);
+        var at = list.FindLastIndex(s => Compact(s.PostalCode) == key);
+        if (at < 0) return list;
+        var first = list[at];
+        var extra = new List<PostalSuggestion>();
+        foreach (var row in codes.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object || Compact(Str(row, "postalCode") ?? Str(row, "postalcode") ?? "") != key) continue;
+            foreach (var field in (string[])["adminName3", "adminName2", "adminName1"])
+            {
+                if (LatinNames.ToLatin(countryCode, IndiaName(Str(row, field))) is not { } name) continue;
+                if (list.Concat(extra).Any(s => Compact(s.PostalCode) == key && string.Equals(s.City, name, StringComparison.OrdinalIgnoreCase))) continue;
+                extra.Add(new PostalSuggestion(first.PostalCode, name, first.State, first.StateCode, null));
+            }
+        }
+        list.InsertRange(at + 1, extra);
         return list;
     }
+
+    private static string Compact(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
 
     /// <summary>
     /// Nước mà placeName của GeoNames là khu phố / bưu cục (nhỏ hơn thành phố): thành phố lấy ở adminName3 (hoặc adminName2),
@@ -176,13 +211,21 @@ internal static class GeoNamesParser
             return new PostalPlace(krCity ?? placeName, LatinNames.KoreanState(state), Str(row, "adminCode1"), krArea);
         }
         if (!SubCityPlaceCountries.Contains(countryCode)) return new PostalPlace(placeName, state, Str(row, "adminCode1"), null);
-        // Mexico: thành phố = municipio / alcaldía (adminName2) như các hãng vận chuyển dùng; Ấn Độ: adminName3 (vd New Delhi).
+        // Mexico: thành phố = municipio / alcaldía (adminName2) như các hãng vận chuyển dùng.
+        // Ấn Độ (20/11/2026, đo GeoNames thật): adminName2 = quận cấp thành phố (Chennai, Gurgaon, Bengaluru, Ahmedabad); adminName3 hay là
+        // huyện / phường / "NA" (600001 "Tondiarpet Fort St George", 122001 "Sector-17", 560001 "Bangalore North"). Riêng bang Delhi
+        // adminName2 là quận ("Central Delhi", "South Delhi") → lấy adminName3 "New Delhi".
         var city = countryCode == "MX"
             ? Str(row, "adminName2") ?? Str(row, "adminName3") ?? placeName
-            : Str(row, "adminName3") ?? Str(row, "adminName2") ?? placeName;
+            : string.Equals(state, "Delhi", StringComparison.OrdinalIgnoreCase)
+                ? IndiaName(Str(row, "adminName3")) ?? Str(row, "adminName2") ?? placeName
+                : Str(row, "adminName2") ?? IndiaName(Str(row, "adminName3")) ?? placeName;
         var area = string.Equals(city, placeName, StringComparison.OrdinalIgnoreCase) ? null : placeName;
         return new PostalPlace(city, state, Str(row, "adminCode1"), area);
     }
+
+    /// <summary>GeoNames Ấn Độ ghi "NA" khi không có cấp hành chính này — coi như trống.</summary>
+    private static string? IndiaName(string? value) => string.Equals(value, "NA", StringComparison.OrdinalIgnoreCase) ? null : value;
 
     private static readonly string[] ChinaCitySuffixes = [" Municipality", " Zizhizhou", " Diqu", " Shi", " Meng"];
 

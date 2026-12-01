@@ -48,9 +48,9 @@ internal sealed class GeoController(IGeoLookup geo, IRemoteAreaLookup remoteArea
     public async Task<IActionResult> RemoteAreas([FromQuery] string? country, [FromQuery] string? postal, [FromQuery] string? city, CancellationToken ct) =>
         OkData(await remoteAreas.FindAsync(country ?? "", postal, city, ct));
 
-    /// <summary>Gợi ý địa chỉ trong nước <c>country</c> theo chữ khách gõ (<c>q</c> ≥ 3 ký tự) — tối đa 6 dòng, rỗng khi không có.</summary>
+    /// <summary>Gợi ý địa chỉ trong nước <c>country</c> theo chữ khách gõ (<c>q</c> ≥ 3 ký tự), ưu tiên vùng của mã bưu chính <c>postal</c> nếu có — tối đa 6 dòng, rỗng khi không có.</summary>
     [HttpGet("addresses")]
     [ProducesResponseType<ApiResponse<IReadOnlyList<AddressSuggestion>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Addresses([FromQuery] string? country, [FromQuery] string? q, CancellationToken ct) =>
-        OkData(await geo.SuggestAddressesAsync(country ?? "", q ?? "", ct));
+    public async Task<IActionResult> Addresses([FromQuery] string? country, [FromQuery] string? q, [FromQuery] string? postal, CancellationToken ct) =>
+        OkData(await geo.SuggestAddressesAsync(country ?? "", q ?? "", ct, postal));
 }

@@ -142,22 +142,6 @@
   background: var(--color-brand-soft);
 }
 
-.copyAll {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  border: 0;
-  border-left: 1px solid var(--color-border);
-  background: none;
-  color: var(--color-text-muted);
-}
-
-.copyAll:hover {
-  color: var(--color-brand-strong);
-}
-
 .clearAll {
   flex: none;
   padding: 0 var(--space-3);
@@ -170,6 +154,30 @@
 
 .clearAll:hover {
   color: var(--color-danger);
+}
+
+.searchButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  border: 0;
+  border-left: 1px solid var(--color-border-strong);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.searchButton:hover {
+  background: var(--color-brand-softer);
+  color: var(--color-brand);
+}
+
+.searchButton:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .hint {

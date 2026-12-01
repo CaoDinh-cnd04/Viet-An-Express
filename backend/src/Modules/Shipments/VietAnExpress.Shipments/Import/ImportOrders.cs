@@ -15,9 +15,11 @@ namespace VietAnExpress.Shipments.Import;
 /// <summary>
 /// Kiểm tra file (<paramref name="Commit"/> = false) hoặc kiểm tra rồi tạo đơn cho các dòng hợp lệ (true).
 /// Tạo đơn đọc lại file và kiểm tra lại từ đầu — không tin kết quả xem trước từ trình duyệt.
+/// <paramref name="AsDraft"/> (23/11/2026): các dòng hợp lệ lưu thành đơn chưa in (MaVanDon Status 0, chưa cấp số) thay vì cấp bill —
+/// khách xem / sửa / in ở "Đơn nháp &amp; chưa in".
 /// </summary>
 internal sealed record ImportOrdersCommand(
-    Stream File, string FileName, long Length, string? Service, string? Hub, string? Branch, bool Commit)
+    Stream File, string FileName, long Length, string? Service, string? Hub, string? Branch, bool Commit, bool AsDraft = false)
     : IRequest<Result<ImportResultDto>>
 {
     public const long MaxBytes = 5 * 1024 * 1024;
@@ -26,6 +28,7 @@ internal sealed record ImportOrdersCommand(
 
 internal sealed class ImportOrdersHandler(
     ShipmentsDbContext db, OrderAccess access, ILegacyOrderNumberAllocator numbers, IGeoLookup geo, IRemoteAreaLookup remoteAreas,
+    Services.IServiceHubCatalog serviceCatalog,
     TimeProvider clock)
     : IRequestHandler<ImportOrdersCommand, Result<ImportResultDto>>
 {
@@ -43,17 +46,19 @@ internal sealed class ImportOrdersHandler(
         if (writer.IsFailure) return writer.Error;
 
         SheetData sheet;
-        try { sheet = ExcelSheetReader.Read(cmd.File); }
+        try { sheet = ExcelOrderGrouping.WithNumberedColumns(ExcelSheetReader.Read(cmd.File)); }
         catch (InvalidDataException e) { return ImportErrors.Unreadable(e.Message); }
 
         var missing = ExcelOrderParser.MissingHeaders(sheet.Headers);
         if (missing.Count > 0) return ImportErrors.MissingColumns(missing);
-        if (sheet.Rows.Count == 0) return ImportErrors.Empty;
-        if (sheet.Rows.Count > ImportOrdersCommand.MaxRows) return ImportErrors.TooManyRows(sheet.Rows.Count);
+        // Dòng cùng STT (đơn nhiều kiện / mặt hàng, mẫu gọn 20/11/2026) gộp thành 1 đơn trước khi đếm / kiểm tra.
+        var orderRows = ExcelOrderGrouping.Group(sheet.Rows);
+        if (orderRows.Count == 0) return ImportErrors.Empty;
+        if (orderRows.Count > ImportOrdersCommand.MaxRows) return ImportErrors.TooManyRows(orderRows.Count);
 
         var countries = ImportCountries.Build(await geo.GetCountriesAsync(ct));
-        var ctx = new ImportContext(writer.Value, service, hub, cmd.Branch?.Trim() ?? "", countries);
-        var rows = sheet.Rows.Select(r => ExcelOrderParser.Parse(r, ctx)).ToList();
+        var ctx = new ImportContext(writer.Value, service, hub, cmd.Branch?.Trim() ?? "", countries, await serviceCatalog.GetAsync(ct));
+        var rows = orderRows.Select(r => ExcelOrderParser.Parse(r, ctx)).ToList();
         var warnings = await DuplicateRefWarningsAsync(rows, writer.Value.LegacyCustomerId, ct);
 
         var bills = new Dictionary<int, string>();
@@ -61,6 +66,12 @@ internal sealed class ImportOrdersHandler(
         {
             var valid = rows.Where(r => r.IsValid).ToList();
             if (valid.Count == 0) return ImportErrors.NothingValid;
+            if (cmd.AsDraft)
+            {
+                var draftIds = await SaveDraftsAsync(valid, writer.Value, ct);
+                var draftDtos = rows.Select(r => ToDto(r, warnings.GetValueOrDefault(r.Line), null)).ToList();
+                return new ImportResultDto(rows.Count, valid.Count, rows.Count - valid.Count, draftIds.Count, draftDtos, draftIds);
+            }
             bills = await CreateAsync(valid, writer.Value, ctx.Branch, ct);
         }
 
@@ -101,6 +112,33 @@ internal sealed class ImportOrdersHandler(
         return result;
     }
 
+    /// <summary>Lưu nháp: mỗi dòng hợp lệ 1 đơn chưa in (như "Lưu nháp" ở form tạo đơn), cùng 1 transaction.</summary>
+    private async Task<IReadOnlyList<string>> SaveDraftsAsync(List<ImportedRow> rows, LegacyCustomerRef customer, CancellationToken ct)
+    {
+        var today = VietnamTime.ToVietnam(clock.GetUtcNow()).Date;
+        var legacyCountries = await LegacyCountryLookup.LoadAsync(db, ct);
+        var saved = new List<(LegacyOrder Order, OrderPayload)>();
+        await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            saved.Clear();
+            foreach (var row in rows)
+            {
+                var legacyCountry = LegacyCountryLookup.Find(legacyCountries, row.CountryCode, row.Payload.Receiver.Country);
+                var order = DraftOrders.Build(row.Payload, customer, today, legacyCountry?.Id, legacyCountry?.Name);
+                access.StampCreator(order);
+                db.LegacyOrders.Add(order);
+                saved.Add((order, row.Payload));
+            }
+            await db.SaveChangesAsync(ct);
+            await LegacyOrderLinesWriter.AddAsync(db, saved, ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        });
+        return [.. saved.Select(s => s.Order.Id.ToString(CultureInfo.InvariantCulture))];
+    }
+
     /// <summary>
     /// Ghi các đơn vào dbo.MaVanDon + chi tiết kiện / dòng hàng vào 2 bảng chi tiết.
     /// Tất cả trong 1 transaction: lỗi thì không đơn nào được tạo.
@@ -134,8 +172,8 @@ internal sealed class ImportOrdersHandler(
             var saved = new List<(LegacyOrder, OrderPayload)>();
             foreach (var (row, number) in planned)
             {
-                var countryId = LegacyCountryLookup.FindId(legacyCountries, row.CountryCode, row.Payload.Receiver.Country);
-                var order = LegacyOrderFactory.FromPayload(row.Payload, customer, number, today, countryId);
+                var legacyCountry = LegacyCountryLookup.Find(legacyCountries, row.CountryCode, row.Payload.Receiver.Country);
+                var order = LegacyOrderFactory.FromPayload(row.Payload, customer, number, today, legacyCountry?.Id, legacyCountry?.Name);
                 codes[row.Line] = number.ToString(CultureInfo.InvariantCulture);
                 RemoteAreaColumns.Apply(order, remote[row.Line]);
                 access.StampCreator(order);
@@ -166,6 +204,6 @@ internal sealed class ImportOrdersHandler(
             r.Line, p.Service.Reference, isDoc ? "DOC" : "PACK", p.Receiver.Company, r.CountryCode, p.Receiver.Country, p.Receiver.City,
             int.TryParse(p.Shipment.Pieces, NumberStyles.None, CultureInfo.InvariantCulture, out var pcs) ? pcs : 1,
             r.GrossKg, r.ChargeableKg, r.Value, p.Invoice.Currency, p.Invoice.Items.Count,
-            r.Errors, [.. r.Warnings, .. extraWarnings ?? []], bill);
+            r.Errors, [.. r.Warnings, .. extraWarnings ?? []], bill, JsonSerializer.SerializeToElement(p, DraftOrders.Json));
     }
 }

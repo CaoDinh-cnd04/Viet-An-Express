@@ -6,6 +6,7 @@ import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { useToast } from '@/shared/ui';
 import { useDrafts } from '@/features/drafts';
 import { useOrderCopy } from '../api';
+import { onFlushAutosave } from '../lib/autosave-flush';
 import { cleanLoadedContacts, copyOrderValues, withFreshPackages } from '../lib/copy-order';
 import { defaultValues, useServiceCatalog, type CreateOrderValues } from '@/features/order-form';
 
@@ -14,10 +15,12 @@ import { defaultValues, useServiceCatalog, type CreateOrderValues } from '@/feat
  * cùng tab sẽ không thấy đơn đang điền dở (kèm người gửi) của tài khoản trước. Nhân viên Việt An làm thay khách: thêm tiền tố "va:"
  * (không trùng tài khoản con cùng tên) và đổi khách là đổi khóa — không hiện nhầm đơn dở của khách trước.
  */
-export function autosaveKey(user?: { customerCode: string; userName?: string; accountType?: string } | null): string {
+export function autosaveKey(user?: { customerCode: string; customerId?: number; userName?: string; accountType?: string } | null): string {
   if (!user) return 'va.createOrder.autosave';
   const who = `${user.accountType === 'vietan' ? 'va:' : ''}${user.userName ?? ''}`;
-  return `va.createOrder.autosave:${user.customerCode}:${who}`;
+  // Khách mới chưa có mã (CustomerCode NULL): theo ID khách — trước đây mọi khách mới dùng chung khóa, tạo khách mới khác lại mở nhầm đơn copy của khách trước.
+  const customer = user.customerCode || (user.customerId ? `id${user.customerId}` : '');
+  return `va.createOrder.autosave:${customer}:${who}`;
 }
 
 /** Khóa bản tự lưu của 1 đơn nháp đang sửa — tách khỏi bản tự lưu của đơn mới. Hàm thuần — có test. */
@@ -36,20 +39,35 @@ export const lastWorkKey = (storageKey: string): string => `${storageKey}:last`;
  */
 export function resumeTarget(storageKey: string): string | null {
   try {
-    const last = window.sessionStorage.getItem(lastWorkKey(storageKey));
-    const m = last ? /^(draft|from)=(.+)$/.exec(last) : null;
+    const last = window.localStorage.getItem(lastWorkKey(storageKey));
+    // "&all=1": đơn copy từ trang "Tất cả đơn hàng" — đơn gốc của khách khác, mở lại phải giữ tham số này mới đọc được.
+    const m = last ? /^(draft|from)=(.+?)(&all=1)?$/.exec(last) : null;
     if (!m) return null;
     const saved = m[1] === 'draft' ? draftAutosaveKey(storageKey, m[2]!) : copyAutosaveKey(storageKey, m[2]!);
-    if (window.sessionStorage.getItem(saved)) return `${m[1]}=${encodeURIComponent(m[2]!)}`;
-    window.sessionStorage.removeItem(lastWorkKey(storageKey));
+    if (window.localStorage.getItem(saved)) return `${m[1]}=${encodeURIComponent(m[2]!)}${m[3] ?? ''}`;
+    window.localStorage.removeItem(lastWorkKey(storageKey));
   } catch { /* storage unavailable */ }
   return null;
 }
 
-/** Bản tự lưu trong phiên (sessionStorage) — giữ dữ liệu khi tải lại trang hoặc rời trang rồi quay lại. */
+/**
+ * Xóa mọi bản tự lưu của tài khoản / khách này (đơn mới, đơn copy, nháp đang sửa, dấu nhớ đơn làm dở). Dùng khi bấm "Tạo khách mới":
+ * backend dùng lại dòng khách mới trống của nhân viên (cùng ID) nên không xóa thì mở lại đơn làm dở của lần trước (vd đơn copy).
+ */
+export function clearAllAutosave(storageKey: string): void {
+  try {
+    const keys = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i));
+    for (const k of keys) if (k && (k === storageKey || k.startsWith(`${storageKey}:`))) window.localStorage.removeItem(k);
+  } catch { /* storage unavailable */ }
+}
+
+/**
+ * Bản tự lưu (localStorage từ 27/11/2026, trước sessionStorage) — giữ dữ liệu khi F5, rời trang, đăng xuất / đăng nhập lại,
+ * đóng tab hay trình duyệt bị tắt ngang. Khóa theo tài khoản nên tài khoản khác cùng máy không thấy.
+ */
 export function readAutosave(key: string): CreateOrderValues | undefined {
   try {
-    const raw = window.sessionStorage.getItem(key);
+    const raw = window.localStorage.getItem(key);
     // Ghép từng nhóm với mặc định — bản tự lưu cũ có thể thiếu trường mới của form (vd goods.multi).
     return raw ? copyOrderValues(JSON.parse(raw) as Partial<CreateOrderValues>) : undefined;
   } catch {
@@ -59,7 +77,7 @@ export function readAutosave(key: string): CreateOrderValues | undefined {
 
 export function clearAutosave(key: string): void {
   try {
-    window.sessionStorage.removeItem(key);
+    window.localStorage.removeItem(key);
   } catch {
     /* storage bị chặn */
   }
@@ -79,8 +97,7 @@ const looksLikeForm = (v: unknown): v is CreateOrderValues =>
  */
 export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageKey: string): {
   draftId: string | null;
-  finishAutosave: (opts?: { keepEditing?: CreateOrderValues }) => void;
-  retainDraft: (id: string) => void;
+  finishAutosave: (opts?: { startNew?: CreateOrderValues }) => void;
   copyLoading: boolean;
   copyError: unknown;
   retryCopy: () => void;
@@ -103,8 +120,9 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
   const country = params.get('country');
   const drafts = useDrafts();
   // Copy từ trang "Tất cả đơn hàng" (nhân viên Việt An, 19/11/2026): ?all=1 đọc đơn gốc trong mọi khách phụ trách;
-  // ?newSender=1 = vừa tạo khách mới cho đơn copy → để trống người gửi (người gửi của đơn gốc là khách khác).
-  const source = useOrderCopy(draftId ? null : fromBill, params.get('all') === '1');
+  // ?newSender=1 = vừa tạo khách mới cho đơn copy → chỉ chép invoice (20/11/2026; trước chép cả đơn trừ người gửi).
+  const allCustomers = params.get('all') === '1';
+  const source = useOrderCopy(draftId ? null : fromBill, allCustomers);
   const blankSender = params.get('newSender') === '1';
   const applied = useRef<string | null>(null);
   /**
@@ -115,13 +133,13 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
   const lastKey = lastWorkKey(storageKey);
   const rememberWork = useCallback(() => {
     try {
-      if (draftId) window.sessionStorage.setItem(lastKey, `draft=${draftId}`);
-      else if (fromBill) window.sessionStorage.setItem(lastKey, `from=${fromBill}`);
-      else window.sessionStorage.removeItem(lastKey);
+      if (draftId) window.localStorage.setItem(lastKey, `draft=${draftId}`);
+      else if (fromBill) window.localStorage.setItem(lastKey, `from=${fromBill}${allCustomers ? '&all=1' : ''}`);
+      else window.localStorage.removeItem(lastKey);
     } catch { /* storage unavailable */ }
-  }, [draftId, fromBill, lastKey]);
+  }, [draftId, fromBill, allCustomers, lastKey]);
   const writeCopy = useCallback((v: unknown) => {
-    try { window.sessionStorage.setItem(key, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    try { window.localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage unavailable */ }
     rememberWork();
   }, [key, rememberWork]);
 
@@ -162,7 +180,7 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
       ? withFreshPackages(cleanLoadedContacts(copyOrderValues(draft.payload)))
       : { ...defaultValues(), receiver: { ...defaultValues().receiver, company: draft.cnee, country: draft.ct } };
     form.reset(values);
-    try { window.sessionStorage.setItem(storageKey, JSON.stringify(values)); } catch { /* storage unavailable */ }
+    try { window.localStorage.setItem(storageKey, JSON.stringify(values)); } catch { /* storage unavailable */ }
     navigate(pathname, { replace: true });
   }, [copyDraftId, drafts.data, form, storageKey, navigate, pathname]);
 
@@ -185,7 +203,8 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
     const saved = freshCopy ? undefined : readAutosave(key);
     // Bản đang sửa dở (lưu tạm) giữ nguyên; lần đầu chép thì để trống chi tiết kiện hàng như đơn mới (12/11/2026).
     const copied = withFreshPackages(cleanLoadedContacts(copyOrderValues(source.data)));
-    const values = saved ? copyOrderValues(saved) : blankSender ? { ...copied, shipper: defaultValues().shipper } : copied;
+    // Khách mới (20/11/2026): chỉ chép invoice — người gửi, người nhận, dịch vụ, hàng để trống như đơn mới.
+    const values = saved ? copyOrderValues(saved) : blankSender ? { ...defaultValues(), invoice: copied.invoice } : copied;
     form.reset(values);
     writeCopy(values);
     // Bỏ dấu "chép mới" khỏi lịch sử trình duyệt: tải lại trang sau đó phải giữ bản đang sửa, không chép lại từ đầu.
@@ -211,7 +230,7 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
   const save = useDebouncedCallback((target: string, v: unknown) => {
     if (stopped.current) return;
     try {
-      window.sessionStorage.setItem(target, JSON.stringify(v));
+      window.localStorage.setItem(target, JSON.stringify(v));
     } catch {
       /* storage bị chặn */
     }
@@ -226,24 +245,28 @@ export function useOrderPrefill(form: UseFormReturn<CreateOrderValues>, storageK
     }
   }, [values, key, form.formState.isDirty, save, fromBill, draftId, storageKey, form, writeCopy, rememberWork]);
 
+  // Đăng xuất: ghi ngay bản đang sửa (không đợi debounce) để useLogoutDraftSaver đẩy vào nháp.
+  useEffect(() => onFlushAutosave(() => {
+    if (stopped.current || !form.formState.isDirty) return;
+    save.cancel();
+    try { window.localStorage.setItem(key, JSON.stringify(form.getValues())); } catch { /* storage unavailable */ }
+  }), [form, key, save]);
+
   // Đã lưu đơn: huỷ lần tự lưu còn chờ rồi xoá bản tạm. Nếu không, lần tự lưu còn chờ có thể chạy SAU khi xoá
   // (trang kế tiếp tải chậm nên form cũ vẫn còn) và lần mở "Tạo đơn" sau bị điền sẵn đơn vừa tạo.
-  // keepEditing: vừa "Lưu nháp" và vẫn ở lại sửa → đánh dấu form = bản đã lưu (hết "chưa lưu") và tiếp tục tự lưu
-  // các lần sửa sau; không có → rời trang, dừng hẳn.
-  const finishAutosave = useCallback((opts?: { keepEditing?: CreateOrderValues }) => {
+  // startNew: vừa "Lưu nháp" (27/11/2026) → form về giá trị truyền vào (trống, giữ người gửi) để tạo tiếp bill khác, vẫn tự lưu;
+  // quên đơn vừa áp dụng để mở lại đúng nháp đó từ bảng vẫn nạp lại. Không có → rời trang, dừng hẳn.
+  const finishAutosave = useCallback((opts?: { startNew?: CreateOrderValues }) => {
     save.cancel();
     clearAutosave(key);
     if (key !== storageKey) clearAutosave(storageKey);
     clearAutosave(lastWorkKey(storageKey));
-    if (opts?.keepEditing) form.reset(opts.keepEditing, { keepValues: true });
-    else stopped.current = true;
+    if (opts?.startNew) {
+      applied.current = null;
+      form.reset(opts.startNew);
+    } else stopped.current = true;
   }, [save, key, storageKey, form]);
 
-  // Form hiện tại chính là bản vừa lưu; không reset từ cache khi gắn ID vào URL.
-  const retainDraft = useCallback((id: string) => {
-    applied.current = `draft:${id}`;
-  }, []);
-
-  return { draftId, finishAutosave, retainDraft, copyLoading: !draftId && !!fromBill && source.isPending,
+  return { draftId, finishAutosave, copyLoading: !draftId && !!fromBill && source.isPending,
     copyError: !draftId && fromBill ? source.error : null, retryCopy: () => { void source.refetch(); } };
 }

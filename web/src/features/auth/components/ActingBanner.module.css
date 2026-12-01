@@ -16,3 +16,8 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* Khung nút bo 4px như ô nhập / nút trang Tạo đơn (26/11/2026) */
+.actions :is(a, button) {
+  border-radius: 4px;
+}

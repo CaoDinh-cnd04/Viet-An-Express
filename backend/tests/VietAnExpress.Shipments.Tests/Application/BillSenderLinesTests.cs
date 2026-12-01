@@ -50,4 +50,14 @@ public class BillSenderLinesTests
         Assert.EndsWith("<div class=\"ln wrap\"></div>", empty);
         Assert.Equal(6, System.Text.RegularExpressions.Regex.Matches(empty, "<div class=\"ln").Count);
     }
+
+    [Fact]
+    public void Shipper_fwd_in_dong_cuoi_khi_co()
+    {
+        var o = Order("shop@example.com", "241 Tân Xuân");
+        o.ForwarderShipperName = "CÔNG TY MAY ABC";
+        var html = BillA4.SenderLines(new OrderPrintModel(o, []));
+        InOrder(html, "shop@example.com", "Shipper FWD:", "CÔNG TY MAY ABC");
+        Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(html, "<div class=\"ln").Count);
+    }
 }

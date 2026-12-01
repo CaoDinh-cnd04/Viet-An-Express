@@ -25,6 +25,8 @@ interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   /** Tô sáng dòng (VD dịch vụ rẻ nhất). */
   highlight?: (row: T) => boolean;
+  /** Class thêm cho dòng (VD hiệu ứng đơn vừa tạo). */
+  rowClassName?: (row: T) => string | undefined;
   minWidth?: number;
   caption?: string;
   /** Không kẻ dòng: hàng tách bằng khoảng trắng, rê chuột / chọn thì nền sáng lên. */
@@ -35,7 +37,7 @@ interface DataTableProps<T> {
  * Bảng dữ liệu dùng chung: khai báo cột bằng mảng `columns`, không cần viết <table> thủ công.
  * Bảng đặc thù (có ô nhập liệu, gộp dòng…) vẫn có thể tự viết riêng.
  */
-export function DataTable<T>({ columns, rows, rowKey, loading, empty, onRowClick, highlight, minWidth = 720, caption, plain }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, rowKey, loading, empty, onRowClick, highlight, rowClassName, minWidth = 720, caption, plain }: DataTableProps<T>) {
   const { t } = useI18n();
   const tr = useTranslateNode();
   if (!loading && !rows.length && empty) return <EmptyState {...empty} />;
@@ -55,7 +57,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, empty, onRowClick
           {rows.map((row, i) => (
             <tr
               key={rowKey(row)}
-              className={cx(onRowClick && styles.clickable, highlight?.(row) && styles.highlight)}
+              className={cx(onRowClick && styles.clickable, highlight?.(row) && styles.highlight, rowClassName?.(row))}
               onClick={onRowClick ? e => !(e.target as HTMLElement).closest('button,a,input,select,label') && onRowClick(row) : undefined}
             >
               {columns.map(c => (

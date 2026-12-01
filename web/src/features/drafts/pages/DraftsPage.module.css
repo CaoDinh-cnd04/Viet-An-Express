@@ -53,6 +53,13 @@
 
 
 /* Thanh in nhiều đơn 1 lần (19/11/2026) */
+.bulkLead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
 .bulk {
   display: flex;
   align-items: center;
@@ -73,4 +80,38 @@
 
 .check:disabled {
   cursor: not-allowed;
+}
+
+/* Đơn vừa lưu (23/11/2026): dòng trượt xuống + nháy nền xanh 3 lần rồi giữ nền xanh rất nhạt và vạch xanh bên trái
+   suốt lúc còn nhãn "Mới" — khách dễ thấy đơn vừa tạo. */
+.rowNew {
+  animation: draft-new-in 0.5s ease-out;
+}
+
+.rowNew td {
+  background: var(--color-brand-softer);
+  animation: draft-new-pulse 1.2s ease-in-out 3;
+}
+
+.rowNew td:first-child {
+  box-shadow: inset 4px 0 0 var(--color-brand);
+}
+
+@keyframes draft-new-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes draft-new-pulse {
+  0%,
+  100% {
+    background: var(--color-brand-softer);
+  }
+
+  /* Đậm hơn brand-soft để nháy rõ (màu xanh Việt An pha nền) */
+  50% {
+    background: color-mix(in srgb, var(--color-brand) 22%, var(--color-surface));
+  }
 }

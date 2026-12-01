@@ -10,7 +10,7 @@ export function HelpLinksMenu() {
   return (
     <DropdownMenu
       trigger={({ open, toggle }) => (
-        <Button size="sm" onClick={toggle} aria-expanded={open} aria-haspopup="true">
+        <Button size="sm" className={styles.helpTrigger} onClick={toggle} aria-expanded={open} aria-haspopup="true">
           {t('Tra cứu & hỗ trợ')} <Icon name="chevronDown" size={14} />
         </Button>
       )}

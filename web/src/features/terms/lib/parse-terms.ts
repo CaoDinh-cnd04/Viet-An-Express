@@ -2,6 +2,10 @@
 export interface TermsClause {
   no: string;
   text: string;
+  /** Dòng bảng "| a | b |" (các dòng liền nhau là 1 bảng, dòng đầu là tiêu đề cột) — Chính sách bảo vệ dữ liệu cá nhân. */
+  cells?: string[];
+  /** Khung lưu ý "> …" nằm trong một điều. */
+  note?: boolean;
 }
 
 export interface TermsSection {
@@ -31,12 +35,13 @@ const ARTICLE = /^(!\s*)?((?:ĐIỀU|Điều)\s+\d+\..*)$/;
 const GROUP = /^[A-Z]\.\s+\S/;
 const CLAUSE = /^(\d+\.\d+)\s+(.*)$/;
 const NOTE = /^>\s*(.*)$/;
+const TABLE_ROW = /^\|(.*)\|$/;
 const FOOTER = /^—\s*HẾT\s*—/;
 
 /**
  * Đọc văn bản điều khoản (file .txt, 13/11/2026 chuyển sang bản đầy đủ chia chương): dòng 1 là tiêu đề; trước chương / điều đầu tiên
  * là giới thiệu (dòng "> …" vào khung lưu ý); "CHƯƠNG …" / "PHỤ LỤC …" mở chương; "Điều n. …" mở điều ("! Điều n. …" = điều đánh dấu đỏ);
- * "A. …" là nhóm trong phụ lục; "n.m …" là khoản; dòng "— HẾT —" là dòng kết. Dòng trống bỏ qua. Hàm thuần — có test.
+ * "A. …" là nhóm trong phụ lục; "n.m …" là khoản; trong điều "| a | b |" là dòng bảng, "> …" là khung lưu ý; dòng "— HẾT —" là dòng kết. Dòng trống bỏ qua. Hàm thuần — có test.
  */
 export function parseTerms(source: string): TermsDocument {
   const lines = source.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -68,8 +73,12 @@ export function parseTerms(source: string): TermsDocument {
       current = { heading: '', chapter, important: false, clauses: [] };
       doc.sections.push(current);
     }
+    const row = TABLE_ROW.exec(line);
+    const note = NOTE.exec(line);
     const m = CLAUSE.exec(line);
-    current.clauses.push(m ? { no: m[1]!, text: m[2]! } : { no: '', text: line });
+    if (row) current.clauses.push({ no: '', text: '', cells: row[1]!.split('|').map(c => c.trim()) });
+    else if (note) current.clauses.push({ no: '', text: note[1]!, note: true });
+    else current.clauses.push(m ? { no: m[1]!, text: m[2]! } : { no: '', text: line });
   }
   return doc;
 }
@@ -128,4 +137,19 @@ export function termsChapterLabel(chapter: string): string {
   const prefix = m[2] ? 'Chương ' + m[2] + '.' : 'Phụ lục.';
   const rest = m[3]!.toLocaleLowerCase('vi');
   return rest ? prefix + ' ' + rest.charAt(0).toLocaleUpperCase('vi') + rest.slice(1) : prefix;
+}
+
+/** Khối hiển thị của một điều: khoản / đoạn / khung lưu ý, hoặc bảng gộp từ các dòng "| … |" liền nhau (dòng đầu = tiêu đề cột). */
+export type TermsBlock = { kind: 'clause'; clause: TermsClause } | { kind: 'table'; head: string[]; rows: string[][] };
+
+/** Gộp các dòng bảng liền nhau trong một điều thành 1 bảng. Hàm thuần — có test. */
+export function termsBlocks(clauses: TermsClause[]): TermsBlock[] {
+  const blocks: TermsBlock[] = [];
+  for (const clause of clauses) {
+    const last = blocks.at(-1);
+    if (!clause.cells) blocks.push({ kind: 'clause', clause });
+    else if (last?.kind === 'table') last.rows.push(clause.cells);
+    else blocks.push({ kind: 'table', head: clause.cells, rows: [] });
+  }
+  return blocks;
 }

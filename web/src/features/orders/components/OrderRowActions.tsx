@@ -45,8 +45,11 @@ export function LabelButton({ order }: { order: Order }) {
   );
 }
 
+type ToolTone = 'brand' | 'info' | 'warning' | 'danger';
+
 /**
- * Cột thao tác cuối dòng: nút biểu tượng nhỏ xếp 1 cột dọc, rê chuột hiện tên thao tác:
+ * Cột thao tác cuối dòng: nút biểu tượng xếp 1 cột dọc, mỗi việc 1 màu (23/11/2026, mẫu B — xem xanh lá đậm · copy xanh lá ·
+ * sự cố cam · xóa đỏ), rê chuột / Tab tới hiện ngay tên thao tác (data-tip, không đợi title của trình duyệt):
  * xem chi tiết · copy đơn · báo sự cố · xóa đơn (chỉ đơn chưa đi — nhân viên Việt An xóa, khách gửi yêu cầu xóa cho CS).
  * (12/11/2026 bỏ nút xem ảnh kiện hàng — backend chưa có ảnh.) Trang "Tất cả đơn hàng" (nhân viên Việt An): xem · copy · xóa — copy hỏi
  * tiếp tục khách của đơn hay tạo khách mới (CopyForCustomerDialog, 19/11/2026).
@@ -61,32 +64,33 @@ export function RowTools({ order, actions }: { order: Order; actions: OrderActio
   // Trang "Tất cả đơn hàng": copy phải chọn khách — hỏi tiếp tục khách của đơn hay tạo khách mới (19/11/2026).
   const [copying, setCopying] = useState(false);
   const copy = {
-    icon: 'copy',
+    icon: 'copyPlus',
+    tone: 'info',
     label: t('Copy đơn — tạo đơn mới'),
     onClick: () => (managed ? setCopying(true) : navigate(`/orders/new?from=${encodeURIComponent(order.bill)}`, { state: { freshCopy: true } }))
   } as const;
-  const view = { icon: 'eye', label: t('Xem chi tiết đơn {bill}', { bill: order.bill }), onClick: () => actions.onOpen(order) } as const;
-  const tools: ReadonlyArray<{ icon: IconName; label: string; onClick: () => void }> = deleted
+  const view = { icon: 'eye', tone: 'brand', label: t('Xem chi tiết đơn {bill}', { bill: order.bill }), onClick: () => actions.onOpen(order) } as const;
+  const tools: ReadonlyArray<{ icon: IconName; tone: ToolTone; label: string; onClick: () => void }> = deleted
     ? [
         view,
         copy,
         staff
-          ? { icon: 'refresh', label: t('Khôi phục đơn'), onClick: () => actions.onRestore(order) }
-          : { icon: 'help', label: t('Hỗ trợ'), onClick: () => actions.onReportIssue(order) }
+          ? { icon: 'refresh', tone: 'brand', label: t('Khôi phục đơn'), onClick: () => actions.onRestore(order) }
+          : { icon: 'help', tone: 'warning', label: t('Hỗ trợ'), onClick: () => actions.onReportIssue(order) }
       ]
     : [
         view,
         copy,
-        ...(managed ? [] : [{ icon: 'alert', label: t('Báo sự cố'), onClick: () => actions.onReportIssue(order) } as const]),
+        ...(managed ? [] : [{ icon: 'messageAlert', tone: 'warning', label: t('Báo sự cố'), onClick: () => actions.onReportIssue(order) } as const]),
         ...(canDeleteOrder(order) && (staff || !managed)
-          ? [{ icon: 'trash', label: t(staff ? 'Xóa đơn' : 'Yêu cầu xóa đơn'), onClick: () => actions.onDelete(order) } as const]
+          ? [{ icon: 'trash', tone: 'danger', label: t(staff ? 'Xóa đơn' : 'Yêu cầu xóa đơn'), onClick: () => actions.onDelete(order) } as const]
           : [])
       ];
   return (
     <div className={styles.tools}>
       {tools.map(x => (
-        <button key={x.icon} type="button" className={cx(styles.tool, x.icon === 'trash' && styles.toolDanger)} title={x.label} aria-label={x.label} onClick={x.onClick}>
-          <Icon name={x.icon} size={12} />
+        <button key={x.icon} type="button" className={cx(styles.tool, styles[x.tone])} data-tip={x.label} aria-label={x.label} onClick={x.onClick}>
+          <Icon name={x.icon} size={16} />
         </button>
       ))}
       {copying && <CopyForCustomerDialog order={order} onClose={() => setCopying(false)} />}

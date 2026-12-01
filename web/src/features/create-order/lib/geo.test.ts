@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addressQuery, canAutofill, findCountry, normalizePostal, postalOptions, shouldResetAddress, suggestionFields, type Country, type PostalSuggestion } from './geo';
+import { addressQuery, canAutofill, findCountry, normalizePostal, pickedPostalCode, postalOptions, shouldResetAddress, suggestionFields, type Country, type PostalSuggestion } from './geo';
 
 const countries: Country[] = [
   { code: 'US', name: 'United States', dialCode: '+1' },
@@ -14,6 +14,12 @@ describe('findCountry', () => {
   });
   it('gõ mã ISO 2 ký tự', () => {
     expect(findCountry(countries, 'gb')?.name).toBe('United Kingdom');
+  });
+  it('tên theo bảng cũ dbo.Countries ("Korea, South") vẫn nhận ra nước', () => {
+    const asia: Country[] = [{ code: 'KR', name: 'South Korea', dialCode: '+82' }, { code: 'KP', name: 'North Korea', dialCode: '+850' }];
+    expect(findCountry(asia, 'Korea, South')?.code).toBe('KR');
+    expect(findCountry(asia, 'Korea, North')?.code).toBe('KP');
+    expect(findCountry(asia, 'Korea')).toBeUndefined();
   });
   it('không khớp hoặc trống', () => {
     expect(findCountry(countries, 'United')).toBeUndefined();
@@ -100,5 +106,21 @@ describe('postalOptions', () => {
       { postalCode: '10001', city: 'New York' },
       { postalCode: '10002', city: 'New York' }
     ]);
+  });
+});
+
+describe('pickedPostalCode', () => {
+  it('đã gõ mã đầy đủ (Anh / Canada) thì chọn gợi ý phần đầu vẫn giữ mã đầy đủ', () => {
+    expect(pickedPostalCode('sw1a 1aa', 'SW1A')).toBe('SW1A 1AA');
+    expect(pickedPostalCode('SW1A1AA', 'SW1A')).toBe('SW1A1AA');
+    expect(pickedPostalCode('H3Z 2Y7', 'H3Z')).toBe('H3Z 2Y7');
+  });
+
+  it('còn lại lấy mã của gợi ý', () => {
+    expect(pickedPostalCode('SW1', 'SW1A')).toBe('SW1A');   // đang gõ dở
+    expect(pickedPostalCode('1609', '16090')).toBe('16090');
+    expect(pickedPostalCode('SW1A', 'SW1A')).toBe('SW1A');
+    expect(pickedPostalCode('EC1A 1BB', 'SW1A')).toBe('SW1A'); // mã khác
+    expect(pickedPostalCode(undefined, '10001')).toBe('10001');
   });
 });

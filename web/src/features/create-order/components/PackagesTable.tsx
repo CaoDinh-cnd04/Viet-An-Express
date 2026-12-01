@@ -77,7 +77,7 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
   const showHint = needHint && hintFor === invoiceCount && dismissedFor !== invoiceCount;
 
   return (
-    <Card accent className={styles.cleanCard} title={<SectionTitle icon="box" title="Chi tiết kiện hàng" sub="Kích thước tính bằng cm · Khối lượng tính bằng kg" />}
+    <Card accent className={styles.cleanCard} title={<SectionTitle icon="box" title="Chi tiết kiện hàng" />}
       actions={<ResetButton section="packages" />}>
       {qtyMismatch && (
         <Notice tone="danger" title={t('Số lượng kiện chưa khớp')}>
@@ -110,7 +110,7 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
           <tbody>
             {fields.map((f, i) => (
               <tr key={f.id}>
-                <td className={cx(styles.rowIdx, styles.rowHead)} data-label={t('Kiện')}>{String(i + 1).padStart(2, '0')}</td>
+                <td className={cx(styles.rowIdx, styles.rowHead)} data-label={t('Kiện')}>{i + 1}</td>
                 <td data-label={`${t('SL')} *`}>
                   <input
                     aria-label={t('Số lượng dòng {n}', { n: i + 1 })}
@@ -203,7 +203,7 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
             queueMicrotask(onPackagesInput);
           }}
         >
-          <Icon name="plus" size={15} /> {t('Thêm kiện')}
+          {t('Thêm kiện')}
         </Button>
         <dl className={styles.totals}>
           {/* Bong bóng nhắc invoice từng kiện bám "Tổng kiện" */}

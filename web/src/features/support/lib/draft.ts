@@ -47,7 +47,6 @@ export function draftError(d: RequestDraft): string | null {
   if (!d.topic) return d.kind === 'gop_y' ? 'Chọn nội dung góp ý' : 'Chọn vấn đề cần hỗ trợ';
   // Có mã vận đơn thì nội dung không bắt buộc (tự ghi "{vấn đề} — vận đơn {mã}").
   if (!d.text.trim() && (d.kind === 'gop_y' || !d.bill.trim())) return d.kind === 'gop_y' ? 'Viết góp ý của bạn' : 'Viết nội dung cần hỗ trợ';
-  if (d.kind !== 'gop_y' && !d.contact.trim()) return 'Nhập SĐT hoặc email để CS liên hệ';
   return null;
 }
 

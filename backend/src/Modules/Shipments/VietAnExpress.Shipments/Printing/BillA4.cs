@@ -121,7 +121,10 @@ internal static class BillA4
         string Ln(string? v, string cls = "ln") => $"<div class=\"{cls}\">{H(v)}</div>";
         // Địa chỉ khách gõ nhiều dòng → nối thành 1 dòng.
         var address = string.Join(", ", (o.SenderAddress ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
-        return Ln(o.SenderName) + Ln(address) + country + Ln(o.SenderContactName) + Ln(o.SenderPhone) + Ln(o.SenderEmail, "ln wrap");
+        // Shipper FWD (Ten_Khach_Cua_FWD) — 30/11/2026: thêm dòng cuối, chỉ in khi có.
+        var fwd = string.IsNullOrWhiteSpace(o.ForwarderShipperName) ? ""
+            : $"<div class=\"ln\"><span class=\"fwd-lbl\">Shipper FWD:</span> {H(o.ForwarderShipperName.Trim())}</div>";
+        return Ln(o.SenderName) + Ln(address) + country + Ln(o.SenderContactName) + Ln(o.SenderPhone) + Ln(o.SenderEmail, "ln wrap") + fwd;
     }
 
     /// <summary>
@@ -254,6 +257,7 @@ internal static class BillA4
         var pk = m.Packages;
         string gross, vol;
         var dims = new List<string>();
+        var compact = false;
         if (pk.Count > 0)
         {
             // Cân / kích thước không bắt buộc (12/11/2026): kiện không nhập thì ô TL thực / TL quy đổi để trống, không in "0.0"
@@ -262,18 +266,21 @@ internal static class BillA4
             vol = KgOrBlank(pk.Sum(BillVolumeKg));
             // Kiện không khai D×R×C → không in "1*(0*0*0)".
             var measured = pk.Where(p => p.Length * p.Width * p.Height > 0).ToList();
-            var shown = measured.Count > DimSlots ? measured.Take(DimSlots - 1) : measured;
+            // Quá 6 dòng thì thu chữ / dòng để in tối đa 10 dòng trong cùng chiều cao khung (20/11/2026).
+            compact = measured.Count > DimSlots;
+            var slots = compact ? DimSlotsCompact : DimSlots;
+            var shown = measured.Count > slots ? measured.Take(slots - 1) : measured;
             // Như hệ thống cũ: "TL thực 1 kiện | SL*(D*R*C)=TL quy đổi cả dòng", vd "8.0 | 5*(60*45*46)=125.0".
             dims.AddRange(shown.Select(p =>
                 $"{H(Kg1(p.WeightKg))} | {p.Qty}*({Kg(p.Length)}*{Kg(p.Width)}*{Kg(p.Height)})=<b>{H(Kg1(BillVolumeKg(p)))}</b>"));
-            if (measured.Count > DimSlots) dims.Add($"… và {measured.Count - (DimSlots - 1)} dòng kiện khác");
+            if (measured.Count > slots) dims.Add($"… và {measured.Count - (slots - 1)} dòng kiện khác");
         }
         else
         {
             gross = o.WeightKg is > 0 ? Kg1(o.WeightKg) : "";
             vol = "";
         }
-        while (dims.Count < DimSlots) dims.Add("");
+        while (dims.Count < (compact ? DimSlotsCompact : DimSlots)) dims.Add("");
 
         var pieces = m.TotalPieces;
         return $"""
@@ -281,7 +288,7 @@ internal static class BillA4
               <div class="ph">Số kiện<br><i>(PCS)</i></div>
               <div class="ph">TL thực<br><i>(G.W)</i></div>
               <div class="ph">TL Qui Đổi<br><i>(Vol.W)</i></div>
-              <div class="dims"><div class="dims-title">Kích thước (Dimensions)</div><div class="dim-grid">{string.Concat(dims.Select(d => $"<div class=\"dim\">{d}</div>"))}</div></div>
+              <div class="dims"><div class="dims-title">Kích thước (Dimensions)</div><div class="dim-grid{(compact ? " compact" : "")}">{string.Concat(dims.Select(d => $"<div class=\"dim\">{d}</div>"))}</div></div>
               <div class="pv pcs">{pieces}</div>
               <div class="pv w">{H(gross)}</div>
               <div class="pv w">{H(vol)}</div>
@@ -388,6 +395,9 @@ internal static class BillA4
 
     /// <summary>Ô kích thước: 3 hàng × 2 ô (11/11/2026; trước 4 hàng như mẫu cũ — bớt 1 hàng để ô chữ ký cao ~18 mm như hệ thống cũ).</summary>
     private const int DimSlots = 6;
+
+    /// <summary>Quá 6 dòng kiện: 5 hàng × 2 ô, hàng thấp 2,76 mm (5 × 2,76 = 3 × 4,6 mm) — khung không cao thêm (20/11/2026).</summary>
+    private const int DimSlotsCompact = 10;
 
     /// <summary>
     /// TL quy đổi in trên bill: SL × D×R×C / 5000, làm tròn LÊN 0.5 kg như hệ thống cũ (11.13 → 11.5, 10.89 → 11.0); số đã lưu thì giữ nguyên.
@@ -538,6 +548,7 @@ internal static class BillA4
         .split > span:first-child { flex: 1; }
         .split .lbl { font-weight: 400; white-space: nowrap; border: 0; }
         .ln-in { min-width: 18mm; }
+        .fwd-lbl { font-weight: 400; }
         .lines .split { border-bottom: 0; }
         .lines .split > span:first-child { border-bottom: 1px dashed #000; }
         .lines .split .ln-in { border-bottom: 1px dashed #000; }
@@ -586,6 +597,7 @@ internal static class BillA4
         .dims-title { text-align: center; font-weight: 700; }
         .dim-grid { display: grid; grid-template-columns: 1fr 1fr; }
         .dim { border-bottom: 1px dotted #000; min-height: 4.6mm; line-height: 4.6mm; padding-right: 2mm; font-size: 10px; white-space: nowrap; overflow: hidden; }
+        .dim-grid.compact .dim { min-height: 2.76mm; line-height: 2.76mm; font-size: 8.5px; }
         /* Số kiện, TL thực, TL quy đổi cùng 1 cỡ. */
         .pkg .pcs, .pkg .w { font-size: 20px; font-weight: 700; }
         /* Chân liên (mã vạch + số bill) cao đúng nội dung (trước cố định 12 mm nhưng cần ~14 mm → nội dung dài, vd thành phố 2 dòng, đẩy số bill

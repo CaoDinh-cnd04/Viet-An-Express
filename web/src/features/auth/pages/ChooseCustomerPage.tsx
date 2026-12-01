@@ -40,7 +40,7 @@ export default function ChooseCustomerPage() {
 
   const go = () => void navigate(next, { replace: true });
   const choose = (c: ActableCustomer) => (c.code === current ? go() : actAs.mutate(c.id, { onSuccess: go }));
-  const startNew = () => createNew.mutate(undefined, { onSuccess: () => void navigate('/orders/new', { replace: true }) });
+  const startNew = () => createNew.mutate(undefined, { onSuccess: () => void navigate('/orders/new', { replace: true, state: { freshStart: true } }) });
   const busy = actAs.isPending || createNew.isPending;
 
   const columns: ReadonlyArray<Column<ActableCustomer>> = [
@@ -94,7 +94,8 @@ export default function ChooseCustomerPage() {
           <span className={styles.act}>
             {current && <BackToAdminButton />}
             <Button size="sm" variant="primary" disabled={busy} onClick={startNew} title={t('Khách lần đầu gửi, chưa có hồ sơ — mở trang đánh bill với người gửi trống')}>
-              {t('Tạo khách mới')}
+              {/* Sale (không phải quản trị / CS) thấy "Tạo bill mới" — cùng chức năng (26/11/2026) */}
+              {t(canAssign ? 'Tạo bill khách mới' : 'Tạo bill mới')}
             </Button>
           </span>
         }

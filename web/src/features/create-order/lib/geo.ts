@@ -43,17 +43,39 @@ export function postalOptions(items: readonly PostalSuggestion[]): PostalOption[
   return out;
 }
 
-/** Tìm nước theo chữ khách gõ: khớp tên (không phân biệt hoa thường, bỏ khoảng trắng thừa) hoặc mã ISO 2 ký tự. */
+/** Bộ từ của tên nước (bỏ dấu câu, không theo thứ tự): "Korea, South" và "South Korea" cùng bộ từ. */
+const nameWords = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+
+/**
+ * Tìm nước theo chữ khách gõ: khớp tên (không phân biệt hoa thường, bỏ khoảng trắng thừa) hoặc mã ISO 2 ký tự.
+ * Đơn ghi tên theo bảng cũ dbo.Countries ("Korea, South", 20/11/2026) / bill CMS cũ: khớp theo bộ từ, chỉ nhận khi đúng 1 nước.
+ */
 export function findCountry(countries: readonly Country[], input: string | undefined): Country | undefined {
   const text = (input ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
   if (!text) return undefined;
-  return countries.find(c => c.name.toLowerCase() === text) ?? (text.length === 2 ? countries.find(c => c.code.toLowerCase() === text) : undefined);
+  const exact = countries.find(c => c.name.toLowerCase() === text) ?? (text.length === 2 ? countries.find(c => c.code.toLowerCase() === text) : undefined);
+  if (exact) return exact;
+  const words = nameWords(text);
+  const same = countries.filter(c => nameWords(c.name) === words);
+  return same.length === 1 ? same[0] : undefined;
 }
 
 /** Mã bưu chính đủ điều kiện để tra: 3–12 ký tự chữ / số / khoảng trắng / gạch. Trả dạng chuẩn hoá (viết hoa). */
 export function normalizePostal(input: string | undefined): string | null {
   const value = (input ?? '').trim().toUpperCase();
   return /^[A-Z0-9][A-Z0-9 -]{2,11}$/.test(value) ? value : null;
+}
+
+/**
+ * Mã ghi vào ô khi chọn 1 gợi ý mã bưu chính (20/11/2026): nguồn của vài nước chỉ có phần đầu của mã (Anh "SW1A", Canada "H3Z").
+ * Khách đã gõ mã đầy đủ bắt đầu bằng mã gợi ý ("SW1A 1AA") → giữ mã đầy đủ, chỉ điền thành phố; còn lại → mã của gợi ý.
+ */
+export function pickedPostalCode(typed: string | undefined, suggested: string): string {
+  const compact = (v: string) => v.replace(/[\s-]/g, '').toUpperCase();
+  const current = (typed ?? '').trim();
+  const full = compact(current);
+  const head = compact(suggested);
+  return head && full.length > head.length && full.startsWith(head) ? current.toUpperCase() : suggested;
 }
 
 /**

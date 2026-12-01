@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import privacySource from '../content/bao-ve-du-lieu-ca-nhan.txt?raw';
 import source from '../content/dieu-khoan-dich-vu.txt?raw';
-import { parseTerms, termsArticleCount, termsEffectiveDate, termsChapterLabel, termsOutline, termsVersion } from './parse-terms';
+import { parseTerms, termsArticleCount, termsBlocks, termsEffectiveDate, termsChapterLabel, termsOutline, termsVersion } from './parse-terms';
 
 describe('parseTerms', () => {
   it('tách tiêu đề, giới thiệu, khung lưu ý, chương, điều đỏ, khoản, nhóm phụ lục và dòng kết', () => {
@@ -69,5 +70,32 @@ A. Nhóm một`);
     expect(termsChapterLabel('CHƯƠNG II. HÀNG HÓA VÀ VIỆC CHẤP NHẬN BƯU GỬI')).toBe('Chương II. Hàng hóa và việc chấp nhận bưu gửi');
     expect(termsChapterLabel('PHỤ LỤC. ĐIỀU KHOẢN DỊCH VỤ MỞ RỘNG')).toBe('Phụ lục. Điều khoản dịch vụ mở rộng');
     expect(termsChapterLabel('Khác')).toBe('Khác');
+  });
+
+  it('trong điều: dòng "| … |" gộp thành bảng (dòng đầu là tiêu đề cột), dòng "> …" là khung lưu ý', () => {
+    const doc = parseTerms(`CS
+Điều 2. Dữ liệu
+2.1 Bảng:
+| Nhóm | Bắt buộc |
+| Người gửi | Có |
+| Kỹ thuật | Tự động |
+> Lưu ý.
+2.2 Tiếp.`);
+    expect(termsBlocks(doc.sections[0]!.clauses)).toEqual([
+      { kind: 'clause', clause: { no: '2.1', text: 'Bảng:' } },
+      { kind: 'table', head: ['Nhóm', 'Bắt buộc'], rows: [['Người gửi', 'Có'], ['Kỹ thuật', 'Tự động']] },
+      { kind: 'clause', clause: { no: '', text: 'Lưu ý.', note: true } },
+      { kind: 'clause', clause: { no: '2.2', text: 'Tiếp.' } }
+    ]);
+  });
+
+  it('đọc đủ Chính sách bảo vệ dữ liệu cá nhân CS-DLCN-2026.09: 10 điều, 4 bảng, không chia chương', () => {
+    const doc = parseTerms(privacySource);
+    expect(termsVersion(doc)).toBe('CS-DLCN-2026.09');
+    expect(termsEffectiveDate(doc)).toBe('01/10/2026');
+    expect(termsArticleCount(doc)).toBe(10);
+    expect(doc.notes).toHaveLength(4);
+    expect(doc.sections.flatMap(s => termsBlocks(s.clauses)).filter(b => b.kind === 'table')).toHaveLength(4);
+    expect(termsOutline(doc)).toHaveLength(1);
   });
 });

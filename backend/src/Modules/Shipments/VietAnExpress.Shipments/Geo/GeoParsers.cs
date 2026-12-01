@@ -55,10 +55,22 @@ internal static class GeoParsers
     /// <summary>
     /// Các dạng mã thử lần lượt: mã đầy đủ trước, rồi phần đầu của mã (một số nước chỉ có dữ liệu theo vùng):
     /// "SW1A 1AA" → "SW1A"; Anh gõ liền "SW1A1AA" → "SW1A"; Canada "H0H0H0" → "H0H".
+    /// Trung Quốc: 4 số đầu là thành phố, GeoNames thiếu nhiều mã nhỏ — thử mã gốc "4 số + 00" rồi "3 số + 000"
+    /// (518057 → 518000 Shenzhen, 25/11/2026); 4 thành phố trực thuộc trung ương (mã đầu 10 Bắc Kinh, 20 Thượng Hải, 30 Thiên Tân,
+    /// 40 Trùng Khánh) thử thêm "2 số + 0000" (201203 → 200000 Shanghai).
     /// </summary>
     public static IReadOnlyList<string> PostalCandidates(string countryCode, string postal)
     {
         var list = new List<string> { postal };
+        if (countryCode == "CN" && postal.Length == 6 && postal.All(char.IsAsciiDigit))
+        {
+            string[] roots = postal[..2] is "10" or "20" or "30" or "40"
+                ? [postal[..4] + "00", postal[..3] + "000", postal[..2] + "0000"]
+                : [postal[..4] + "00", postal[..3] + "000"];
+            foreach (var root in roots)
+                if (!list.Contains(root)) list.Add(root);
+            return list;
+        }
         var compact = postal.Replace(" ", "");
         var prefix = postal.Contains(' ') ? postal.Split(' ')[0]
             : countryCode == "GB" && compact.Length is >= 5 and <= 7 ? compact[..^3]

@@ -1,10 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
+import { PRIVACY_PATH } from '@/features/terms';
 import { getErrorMessage, isNotImplemented } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { Button, FormGrid, Icon, Notice, TextAreaField, TextField, useToast, type IconName } from '@/shared/ui';
 import { useSendContact } from '../api';
-import { BRANCHES, COMPANY, CONTACTS } from '../constants';
+import { COMPANY, CONTACTS } from '../constants';
 import { contactSchema, type ContactRequest } from '../schema';
 import { Section } from './Sections';
 import styles from './ContactSection.module.css';
@@ -25,7 +27,7 @@ export function ContactSection() {
           {INFO.map(i => (
             <a key={i.label} href={i.href} className={styles.infoItem} {...(i.external && { target: '_blank', rel: 'noreferrer' })}>
               <span className={styles.infoIcon}>
-                <Icon name={i.icon} size={20} />
+                <Icon name={i.icon} size={18} />
               </span>
               <span>
                 <span className={styles.infoLabel}>{t(i.label)}</span>
@@ -33,18 +35,13 @@ export function ContactSection() {
               </span>
             </a>
           ))}
-          <div className={styles.branches}>
-            <span className={styles.infoLabel}>{t('Chi nhánh')}</span>
-            <ul>
-              {BRANCHES.map(b => (
-                <li key={b.city}>
-                  <Icon name="mapPin" size={14} />
-                  {t(b.city)}
-                  {b.note && <span className={styles.note}>{t(b.note)}</span>}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <iframe
+            className={styles.map}
+            title={t('Bản đồ trụ sở Việt An Express')}
+            src={COMPANY.mapEmbedUrl}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
         </div>
         <ContactForm />
       </div>
@@ -99,6 +96,11 @@ function ContactForm() {
         error={err('message')}
         {...register('message')}
       />
+      {/* Luật Bảo vệ dữ liệu cá nhân 2025: báo mục đích + dẫn tới chính sách trước khi gửi họ tên / SĐT / email (27/11/2026). */}
+      <p className={styles.consent}>
+        {t('Khi gửi, bạn đồng ý để Việt An Express dùng họ tên, số điện thoại, email trên để liên hệ tư vấn, theo')}{' '}
+        <Link to={PRIVACY_PATH}>{t('Chính sách bảo mật')}</Link>.
+      </p>
       <Button variant="primary" type="submit" className={styles.submit} disabled={send.isPending}>
         
         {t(send.isPending ? 'Đang gửi…' : 'Gửi lời nhắn')}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TermsDialog } from '@/features/terms';
+import { PRIVACY_PATH, TermsDialog } from '@/features/terms';
 import { useI18n } from '@/shared/i18n';
 import { Button, TextField } from '@/shared/ui';
 import { useSetOtpEmail } from '../api';
@@ -72,7 +72,9 @@ export function OtpEmailStep({ kind = 'customer', challenge, onSent, onBack }: P
           <input type="checkbox" checked={agreed} onChange={e => { setAgreed(e.target.checked); if (e.target.checked) setConsentError(false); }} />
           <span>
             {t('Tôi đồng ý cho Việt An Express xử lý email như trên và đã đọc')}{' '}
-            <button type="button" className={styles.switch} onClick={() => setTerms(true)}>{t('Điều khoản dịch vụ (mục 15)')}</button>
+            <button type="button" className={styles.switch} onClick={() => setTerms(true)}>{t('Điều khoản dịch vụ (mục 15)')}</button>{' '}
+            {t('và')}{' '}
+            <a href={PRIVACY_PATH} target="_blank" rel="noreferrer" className={styles.switch}>{t('Chính sách bảo mật')}</a>
           </span>
         </label>
       </div>}
