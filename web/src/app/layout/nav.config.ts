@@ -8,6 +8,10 @@ export type BadgeKey = 'drafts' | 'support' | 'notifications';
 export interface NavLinkItem {
   to: string;
   label: string;
+  /** Icon của mục (menu phẳng kiểu 5, 02/12/2026 — tools/mau-sidebar.html). */
+  icon?: IconName;
+  /** Tên ngắn dưới icon khi menu thu gọn; trống = tên đầy đủ. */
+  short?: string;
   badge?: BadgeKey;
   /** Quyền cần có — không có thì ẩn khỏi menu (tài khoản con của nhân viên). */
   permission?: string;
@@ -36,8 +40,8 @@ export const NAV: ReadonlyArray<NavEntry> = [
     short: 'Tạo đơn',
     icon: 'filePlus',
     children: [
-      { to: '/orders/new', label: 'Tạo đơn mới', permission: PERMISSIONS.shipmentsCreate },
-      { to: '/orders/import', label: 'Tạo đơn từ Excel', permission: PERMISSIONS.shipmentsCreate }
+      { to: '/orders/new', label: 'Tạo đơn mới', icon: 'filePlus', short: 'Tạo đơn', permission: PERMISSIONS.shipmentsCreate },
+      { to: '/orders/import', label: 'Tạo đơn từ Excel', icon: 'upload', short: 'Excel', permission: PERMISSIONS.shipmentsCreate }
     ]
   },
   {
@@ -47,12 +51,12 @@ export const NAV: ReadonlyArray<NavEntry> = [
     short: 'Đơn hàng',
     icon: 'box',
     children: [
-      { to: '/drafts', label: 'Đơn nháp & chưa in', badge: 'drafts', permission: PERMISSIONS.shipmentsView },
-      { to: '/orders', label: 'Đơn hàng của tôi', permission: PERMISSIONS.shipmentsView },
-      { to: '/orders/managed', label: 'Tất cả đơn hàng', permission: PERMISSIONS.managedOrders },
+      // "Đơn nháp & chưa in" bỏ khỏi menu (02/12/2026, thử): đã có bảng nháp dưới form Tạo đơn (link "Xem tất cả"); trang /drafts vẫn giữ.
+      { to: '/orders', label: 'Đơn hàng của tôi', icon: 'box', short: 'Đơn hàng', permission: PERMISSIONS.shipmentsView },
+      { to: '/orders/managed', label: 'Tất cả đơn hàng', icon: 'inbox', short: 'Tất cả', permission: PERMISSIONS.managedOrders },
       // 1 mục cho cả khách và nhân viên Việt An (nhân viên: đơn đã xóa của mọi khách phụ trách) — 12/11/2026.
       // Không gắn quyền: khách (shipments.view) và nhân viên Việt An (vietan.orders) đều vào được, API backend kiểm tra quyền.
-      { to: '/orders/deleted', label: 'Đơn đã xóa' }
+      { to: '/orders/deleted', label: 'Đơn đã xóa', icon: 'trash', short: 'Đã xóa' }
     ]
   },
   // Tạm ẩn nhóm "Dịch vụ & Bán hàng" khỏi menu (route /pricing, /ecommerce vẫn giữ) — bỏ comment để hiện lại.
@@ -75,9 +79,9 @@ export const NAV: ReadonlyArray<NavEntry> = [
     short: 'Hỗ trợ',
     icon: 'help',
     children: [
-      { to: '/troubles', label: 'Hỗ trợ & góp ý', badge: 'support' },
+      { to: '/troubles', label: 'Hỗ trợ & góp ý', icon: 'headset', short: 'Hỗ trợ', badge: 'support' },
       // Thông báo tạm ẩn (12/11/2026, NOTIFICATIONS_ENABLED trong shared/config/features.ts).
-      ...(NOTIFICATIONS_ENABLED ? [{ to: '/notifications', label: 'Thông báo', badge: 'notifications' as const }] : [])
+      ...(NOTIFICATIONS_ENABLED ? [{ to: '/notifications', label: 'Thông báo', icon: 'bell' as const, short: 'Thông báo', badge: 'notifications' as const }] : [])
     ]
   },
   {
@@ -87,8 +91,8 @@ export const NAV: ReadonlyArray<NavEntry> = [
     short: 'Tài khoản',
     icon: 'user',
     children: [
-      { to: '/account/mytracking', label: 'MyTracking cá nhân', permission: PERMISSIONS.myTracking },
-      { to: '/account/staff', label: 'Tài khoản nhân viên', permission: PERMISSIONS.manageStaff }
+      { to: '/account/mytracking', label: 'MyTracking cá nhân', icon: 'globe', short: 'MyTracking', permission: PERMISSIONS.myTracking },
+      { to: '/account/staff', label: 'Tài khoản nhân viên', icon: 'user', short: 'Nhân viên', permission: PERMISSIONS.manageStaff }
     ]
   }
 ];

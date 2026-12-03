@@ -1,35 +1,56 @@
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
-import { LinkButton } from '@/shared/ui';
-import { useSession } from '../api';
-import { CHOOSE_CUSTOMER_PATH, isVietAnAgent } from '../lib/session';
-import { BackToAdminButton } from './BackToAdminButton';
+import { DropdownMenu, Icon } from '@/shared/ui';
+import { useActAsCustomer, useSession } from '../api';
+import { CHOOSE_CUSTOMER_PATH, isVietAnAgent, MANAGED_ORDERS_PATH } from '../lib/session';
 import styles from './ActingBanner.module.css';
 
 /**
- * Thanh luôn hiện khi nhân viên Việt An làm thay khách: ai đang làm cho khách nào + nút đổi khách / về trang quản trị (bỏ khách).
- * Tài khoản khách và trang chọn khách: không hiện.
+ * Nhân viên Việt An làm thay khách — đường dẫn 2 nấc trên thanh trên cùng (02/12/2026, kiểu C ở tools/mau-o-lam-thay-khach.html):
+ * "Quản trị" (bấm = bỏ khách, về trang quản trị) › tên khách ▾ (bấm mở menu Đổi khách / Về trang quản trị).
+ * Chưa chọn khách: "Quản trị › Chọn khách". Tài khoản khách và trang chọn khách: không hiện.
  */
 export function ActingBanner() {
   const { t } = useI18n();
   const session = useSession();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const actAs = useActAsCustomer();
   const user = session.data?.status === 'authenticated' ? session.data.user : undefined;
   if (!user || !isVietAnAgent(user) || pathname === CHOOSE_CUSTOMER_PATH) return null;
 
+  const backToAdmin = () => actAs.mutate(0, { onSuccess: () => void navigate(MANAGED_ORDERS_PATH, { replace: true }) });
+  const name = user.companyName || t('(chưa có tên)');
+
   return (
-    <div className={styles.bar} role="status">
-      <span>
-        {user.customerCode && user.newCustomer
-          ? t('Nhân viên {agent} đang làm cho khách mới — {name}', { agent: user.agentName ?? user.agentUserName ?? '', name: user.companyName || t('(chưa có tên)') })
-          : user.customerCode
-          ? t('Nhân viên {agent} đang làm cho khách {code} — {name}', { agent: user.agentName ?? user.agentUserName ?? '', code: user.customerCode, name: user.companyName })
-          : t('Nhân viên {agent} — chưa chọn khách', { agent: user.agentName ?? user.agentUserName ?? '' })}
-      </span>
-      <span className={styles.actions}>
-        {user.customerCode && <BackToAdminButton />}
-        <LinkButton to={CHOOSE_CUSTOMER_PATH} size="sm">{t(user.customerCode ? 'Đổi khách' : 'Chọn khách')}</LinkButton>
-      </span>
-    </div>
+    <nav className={styles.bar} aria-label={t('Làm thay khách')}>
+      {user.customerCode ? (
+        <button type="button" className={styles.root} onClick={backToAdmin} disabled={actAs.isPending} title={t('Về trang quản trị')}>
+          {t('Quản trị')}
+        </button>
+      ) : (
+        <span className={styles.rootText}>{t('Quản trị')}</span>
+      )}
+      <span className={styles.sep} aria-hidden="true">›</span>
+      {user.customerCode ? (
+        <DropdownMenu
+          align="start"
+          items={[
+            { label: t('Đổi khách'), onSelect: () => void navigate(CHOOSE_CUSTOMER_PATH) },
+            { label: t('Về trang quản trị'), onSelect: backToAdmin }
+          ]}
+          trigger={({ open, toggle }) => (
+            <button type="button" className={styles.current} onClick={toggle} aria-expanded={open} aria-haspopup="menu"
+              title={`${user.customerCode} — ${user.companyName ?? ''}`}>
+              <span className={styles.name}>{name}</span>
+              {user.newCustomer && <span className={styles.newTag}>{t('Khách mới')}</span>}
+              <Icon name="chevronDown" size={14} />
+            </button>
+          )}
+        />
+      ) : (
+        <Link to={CHOOSE_CUSTOMER_PATH} className={styles.current}>{t('Chọn khách')}</Link>
+      )}
+    </nav>
   );
 }

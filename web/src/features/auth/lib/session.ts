@@ -41,10 +41,11 @@ export function safeNextPath(next: string | null | undefined): string {
   return PUBLIC_PATHS.has(path) ? PORTAL_HOME : next;
 }
 
-/** Đường dẫn trang đăng nhập, kèm trang cần quay lại. */
-export function loginPath(from?: string): string {
+/** Đường dẫn trang đăng nhập, kèm trang cần quay lại; `staff` = máy này lần gần nhất là nhân viên Việt An → /noi_bo. */
+export function loginPath(from?: string, staff = false): string {
+  const login = staff ? STAFF_LOGIN_PATH : '/login';
   const next = from && safeNextPath(from) !== PORTAL_HOME ? from : undefined;
-  return next ? `/login?next=${encodeURIComponent(next)}` : '/login';
+  return next ? `${login}?next=${encodeURIComponent(next)}` : login;
 }
 
 /** Chữ viết tắt cho avatar: bỏ tiền tố loại hình công ty, lấy 2 chữ cái đầu của tên. */

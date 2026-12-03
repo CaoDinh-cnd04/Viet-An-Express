@@ -1,4 +1,4 @@
-using System.Data.Common;
+﻿using System.Data.Common;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -130,7 +130,7 @@ public class OrderQuerySqlServerTests(SqlServerQueryFixture fixture) : IClassFix
             .OrderByDescending(l => l.OrderId).ThenBy(l => l.Id).ToListAsync(TestContext.Current.CancellationToken);
         var expected = ProductLibrary.Recent(lines.Select(l => new CustomerInvoiceLine(l, orders[l.OrderId!.Value])), 2);
         commands.Reads.Clear();
-        var actual = await new GetRecentInvoicesHandler(db, Access(db)).Handle(new GetRecentInvoicesQuery(2), TestContext.Current.CancellationToken);
+        var actual = await new GetRecentInvoicesHandler(db, Access(db), new NoLegacyInvoices()).Handle(new GetRecentInvoicesQuery(2), TestContext.Current.CancellationToken);
         Assert.Equal(JsonSerializer.Serialize(expected), JsonSerializer.Serialize(actual));
         Assert.Equal(2, commands.Reads.Count);
         Assert.DoesNotContain("[SenderEmail]", commands.Reads[0]);
@@ -400,4 +400,11 @@ internal sealed class ReadCounter : DbCommandInterceptor
         Reads.Add(command.CommandText);
         return ValueTask.FromResult(result);
     }
+}
+
+/// <summary>Không có bill phần mềm cũ — test chỉ đếm truy vấn bill portal.</summary>
+internal sealed class NoLegacyInvoices : ILegacyCmsInvoices
+{
+    public Task<IReadOnlyList<DatedInvoice>> FindAsync(string term, IReadOnlyCollection<long> customerIds, int take, LegacyInvoiceFilter filter,
+        CancellationToken ct) => Task.FromResult<IReadOnlyList<DatedInvoice>>([]);
 }

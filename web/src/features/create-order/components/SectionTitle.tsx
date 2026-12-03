@@ -10,7 +10,7 @@ export function SectionTitle({ icon, title, sub }: { icon: IconName; title: stri
   const { t } = useI18n();
   return (
     <span className={styles.sectionTitle}>
-      <span className={styles.sectionNum} aria-hidden="true"><Icon name={icon} size={14} /></span>
+      <span className={styles.sectionNum} aria-hidden="true"><Icon name={icon} size={16} /></span>
       <span className={styles.sectionText}>
         <span>{t(title)}</span>
         {sub && <small>{t(sub)}</small>}

@@ -189,27 +189,6 @@
   white-space: nowrap;
 }
 
-.copy {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-surface);
-  color: var(--color-brand-strong);
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.copy:hover {
-  border-color: var(--color-brand);
-}
-
 .lines {
   margin: 0;
   padding: 0;

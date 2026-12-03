@@ -79,12 +79,8 @@ export type WizardStep = { readonly title: string; readonly description: string 
 export const MYDHL_ADDRESS_CHECK_URL = 'https://dct.dhl.com/';
 export const CUTOFF_SCHEDULE_URL = 'https://docs.google.com/spreadsheets/d/1v6Np46snNrUPqHFS8FZVVCcPZcT9YW6y12je_xqU-iw/edit?gid=0#gid=0';
 
-/**
- * Liên kết tra cứu (khung "Hỗ trợ" của Bill Online cũ). `url` để trống = chưa có trang.
- * 18/11/2026 bỏ "Tra cứu mã HS" (trùng nút Tra mã HS ở khung Tiện ích).
- */
-export const HELP_LINKS: ReadonlyArray<{ group: string; links: ReadonlyArray<{ label: string; url?: string }> }> = [
-  { group: 'Hướng dẫn', links: [{ label: 'Video hướng dẫn tạo bill' }] },
+/** Link "Tra cứu & hỗ trợ" (thay khung Hỗ trợ của Bill Online cũ) — mục mở / gập ở khung Tiện ích trang tạo đơn (03/12/2026, trước là nút menu cạnh tiêu đề). */
+export const HELP_LINKS: ReadonlyArray<{ group: string; links: ReadonlyArray<{ label: string; url: string }> }> = [
   // Trang chính thức của hãng tại Việt Nam (kiểm tra 30/09/2026).
   {
     group: 'Phụ phí xăng dầu',
@@ -106,10 +102,11 @@ export const HELP_LINKS: ReadonlyArray<{ group: string; links: ReadonlyArray<{ l
   {
     group: 'Kiểm tra vùng sâu vùng xa (VSVX)',
     links: [
-      // DHL, UPS: file Excel danh sách vùng sâu vùng xa do hãng công bố.
-      { label: 'DHL', url: 'https://mydhl.express.dhl/content/dam/downloads/global/en/remote-areas/dhl_express_remote_areas_en.xlsx.coredownload.xlsx' },
+      // DHL, UPS: trang phụ phí của hãng (mục vùng sâu vùng xa) — người dùng 03/12/2026 muốn link trang web, không tải file Excel.
+      { label: 'DHL', url: 'https://mydhl.express.dhl/vn/vi/ship/surcharges.html' },
       { label: 'Fedex', url: 'https://www.fedex.com/vi-vn/customer-support/faq/invoices-and-payments/fuel-and-other-surcharges/out-of-delivery-pick-up-area-surcharge.html' },
-      { label: 'UPS', url: 'https://assets.ups.com/adobe/assets/urn:aaid:aem:76be2504-c73d-4d94-b4db-550997a8f095/original/as/ea-surcharge-vn-vi.xlsx' }
+      { label: 'UPS', url: 'https://www.ups.com/vn/vi/support/shipping-support/shipping-costs-rates' }
     ]
   }
 ];
+

@@ -42,8 +42,8 @@
 }
 
 .logo {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   flex: none;
   object-fit: contain;
   border: 1px solid var(--color-border);
@@ -52,7 +52,7 @@
 }
 
 .brandName {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--color-sidebar-text);
@@ -71,21 +71,29 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
+}
+
+/* Kiểu 5 (02/12/2026): nhóm ngăn nhau bằng vạch mờ thay cho tiêu đề nhóm */
+.group + .group {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
 }
 
 .item {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
-  padding: 6px 10px;
+  /* 02/12/2026 thu nhỏ: thấp hơn, chữ 13px (trước 9px 12px / 13.5px) */
+  padding: 7px 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: 7px;
   background: none;
   color: var(--color-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: -0.005em;
   text-align: left;
 }
@@ -121,25 +129,6 @@
   text-overflow: ellipsis;
 }
 
-.chevron {
-  flex: none;
-  color: var(--color-text-faint);
-}
-
-.children {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 17px;
-  padding-left: 10px;
-  border-left: 1px solid var(--color-border);
-}
-
-.child {
-  position: relative;
-  padding: 6px 10px;
-}
-
 .active,
 .active:hover {
   background: var(--color-sidebar-active-bg);
@@ -150,10 +139,6 @@
 
 .active .icon {
   color: var(--color-sidebar-active-text);
-}
-
-.groupActive .icon {
-  color: var(--color-brand);
 }
 
 .badge {
@@ -191,8 +176,7 @@
 }
 
 .collapsed .brandText,
-.collapsed .label,
-.collapsed .chevron {
+.collapsed .label {
   display: none;
 }
 
@@ -229,8 +213,8 @@
   color: var(--color-text);
 }
 
-.collapsed .groupActive .icon,
-.collapsed .groupActive:hover .icon {
+.collapsed .active .icon,
+.collapsed .active:hover .icon {
   background: var(--color-brand-soft);
   color: var(--color-brand-strong);
 }
@@ -252,7 +236,7 @@
   color: var(--color-text);
 }
 
-.collapsed .groupActive .short {
+.collapsed .active .short {
   color: var(--color-brand-strong);
   font-weight: 600;
 }

@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useLocalStorage } from '@/shared/lib/useLocalStorage';
 import { cx } from '@/shared/lib/cx';
-import { ActingBanner, IdleLogout, isVietAnAgent, MANAGED_ORDERS_PATH, useSession } from '@/features/auth';
+import { IdleLogout, isVietAnAgent, MANAGED_ORDERS_PATH, useSession } from '@/features/auth';
 import { useLogoutDraftSaver } from '@/features/create-order';
 import { LoginNotices } from '@/features/notifications';
 import { OnboardingTour, useOnboardingTour } from '@/features/onboarding';
@@ -17,6 +17,8 @@ const MOBILE_QUERY = '(max-width: 1040px)';
  * cả trang cuộn bình thường, cuộn xuống thì tự thu gọn menu.
  */
 const FULL_SCREEN_PATHS = ['/orders', MANAGED_ORDERS_PATH];
+/** Trang tự lo lề: vùng nội dung không lề, không giới hạn bề rộng (Tạo đơn — cột Tiện ích sát menu, 02/12/2026). */
+const EDGE_PATHS = ['/orders/new'];
 /** Cuộn quá mốc này (px) thì thu gọn menu; cuộn lên lại không tự mở — rê chuột vào menu mới hiện. */
 const SCROLL_COLLAPSE_AT = 120;
 
@@ -102,14 +104,12 @@ export function AppShell() {
         peek={peek}
         mobileOpen={mobileOpen}
         onNavigate={() => setMobileOpen(false)}
-        onExpand={expandMenu}
         onHover={hovering => setPeek(autoCollapsed && hovering)}
       />
       {mobileOpen && <div className={styles.scrim} onClick={() => setMobileOpen(false)} />}
       <div className={styles.main}>
         <Topbar onMenu={toggleMenu} menuCollapsed={menuCollapsed} onStartTour={tour.start} onStartPageTour={tour.pageTour ? tour.startPage : undefined} />
-        <ActingBanner />
-        <main className={cx(styles.content, FULL_SCREEN_PATHS.includes(pathname) && styles.fullScreen)} onInput={onContentInput}>
+        <main className={cx(styles.content, FULL_SCREEN_PATHS.includes(pathname) && styles.fullScreen, EDGE_PATHS.includes(pathname) && styles.edge)} onInput={onContentInput}>
           <Suspense fallback={<p className={styles.loading}>{t('Đang tải…')}</p>}>
             <Outlet />
           </Suspense>

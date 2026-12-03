@@ -575,11 +575,12 @@ internal static class BillA4
         .row .val:not(.ln) { border: 0; }
         .row .split { font-weight: 700; }
         .ln-main { flex: 1; }
-        /* Mục người nhận như bảng hệ thống cũ (05/11/2026): nhãn 150px · giá trị Thành phố 120px · nhãn Tỉnh 80px · giá trị Tỉnh phần còn lại;
+        /* Mục người nhận như bảng hệ thống cũ (05/11/2026): nhãn 150px · giá trị Thành phố 160px (02/12, trước 120px) · nhãn Tỉnh 80px · giá trị Tỉnh phần còn lại;
            chữ dài xuống dòng (vd "SPRINGVALE SOUTH") thay vì bị cắt. */
         .cnee .row, .ship .row { grid-template-columns: 150px minmax(0, 1fr); gap: 0; }
         .cnee .row > .lbl { padding: 2px 0; line-height: 13.6px; }
-        .cnee .row .split { display: grid; grid-template-columns: 120px 80px minmax(0, 1fr); gap: 0; align-items: end; }
+        /* 02/12/2026: ô Thành phố 120 → 160px (vd "ANTANANARIO" không còn rơi 1-2 chữ xuống dòng), ô Tỉnh hẹp lại tương ứng. */
+        .cnee .row .split { display: grid; grid-template-columns: 160px 80px minmax(0, 1fr); gap: 0; align-items: end; }
         .cnee .row .split .lbl { text-align: right; padding: 2px 6px 2px 0; line-height: 13.6px; }
         .cnee .row .split .ln { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
         /* Khung người nhận thấp 2 mm (11/11/2026): 9 dòng × 0,8px đệm trên / dưới ít hơn ≈ 2 mm, nhường chỗ ô chữ ký. */

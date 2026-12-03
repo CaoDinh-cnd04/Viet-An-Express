@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using VietAnExpress.Shipments.Drafts;
 using VietAnExpress.Shipments.OrderData;
 using VietAnExpress.Shipments.Orders;
@@ -26,7 +26,7 @@ internal static class InvoiceExcelParser
     public const int OriginMax = 50;
 
     /// <summary>ĐVT đếm được — số lượng phải là số nguyên (khớp ExcelOrderParser / frontend lib/units.ts).</summary>
-    private static readonly IReadOnlySet<string> CountableUnits = new HashSet<string>(StringComparer.Ordinal) { "PCS", "SET", "BOX", "BAG" };
+    private static readonly IReadOnlySet<string> CountableUnits = new HashSet<string>(StringComparer.Ordinal) { "PCS", "SET", "SETS", "BOX", "BAG", "PAIRS", "ROLLS" };
 
     /// <summary>Tên cột chấp nhận (đã chuẩn hoá bởi <see cref="ExcelSheetReader.NormalizeHeader"/>), cột đầu tiên có trong file được dùng.</summary>
     private static readonly string[] EnCols = ["product_en", "descriptionen", "description_en"];

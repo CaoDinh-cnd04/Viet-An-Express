@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +27,7 @@ public static class ShipmentsModule
         services.AddScoped<ILegacyBillReader, LegacyBillReader>();
         services.AddScoped<ILegacyOrderNumberAllocator, LegacyOrderNumberAllocator>();
         services.AddScoped<OrderAccess>();
+        services.AddScoped<Orders.ICmsAssignedBills, Orders.CmsAssignedBillsReader>();
         // Đơn đã xóa (12/11/2026): lý do xóa ở App_Data/deleted-orders.json, kiểm tra kho đã nhận (dbo.Orders).
         services.AddSingleton<DeletedOrders.IDeletedOrderLog, DeletedOrders.DeletedOrderLog>();
         services.AddScoped<DeletedOrders.IWarehouseOrders, DeletedOrders.WarehouseOrdersReader>();

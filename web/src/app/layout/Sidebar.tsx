@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { useCan } from '@/features/auth';
 import { TermsDialog } from '@/features/terms';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
-import { useLocalStorage } from '@/shared/lib/useLocalStorage';
-import { Icon } from '@/shared/ui';
+import { Icon, type IconName } from '@/shared/ui';
 import { NAV, type BadgeKey, type NavLinkItem } from './nav.config';
 import { useNavBadges } from './useNavBadges';
 import styles from './Sidebar.module.css';
@@ -16,19 +15,15 @@ interface SidebarProps {
   peek?: boolean;
   mobileOpen: boolean;
   onNavigate: () => void;
-  onExpand: () => void;
   onHover?: (hovering: boolean) => void;
 }
 
-export function Sidebar({ collapsed, peek, mobileOpen, onNavigate, onExpand, onHover }: SidebarProps) {
-  const { pathname } = useLocation();
+export function Sidebar({ collapsed, peek, mobileOpen, onNavigate, onHover }: SidebarProps) {
   const { t } = useI18n();
   const badges = useNavBadges();
   const allowed = useCan();
   const [termsOpen, setTermsOpen] = useState(false);
-  const [openGroups, setOpenGroups] = useLocalStorage<Record<string, boolean>>('va.nav.groups', { create: true, orders: true });
 
-  const isActive = (to: string) => pathname === to;
   const count = (key?: BadgeKey) => (key ? badges[key] : 0);
 
   return (
@@ -58,38 +53,14 @@ export function Sidebar({ collapsed, peek, mobileOpen, onNavigate, onExpand, onH
               );
             }
 
+            // Kiểu 5 (02/12/2026): không tiêu đề nhóm, không đóng / mở — mọi mục 1 cú bấm, nhóm ngăn bằng vạch mờ.
             const children = entry.children.filter(c => allowed(c.permission));
             if (children.length === 0) return null;
-            const hasActive = children.some(c => isActive(c.to));
-            const open = openGroups[entry.id] || hasActive;
-            const groupCount = children.reduce((sum, c) => sum + count(c.badge), 0);
             return (
-              <div key={entry.id} className={styles.group} data-tour={`nav-${entry.id}`}>
-                <button
-                  type="button"
-                  className={cx(styles.item, styles.top, hasActive && styles.groupActive)}
-                  aria-expanded={open}
-                  title={t(entry.label)}
-                  onClick={() => {
-                    if (collapsed) {
-                      onExpand();
-                      setOpenGroups(g => ({ ...g, [entry.id]: true }));
-                    } else setOpenGroups(g => ({ ...g, [entry.id]: !open }));
-                  }}
-                >
-                  <Icon name={entry.icon} size={16} className={styles.icon} />
-                  <span className={styles.label}>{t(entry.label)}</span>
-                  <span className={styles.short} aria-hidden="true">{t(entry.short)}</span>
-                  {!open && groupCount > 0 && <span className={styles.badge}>{groupCount}</span>}
-                  <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} className={styles.chevron} />
-                </button>
-                {open && !collapsed && (
-                  <div className={styles.children}>
-                    {children.map(child => (
-                      <ChildLink key={child.to} item={child} count={count(child.badge)} onNavigate={onNavigate} />
-                    ))}
-                  </div>
-                )}
+              <div key={entry.id} className={styles.group} data-tour={`nav-${entry.id}`} role="group" aria-label={t(entry.label)}>
+                {children.map(child => (
+                  <ChildLink key={child.to} item={child} fallbackIcon={entry.icon} count={count(child.badge)} onNavigate={onNavigate} />
+                ))}
               </div>
             );
           })}
@@ -107,11 +78,13 @@ export function Sidebar({ collapsed, peek, mobileOpen, onNavigate, onExpand, onH
   );
 }
 
-function ChildLink({ item, count, onNavigate }: { item: NavLinkItem; count: number; onNavigate: () => void }) {
+function ChildLink({ item, fallbackIcon, count, onNavigate }: { item: NavLinkItem; fallbackIcon: IconName; count: number; onNavigate: () => void }) {
   const { t } = useI18n();
   return (
-    <NavLink to={item.to} end onClick={onNavigate} className={({ isActive }) => cx(styles.item, styles.child, isActive && styles.active)}>
+    <NavLink to={item.to} end onClick={onNavigate} title={t(item.label)} className={({ isActive }) => cx(styles.item, isActive && styles.active)}>
+      <Icon name={item.icon ?? fallbackIcon} size={16} className={styles.icon} />
       <span className={styles.label}>{t(item.label)}</span>
+      <span className={styles.short} aria-hidden="true">{t(item.short ?? item.label)}</span>
       {count > 0 && <span className={cx(styles.badge, item.badge === 'support' && styles.badgeAlert)}>{count}</span>}
     </NavLink>
   );

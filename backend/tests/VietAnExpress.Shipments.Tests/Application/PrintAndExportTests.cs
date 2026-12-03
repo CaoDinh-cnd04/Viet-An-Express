@@ -53,6 +53,15 @@ public class OrderDocumentRendererTests
     }
 
     [Fact]
+    public void Nut_an_nguoi_gui_an_luon_logo_shipping_mark()
+    {
+        // 02/12/2026: nút "Ẩn / hiện người gửi" (class no-sender) ẩn cả logo trên shipping mark — nhãn A6 và shipping mark in kèm bill A4.
+        var model = new OrderPrintModel(Order(pieces: 2), []);
+        Assert.Contains(".no-sender .mark .head-img { visibility: hidden; }", Render(PrintDocs.LabelA6, model));
+        Assert.Contains("body.no-sender .bill-marks .mark .head-img { visibility: hidden; }", Render(PrintDocs.BillA4, model));
+    }
+
+    [Fact]
     public void In_ten_NV_kinh_doanh_ho_ten_tren_bill_ten_ngan_tren_shipping_mark()
     {
         var model = new OrderPrintModel(Order(pieces: 2), []) { SalesName = "Thúy Kiều Lê Thúy Kiều (Sale)", SalesShortName = "Thúy Kiều (Sale)" };

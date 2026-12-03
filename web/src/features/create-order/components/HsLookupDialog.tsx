@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { isNotImplemented } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
-import { useCopyToClipboard } from '@/shared/lib/useCopyToClipboard';
-import { Button, Icon, Modal } from '@/shared/ui';
+import { Button, Modal } from '@/shared/ui';
 import { useCategories, useHsLookup, useProductLibrary, useRecentInvoices, type HsLookupItem } from '../api';
 import { formatHs, groupByHs6, HS_COUNTRIES, hs6Of, type HsCountry } from '../lib/hs-lookup';
 import { searchHs } from '../lib/quick-lookup';
@@ -19,13 +18,31 @@ type Mode = 'verified' | 'catalog';
  * Kết quả gom theo HS6; đường dẫn biểu thuế chung của nhóm ở tiêu đề, phần riêng ở từng dòng mã.
  * Máy chủ chưa có dữ liệu theo nước → tạm hiện HS6 từ nhóm hàng, thư viện mặt hàng, invoice gần đây (dữ liệu thật đang có).
  */
-export function HsLookupDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Mở từ nút kính lúp ở ô Mã HS của bảng Invoice (02/12/2026, trước ở khung Tiện ích): `initialQuery` = tên hàng khách đã nhập
+ * (tự tra ngay khi mở), `initialCountry` = nước đến nếu là US / UK / AU; `onPick` có thì mỗi mã có nút "Chọn" điền vào ô.
+ */
+export function HsLookupDialog({ open, onClose, initialQuery = '', initialCountry, onPick }: {
+  open: boolean;
+  onClose: () => void;
+  initialQuery?: string;
+  initialCountry?: HsCountry;
+  onPick?: (hs: string) => void;
+}) {
   const { t } = useI18n();
-  const copy = useCopyToClipboard();
   const [mode, setMode] = useState<Mode>('verified');
   const [country, setCountry] = useState<HsCountry>('US');
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
+  // Mở hộp: điền sẵn tên hàng và tra luôn; nước đến US / UK / AU thì chọn sẵn nước đó
+  useEffect(() => {
+    if (!open) return;
+    const q = initialQuery.trim();
+    setInput(q);
+    setQuery(q.length >= 2 ? q : '');
+    if (initialCountry) setCountry(initialCountry);
+  }, [open, initialQuery, initialCountry]);
+  const pick = (hs: string) => { onPick?.(hs); onClose(); };
   const lookup = useHsLookup(country, query, mode);
   const fallback = lookup.isError && isNotImplemented(lookup.error);
 
@@ -110,7 +127,7 @@ export function HsLookupDialog({ open, onClose }: { open: boolean; onClose: () =
               <header className={styles.groupHead}>
                 <span className={styles.label}>HS6</span>
                 <code className={styles.code}>{g.hs6}</code>
-                <button type="button" className={styles.copy} onClick={() => void copy(g.hs6, t('Đã sao chép HS {hs}', { hs: g.hs6 }))} title={t('Sao chép mã HS {hs}', { hs: g.hs6 })} aria-label={t('Sao chép mã HS {hs}', { hs: g.hs6 })}><Icon name="copy" size={14} /></button>
+                {onPick && <Button size="sm" variant="primary" onClick={() => pick(g.hs6)}>{t('Chọn')}</Button>}
                 {g.path.length > 0 && <p className={styles.path}>{g.path.join(' › ')}</p>}
               </header>
               <ul className={styles.lines}>
@@ -127,7 +144,7 @@ export function HsLookupDialog({ open, onClose }: { open: boolean; onClose: () =
                       {it.nationalCode ? (
                         <>
                           <code className={styles.code}>{formatHs(it.nationalCode)}</code>
-                          <button type="button" className={styles.copy} onClick={() => void copy(formatHs(it.nationalCode), t('Đã sao chép HS {hs}', { hs: formatHs(it.nationalCode) }))} title={t('Sao chép mã HS {hs}', { hs: formatHs(it.nationalCode) })} aria-label={t('Sao chép mã HS {hs}', { hs: formatHs(it.nationalCode) })}><Icon name="copy" size={14} /></button>
+                          {onPick && <Button size="sm" variant="primary" onClick={() => pick(formatHs(it.nationalCode))}>{t('Chọn')}</Button>}
                         </>
                       ) : (
                         <span className={styles.muted}>{t('Chưa có mã {digits} của {country}', { digits: t(meta.digits), country: t(meta.label) })}</span>

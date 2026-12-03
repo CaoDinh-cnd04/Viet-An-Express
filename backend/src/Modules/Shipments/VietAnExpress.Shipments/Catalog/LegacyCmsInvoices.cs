@@ -12,9 +12,15 @@ namespace VietAnExpress.Shipments.Catalog;
 /// </summary>
 internal interface ILegacyCmsInvoices
 {
-    /// <summary>Bill có số bill / AWB = <paramref name="term"/> hoặc của các khách <paramref name="customerIds"/>, mới nhất trước.</summary>
-    Task<IReadOnlyList<DatedInvoice>> FindAsync(string term, IReadOnlyCollection<long> customerIds, int take, CancellationToken ct);
+    /// <summary>Bill theo <paramref name="filter"/>: số bill / AWB = <paramref name="term"/> hoặc của các khách <paramref name="customerIds"/>, mới nhất trước.</summary>
+    Task<IReadOnlyList<DatedInvoice>> FindAsync(string term, IReadOnlyCollection<long> customerIds, int take, LegacyInvoiceFilter filter, CancellationToken ct);
 }
+
+/// <summary>
+/// Term = mã bill / AWB hoặc khách khớp tên; Customers = mọi bill của <c>customerIds</c>; All = mọi bill (quản trị / CS duyệt);
+/// Customer = bill của 1 khách (hộp invoice cũ của khách), có chữ tìm thì khớp mã bill / AWB / tên người nhận.
+/// </summary>
+internal enum LegacyInvoiceFilter { Term, Customers, All, Customer }
 
 /// <summary>Invoice kèm khách và ngày (để gộp bill portal + bill phần mềm cũ, mới nhất trước).</summary>
 internal sealed record DatedInvoice(long? CustomerId, DateTime? Date, RecentInvoiceDto Invoice);
@@ -22,12 +28,14 @@ internal sealed record DatedInvoice(long? CustomerId, DateTime? Date, RecentInvo
 /// <summary>Chưa có bảng / lỗi SQL → không có dòng nào (như sổ địa chỉ đọc dbo.Orders).</summary>
 internal sealed class LegacyCmsInvoicesReader(ShipmentsDbContext db, ILogger<LegacyCmsInvoicesReader> logger) : ILegacyCmsInvoices
 {
-    public async Task<IReadOnlyList<DatedInvoice>> FindAsync(string term, IReadOnlyCollection<long> customerIds, int take, CancellationToken ct)
+    public async Task<IReadOnlyList<DatedInvoice>> FindAsync(string term, IReadOnlyCollection<long> customerIds, int take, LegacyInvoiceFilter filter,
+        CancellationToken ct)
     {
         if (take <= 0 || !db.Database.IsSqlServer()) return [];
         try
         {
-            var headers = await db.Database.SqlQuery<LegacyCmsInvoiceHeader>(HeaderSql(term, [.. customerIds.Take(SearchInvoicesQuery.MaxCustomers)], take))
+            var headers = await db.Database.SqlQuery<LegacyCmsInvoiceHeader>(HeaderSql(term,
+                    [.. customerIds.Take(filter == LegacyInvoiceFilter.Term ? SearchInvoicesQuery.MaxCustomers : SearchInvoicesQuery.MaxScopeCustomers)], take, filter))
                 .ToListAsync(ct);
             if (headers.Count == 0) return [];
             var lines = await db.Database.SqlQuery<LegacyCmsInvoiceLine>(LinesSql([.. headers.Select(h => h.OrderId)])).ToListAsync(ct);
@@ -42,18 +50,31 @@ internal sealed class LegacyCmsInvoicesReader(ShipmentsDbContext db, ILogger<Leg
         }
     }
 
-    /// <summary>IN (@p…) dựng theo số khách (≤ 200) để dùng được index CustomerID; câu có IF nên EF chạy nguyên văn.</summary>
-    private static FormattableString HeaderSql(string term, long[] customerIds, int take)
+    /// <summary>
+    /// IN (@p…) dựng theo số khách để dùng được index CustomerID; câu có IF nên EF chạy nguyên văn.
+    /// Duyệt không chữ tìm (Customers / All) xếp theo OrderID — mới nhất trước mà không phải sắp cả bảng theo ngày.
+    /// </summary>
+    private static FormattableString HeaderSql(string term, long[] customerIds, int take, LegacyInvoiceFilter filter)
     {
         var ids = customerIds.Length == 0 ? "NULL" : string.Join(", ", customerIds.Select((_, i) => $"{{{i + 2}}}"));
+        var where = filter switch
+        {
+            LegacyInvoiceFilter.All => "O.CustomerID > 0",
+            LegacyInvoiceFilter.Customers => $"O.CustomerID IN ({ids})",
+            LegacyInvoiceFilter.Customer when term.Length > 0 =>
+                $"O.CustomerID IN ({ids}) AND (O.OrderNumber = {{1}} OR O.ConnectAWB = {{1}} OR O.CONSIGNEE_Name LIKE N'%' + {{1}} + N'%')",
+            LegacyInvoiceFilter.Customer => $"O.CustomerID IN ({ids})",
+            _ => $"(O.OrderNumber = {{1}} OR O.ConnectAWB = {{1}} OR O.CustomerID IN ({ids}))"
+        };
+        var order = filter is LegacyInvoiceFilter.Term or LegacyInvoiceFilter.Customer ? "O.OrderDate DESC, O.OrderID DESC" : "O.OrderID DESC";
         var sql = $$"""
             IF OBJECT_ID(N'dbo.Orders', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.Order_ChiTietHang', N'U') IS NOT NULL
                 SELECT TOP ({0}) O.OrderID AS OrderId, O.OrderNumber AS Bill, CAST(O.CustomerID AS bigint) AS CustomerId,
                        O.CONSIGNEE_Name AS Cnee, O.OrderDate AS OrderDate, O.Tien_Te AS Currency
                 FROM dbo.Orders O
                 WHERE EXISTS (SELECT 1 FROM dbo.Order_ChiTietHang L WHERE L.OrderID = O.OrderID)
-                  AND (O.OrderNumber = {1} OR O.ConnectAWB = {1} OR O.CustomerID IN ({{ids}}))
-                ORDER BY O.OrderDate DESC, O.OrderID DESC;
+                  AND {{where}}
+                ORDER BY {{order}};
             ELSE
                 SELECT CAST(NULL AS int) AS OrderId, CAST(NULL AS nvarchar(50)) AS Bill, CAST(NULL AS bigint) AS CustomerId,
                        CAST(NULL AS nvarchar(200)) AS Cnee, CAST(NULL AS datetime) AS OrderDate, CAST(NULL AS nvarchar(50)) AS Currency

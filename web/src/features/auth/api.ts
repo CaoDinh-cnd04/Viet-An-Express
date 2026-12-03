@@ -3,6 +3,7 @@ import { ApiError, getErrorMessage, http, isNotImplemented, waitForPendingRefres
 import { markLogin } from '@/shared/lib/login-mark';
 import { useToast } from '@/shared/ui';
 import { runBeforeIdleLogout } from './lib/idle';
+import { rememberLoginKind } from './lib/login-kind';
 import { can } from './lib/permissions';
 import { isVietAnAgent, STAFF_LOGIN_PATH } from './lib/session';
 import type { ActableCustomer, LoginRequest, OtpChallenge, OtpKind, Session, SessionUser, SupportStaff } from './types';
@@ -14,7 +15,9 @@ export const sessionKey = ['session'] as const;
 async function fetchSession(): Promise<Session> {
   try {
     const res = await http.get<{ data: SessionUser | null }>('/auth/session');
-    return res.data ? { status: 'authenticated', user: res.data } : { status: 'anonymous' };
+    if (!res.data) return { status: 'anonymous' };
+    rememberLoginKind(isVietAnAgent(res.data));
+    return { status: 'authenticated', user: res.data };
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) return { status: 'anonymous' };
     if (isNotImplemented(e)) return { status: 'open' };

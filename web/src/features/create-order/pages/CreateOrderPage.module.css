@@ -13,7 +13,7 @@
   --field-label-color: var(--color-text-muted);
   --radius-control: 4px;
   /* Khoảng cách giữa các ô nhập (hàng và cột) — thưa cho dễ nhìn */
-  --form-row-gap: var(--space-6);
+  --form-row-gap: calc(var(--space-4) + 1px); /* 15px (02/12/2026, trước 22px) */
   --form-col-gap: var(--space-6);
   --control-h-sm: 26px;
   --space-2: 6px;
@@ -54,39 +54,48 @@
 }
 
 /*
- * Thanh các bước ngang trên cùng (trải 2 cột) · cột trái khung Hỗ trợ khách hàng (ghim theo khi cuộn)
- * + form rộng tối đa 1240px theo thứ tự khai bill (người gửi | người nhận cùng hàng); cả khối căn giữa.
+ * Cột trái khung Tiện ích (ghim theo khi cuộn) + form rộng tối đa 1240px theo thứ tự khai bill
+ * (người gửi | người nhận cùng hàng); cả khối căn giữa. 02/12/2026 bỏ thanh các bước phía trên.
+ * (người gửi | người nhận cùng hàng); cả khối căn giữa.
  */
 .layout {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1240px);
+  grid-template-columns: minmax(0, 1fr);
   justify-content: center;
   align-items: start;
   gap: var(--space-5);
 }
 
 /*
- * Thanh các bước trải hết 2 cột, ghim ngay dưới thanh trên cùng khi cuộn (nền trùng nền trang để che nội dung cuộn qua):
- * chế độ 1 trang cuộn tới phần nào thì bước đó sáng lên, bấm bước thì cuộn tới phần đó.
+ * Trang Tạo đơn tự lo lề (AppShell .edge): cột Tiện ích cao hết màn hình sát menu trái, nền xám, kẻ phải;
+ * bên phải là tiêu đề + form + đơn nháp có lề như các trang khác (02/12/2026, theo mẫu người dùng gửi).
  */
-.steps {
-  grid-column: 1 / -1;
-  position: sticky;
-  top: var(--topbar-h);
-  z-index: 6;
-  padding-block: var(--space-2);
-  margin-block: calc(var(--space-2) * -1);
-  background: var(--color-bg);
+.workspace {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  min-height: calc(100vh - var(--topbar-h));
+  /* Thử 02/12/2026: nền trang trắng, khung xám (đảo màu) */
+  background: var(--color-surface);
 }
 
-/* Cột trái ghim theo khi cuộn, ngay dưới thanh các bước: khung Tiện ích, cao vừa nội dung */
-.nav {
+.toolsPanel {
   position: sticky;
-  top: calc(var(--topbar-h) + 72px);
-  z-index: 4;
+  top: var(--topbar-h);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  height: calc(100vh - var(--topbar-h));
+  /* Chừa đáy cho thanh nút cố định (.footer) */
+  padding: var(--space-5) var(--space-4) 80px;
+  overflow-y: auto;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+.main {
+  min-width: 0;
+  max-width: 1560px;
+  padding: var(--space-5) var(--space-6) 0;
 }
 
 /* Bước đầu 2 cột: trái người gửi + dịch vụ + thông tin đơn hàng (hẹp, 2/5), phải người nhận (rộng, 3/5; kéo dài bằng cột trái) */
@@ -102,6 +111,40 @@
   flex-direction: column;
   gap: var(--space-6);
   min-width: 0;
+}
+
+/*
+ * Màn rộng: Người gửi + Hàng & dịch vụ liền 1 khung (02/12/2026) — bỏ khe giữa, bo góc chỉ trên cùng / dưới cùng,
+ * giữa 2 phần 1 đường kẻ ngắn thụt vào 2 bên. Màn hẹp (≤ 1100px) vẫn tách vì Hàng & dịch vụ xuống dưới người nhận.
+ */
+@media (min-width: 1101px) {
+  .column {
+    gap: 0;
+  }
+
+  .column > .section:first-child > * {
+    border-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .column > .section:last-child > * {
+    position: relative;
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  /* Đường ngăn thụt vào 2 bên, không kẻ hết bề ngang (02/12/2026) */
+  .column > .section:last-child > *::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: var(--space-4);
+    right: var(--space-4);
+    height: 1px;
+    background: var(--color-border);
+  }
 }
 
 /* Khung cuối cột trái (Hàng & dịch vụ) kéo xuống cho đáy 2 cột thẳng hàng — không để khoảng xám dưới cột trái */
@@ -121,9 +164,9 @@
   flex-direction: column;
 }
 
-/* Mỗi khung có id để thanh các bước nhảy tới — chừa chỗ cho thanh trên cùng + thanh các bước đang ghim */
+/* Mỗi khung có id để cuộn tới (vd ô lỗi) — chừa chỗ cho thanh trên cùng đang ghim */
 .section {
-  scroll-margin-top: calc(var(--topbar-h) + 84px);
+  scroll-margin-top: calc(var(--topbar-h) + var(--space-4));
 }
 
 /* Màn hình hẹp: dòng thời gian thành thanh ngang, ghim ngay dưới thanh trên cùng */
@@ -149,39 +192,47 @@
     gap: var(--space-3);
   }
 
-  /* Ô tra cứu đã ẩn ở màn hẹp (QuickLookup) — ẩn luôn cột để không còn khoảng trống dưới thanh các bước */
-  .nav {
+  /* Màn hẹp: ẩn cột Tiện ích (như trước) */
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolsPanel {
     display: none;
   }
 
   .section {
-    scroll-margin-top: calc(var(--topbar-h) + 84px);
+    scroll-margin-top: calc(var(--topbar-h) + var(--space-4));
   }
 }
 
-/* Thanh thao tác bám đáy màn hình để luôn thấy nút Tạo đơn / Tiếp tục */
+/*
+ * Thanh thao tác cố định sát đáy màn hình, kéo từ mép menu trái (--content-left của AppShell) tới mép phải (02/12/2026,
+ * trước là khung bo góc nằm trong cột form) — luôn thấy nút Tạo đơn / Lưu nháp. Bảng Đơn nháp cuối trang chừa đáy để không bị che.
+ */
 .footer {
-  position: sticky;
+  position: fixed;
+  left: var(--content-left, 0px);
+  right: 0;
   bottom: 0;
   z-index: 5;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--color-border);
   background: var(--color-surface);
   box-shadow: 0 -6px 16px -12px rgba(14, 36, 21, 0.25);
 }
+
 
 /* Điện thoại: thanh nút sát 2 mép, chừa vạch home của iPhone; nút Tạo đơn / Tiếp tục giãn hết phần còn lại */
 @media (max-width: 640px) {
   .footer {
     flex-wrap: nowrap;
-    margin-inline: calc(var(--space-2) * -1);
+    padding-inline: var(--space-3);
     padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
   }
 
   .spacer {
@@ -211,6 +262,8 @@
 
 .drafts {
   margin-top: var(--space-5);
+  /* Chừa chỗ cho thanh nút cố định ở đáy màn hình (.footer) */
+  margin-bottom: 72px;
 }
 
 /* Nút "Lưu nháp": nền cam mơ như mục đang chọn trên thanh menu, chữ nâu đậm (04/11/2026) */
@@ -225,4 +278,18 @@
   border-color: var(--color-draft-hover);
   background: var(--color-draft-hover);
   color: var(--color-on-draft);
+}
+
+/* Đầu trang gọn (02/12/2026): chỉ tiêu đề, không đường kẻ, ít khoảng trống */
+.pageHead {
+  padding-bottom: 0;
+  margin-bottom: var(--space-3);
+  border-bottom: 0;
+}
+
+/* Nút thanh đáy: icon + chữ (theo mẫu người dùng gửi 02/12/2026) */
+.footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

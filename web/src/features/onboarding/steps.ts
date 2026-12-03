@@ -71,22 +71,10 @@ const CREATE_QUICK: readonly TourStep[] = [
     body: 'Mọi phần của đơn nằm trên 1 trang, dữ liệu tự lưu trong phiên nên tải lại trang không mất. Xem nhanh từng phần bên dưới.'
   },
   {
-    target: 'create-help-links',
-    placement: 'bottom',
-    title: 'Tra cứu & hỗ trợ',
-    body: 'Link phụ phí xăng dầu, phụ phí cộng thêm, vùng sâu vùng xa của các hãng và tra cứu mã HS.'
-  },
-  {
-    target: 'create-nav',
-    placement: 'bottom',
-    title: 'Các phần của đơn',
-    body: 'Bấm tên phần để cuộn tới phần đó; phần còn thiếu thông tin được đánh dấu "Còn thiếu".'
-  },
-  {
     target: 'create-lookup',
     placement: 'right',
     title: 'Hỗ trợ khai hàng',
-    body: 'Xem lịch cutoff Việt An, tra mã HS theo nước nhập khẩu, chọn hàng từ thư viện mặt hàng đã lưu, chép invoice từ đơn trước hoặc nhập invoice từ file Excel mẫu.'
+    body: 'Xem lịch cutoff Việt An, chọn hàng từ thư viện mặt hàng đã lưu, chép invoice từ đơn trước. Tra mã HS: bấm kính lúp ở ô Mã HS của bảng Invoice.'
   },
   {
     target: 'create-shipper',

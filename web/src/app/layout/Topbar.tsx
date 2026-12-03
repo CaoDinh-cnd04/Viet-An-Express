@@ -1,5 +1,5 @@
 import { useMatches, useNavigate } from 'react-router-dom';
-import { initialsOf, PERMISSIONS, useCan, useLogout, useSession } from '@/features/auth';
+import { ActingBanner, initialsOf, isVietAnAgent, PERMISSIONS, useCan, useLogout, useSession } from '@/features/auth';
 import { NotificationBell } from '@/features/notifications';
 import { NOTIFICATIONS_ENABLED } from '@/shared/config/features';
 import { useI18n } from '@/shared/i18n';
@@ -24,20 +24,27 @@ interface TopbarProps {
 }
 
 export function Topbar({ onMenu, menuCollapsed, onStartTour, onStartPageTour }: TopbarProps) {
-  const matches = useMatches();
-  const title = [...matches].reverse().map(m => (m.handle as RouteHandle | undefined)?.title).find(Boolean) ?? '';
   const { theme, toggle } = useTheme();
   const { t, lang, setLang } = useI18n();
   const session = useSession();
   const logout = useLogout();
   const navigate = useNavigate();
   const allowed = useCan();
+  const matches = useMatches();
+  const pageTitle = [...matches].reverse().map(m => (m.handle as RouteHandle | undefined)?.title).find(Boolean) ?? '';
   const user = session.data?.status === 'authenticated' ? session.data.user : undefined;
   // Tài khoản con: hiện tên nhân viên kèm tên công ty để biết đang dùng tài khoản nào.
   const accountLabel = user && (user.accountType === 'vietan'
     ? [user.agentName ?? user.agentUserName, user.companyName].filter(Boolean).join(' · ')
     : user.accountType === 'staff' ? `${user.fullName ?? user.userName ?? ''} · ${user.companyName}` : user.companyName);
-  const initials = initialsOf(user?.companyName);
+  // Kiểu 1 (02/12/2026, tools/mau-header.html): tài khoản 2 dòng — tên người dùng / vai trò, thay chuỗi dài bị cắt.
+  const accountName = user && (user.accountType === 'vietan'
+    ? user.agentName ?? user.agentUserName
+    : user.accountType === 'staff' ? user.fullName ?? user.userName : user.companyName);
+  const accountRole = user && (user.accountType === 'vietan'
+    ? t(user.isAdministrator ? 'Quản trị viên' : 'Nhân viên Việt An')
+    : user.accountType === 'staff' ? user.companyName : t('Tài khoản khách'));
+  const initials = initialsOf(accountName ?? user?.companyName);
 
   const menu: MenuItem[] = [
     { label: 'Xem hướng dẫn sử dụng', onSelect: onStartTour },
@@ -66,17 +73,20 @@ export function Topbar({ onMenu, menuCollapsed, onStartTour, onStartPageTour }: 
           <kbd>B</kbd>
         </span>
       </button>
-      <nav className={styles.crumb} aria-label="Breadcrumb">
-        {title && <strong>{t(title)}</strong>}
-      </nav>
+      {/* 02/12/2026: bỏ tên trang (trùng tiêu đề trang); nhân viên làm thay khách → thông tin khách nằm ở đây (trước là dải riêng dưới thanh) */}
+      <span className={styles.crumb}>
+        <ActingBanner />
+        {/* Tài khoản khách (02/12/2026): tên trang đang xem làm tiêu đề — nhân viên Việt An chỗ này là "Quản trị › khách" */}
+        {user && !isVietAnAgent(user) && pageTitle && <strong className={styles.pageTitle}>{t(pageTitle)}</strong>}
+      </span>
       <div className={styles.right}>
-        {/* Ngôn ngữ: nút quả địa cầu + tên ngôn ngữ đang dùng, bấm mở menu chọn */}
+        {/* Ngôn ngữ: quả địa cầu + mã ngôn ngữ (VI / EN), bấm mở menu chọn */}
         <DropdownMenu
           items={(['vi', 'en'] as const).map(l => ({ label: LANG_NAMES[l], onSelect: () => setLang(l) }))}
           trigger={({ open, toggle: toggleLang }) => (
             <button type="button" className={styles.langBtn} onClick={toggleLang} aria-expanded={open} aria-haspopup="menu" aria-label={t('Ngôn ngữ')}>
-              <span className={styles.langName}>{LANG_NAMES[lang]}</span>
-              <Icon name="chevronDown" size={14} />
+              <Icon name="globe" size={16} />
+              <span className={styles.langName}>{lang.toUpperCase()}</span>
             </button>
           )}
         />
@@ -90,12 +100,18 @@ export function Topbar({ onMenu, menuCollapsed, onStartTour, onStartPageTour }: 
           </button>
         )}
         {NOTIFICATIONS_ENABLED && <NotificationBell className={styles.iconBtn} badgeClassName={styles.dot} />}
+        <span className={styles.divider} aria-hidden="true" />
         <DropdownMenu
           items={menu}
           trigger={({ open, toggle }) => (
             <button type="button" className={styles.account} data-tour="account" onClick={toggle} aria-expanded={open} aria-haspopup="menu" aria-label={t('Tài khoản')} title={accountLabel}>
               <span className={styles.avatar}>{initials || <Icon name="user" size={15} />}</span>
-              {accountLabel && <span className={styles.accountName}>{accountLabel}</span>}
+              {accountName && (
+                <span className={styles.accountText}>
+                  <span className={styles.accountName}>{accountName}</span>
+                  {accountRole && <span className={styles.accountRole}>{accountRole}</span>}
+                </span>
+              )}
               <Icon name="chevronDown" size={14} />
             </button>
           )}

@@ -35,8 +35,10 @@ internal static class OrderErrors
 /// Nhân viên Việt An xem đơn khách mình phụ trách: <paramref name="CustomerIds"/> = các khách đó, <paramref name="AllCustomers"/> = mọi khách.
 /// </summary>
 /// <param name="Administrator">Nhân viên Việt An vai trò Administrator — xem đơn không giới hạn thời gian (<see cref="OrderAccess.WithinHistory"/>).</param>
+/// <param name="CmsOrderIds">MaVanDon.ID của bill dbo.MaVanDon ghi mã khách chung của sale mà dbo.Orders (CMS) đã gán cho khách này
+/// (<see cref="ICmsAssignedBills"/>, 02/12/2026) — chỉ có ở phạm vi đọc đơn của 1 khách.</param>
 internal sealed record OrderScope(long CustomerId, long? StaffId, IReadOnlyList<long>? CustomerIds = null, bool AllCustomers = false,
-    bool Administrator = false)
+    bool Administrator = false, IReadOnlyList<long>? CmsOrderIds = null)
 {
     /// <summary>Đơn của nhiều khách (trang "Đơn các khách hàng") — dòng cần kèm mã / tên khách.</summary>
     public bool IsManaged => AllCustomers || CustomerIds is not null;
@@ -46,7 +48,7 @@ internal sealed record OrderScope(long CustomerId, long? StaffId, IReadOnlyList<
 /// Phạm vi đơn: khách chỉ thấy / ghi đơn có CustomerID = mã khách của mình (dbo.TCustomer.CustomerID).
 /// Tài khoản con chỉ thấy đơn và nháp mình tạo; tài khoản chính thấy hết.
 /// </summary>
-internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers, TimeProvider? clock = null)
+internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers, TimeProvider? clock = null, ICmsAssignedBills? cmsBills = null)
 {
     /// <summary>Chưa đăng nhập bằng tài khoản khách → không thấy đơn nào (Id không tồn tại).</summary>
     private const long NoCustomer = -1;
@@ -66,7 +68,18 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers, Ti
     }
 
     /// <param name="managed">true = đơn mọi khách nhân viên Việt An đang đăng nhập phụ trách (không phụ thuộc khách đang chọn).</param>
-    public Task<OrderScope> ScopeAsync(bool managed, CancellationToken ct) => managed ? ManagedScopeAsync(ct) : ScopeAsync(ct);
+    /// <remarks>
+    /// Phạm vi 1 khách (tài khoản chính / nhân viên làm thay, không phải tài khoản con) thêm bill CMS đã gán khách này (<see cref="OrderScope.CmsOrderIds"/>) —
+    /// overload này dùng cho các chỗ đọc đơn: danh sách, chi tiết / hành trình, in, xuất bảng kê, copy, thư viện mặt hàng.
+    /// </remarks>
+    public async Task<OrderScope> ScopeAsync(bool managed, CancellationToken ct)
+    {
+        if (managed) return await ManagedScopeAsync(ct);
+        var scope = await ScopeAsync(ct);
+        if (cmsBills is null || scope.StaffId is not null || scope.CustomerId <= 0) return scope;
+        var ids = await cmsBills.OrderIdsAsync(scope.CustomerId, ct);
+        return ids.Count == 0 ? scope : scope with { CmsOrderIds = ids };
+    }
 
     /// <summary>
     /// Phạm vi như CMS / trang chọn khách: vai trò Administrator = mọi khách, còn lại khách có TCustomer.Staff_ID = USERS.ID.
@@ -179,7 +192,10 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers, Ti
     {
         if (scope.AllCustomers) return query.Where(o => o.CustomerId != null && o.CustomerId > 0);
         if (scope.CustomerIds is { } ids) return query.Where(o => o.CustomerId != null && ids.Contains(o.CustomerId.Value));
-        query = query.Where(o => o.CustomerId == scope.CustomerId);
+        if (scope.CmsOrderIds is { Count: > 0 } cms)
+            query = query.Where(o => o.CustomerId == scope.CustomerId || cms.Contains(o.Id));
+        else
+            query = query.Where(o => o.CustomerId == scope.CustomerId);
         return scope.StaffId is { } staffId
             ? query.Where(o => o.CustomerStaffId == staffId)
             : query;

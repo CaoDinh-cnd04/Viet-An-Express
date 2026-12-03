@@ -91,11 +91,17 @@ export function useDeleteProduct() {
   });
 }
 
-/** @param query nhân viên Việt An tìm theo mã bill / tên khách (cả bill phần mềm cũ); trống = 20 invoice gần nhất của khách đang làm. */
-export function useRecentInvoices(enabled: boolean, query = '') {
+/**
+ * @param query nhân viên Việt An tìm theo mã bill / tên khách (cả bill phần mềm cũ); trống = 20 invoice gần nhất của khách đang làm.
+ * @param limit số invoice tìm theo `query` / `all` (mới nhất trước) — "Xem thêm invoice cũ hơn" tăng dần, máy chủ tối đa 200.
+ * @param mine khách (02/12/2026): `query` tìm trong invoice của chính khách (mã bill / AWB / tên người nhận), gồm bill phần mềm cũ.
+ * @param all nhân viên làm khách mới: chưa gõ gì cũng hiện invoice mới nhất của mọi khách trong phạm vi (02/12/2026).
+ */
+export function useRecentInvoices(enabled: boolean, query = '', limit = 20, all = false, mine = false) {
   return useQuery({
-    queryKey: ['invoices', 'recent', query],
-    queryFn: () => http.get<{ data: RecentInvoice[] }>('/invoices/recent', query ? { q: query } : { limit: 20 }).then(r => r.data),
+    queryKey: ['invoices', 'recent', query, limit, all, mine],
+    queryFn: () =>
+      http.get<{ data: RecentInvoice[] }>('/invoices/recent', { q: query, all: all || undefined, mine: mine || undefined, limit }).then(r => r.data),
     enabled,
     retry: false,
     placeholderData: keepPreviousData

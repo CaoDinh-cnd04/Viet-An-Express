@@ -3,13 +3,16 @@ import { isNotImplemented } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { isVietAnAgent, useSession } from '@/features/auth';
-import { Icon, Modal, Notice, useToast } from '@/shared/ui';
+import { Button, Icon, Modal, Notice, useToast } from '@/shared/ui';
 import { useProductLibrary, useRecentInvoices } from '../api';
 import type { InvoiceItemValues } from '@/features/order-form';
 import { invoiceItemFromProduct } from '../lib/product-library';
 import { ProductLibraryList } from './ProductLibraryList';
 import styles from './form.module.css';
 import panel from './QuickLookup.module.css';
+
+const BILL_PAGE = 20;
+const BILL_MAX = 200;
 import libraryCss from './ProductLibraryList.module.css';
 
 interface InvoiceToolbarProps {
@@ -38,15 +41,23 @@ export function InvoiceToolbar({ onItems }: InvoiceToolbarProps) {
     scheduleQuery(q.trim().length >= 2 ? q.trim() : '');
   };
   // Nhân viên Việt An (20/11/2026): tìm invoice theo mã bill / tên khách trong phạm vi nhân viên, cả bill phần mềm cũ.
+  // Khách (02/12/2026): tìm trong invoice của mình theo mã bill / tên người nhận, gồm bill phần mềm cũ.
   const agent = isVietAnAgent(user);
   const [billSearch, setBillSearch] = useState('');
   const [billQuery, setBillQuery] = useState('');
-  const scheduleBillQuery = useDebouncedCallback((q: string) => setBillQuery(q), 400);
+  // Xem thêm invoice cũ hơn (02/12/2026): mỗi lần thêm 20, máy chủ tối đa 200; đổi chữ tìm thì về 20.
+  const [billLimit, setBillLimit] = useState(BILL_PAGE);
+  const scheduleBillQuery = useDebouncedCallback((q: string) => {
+    setBillQuery(q);
+    setBillLimit(BILL_PAGE);
+  }, 400);
   const onBillSearch = (q: string) => {
     setBillSearch(q);
     scheduleBillQuery(q.trim().length >= 2 ? q.trim() : '');
   };
-  const recent = useRecentInvoices(dialog === 'recent', agent ? billQuery : '');
+  // Khách mới chưa có đơn: chưa gõ gì cũng hiện invoice mới nhất của các khách trong phạm vi nhân viên (02/12/2026).
+  const recent = useRecentInvoices(dialog === 'recent', billQuery, billLimit, sharedLibrary, !agent);
+  const canLoadOlder = (recent.data?.length ?? 0) >= billLimit && billLimit < BILL_MAX;
 
   const unavailable = (e: unknown) =>
     isNotImplemented(e) ? <Notice tone="warning">{t('Chức năng đang được kết nối máy chủ.')}</Notice> : <Notice tone="danger">{t('Không tải được dữ liệu.')}</Notice>;
@@ -75,18 +86,19 @@ export function InvoiceToolbar({ onItems }: InvoiceToolbarProps) {
       </Modal>
 
       <Modal open={dialog === 'recent'} title="Chép invoice từ đơn cũ" size="lg" onClose={() => setDialog(null)}>
-        {agent && (
-          <div className={styles.invoiceSearch}>
-            <label className={libraryCss.search}>
-              <Icon name="search" size={15} />
-              <input placeholder={t('Mã bill hoặc tên khách hàng…')} aria-label={t('Tìm invoice theo mã bill hoặc tên khách hàng')}
-                value={billSearch} onChange={e => onBillSearch(e.target.value)} />
-            </label>
-            <p className={libraryCss.sharedHint}>
-              {t('Gõ mã bill hoặc tên / mã khách để tìm invoice của các khách (cả bill phần mềm cũ) — tối đa 20 bill gần nhất.')}
-            </p>
-          </div>
-        )}
+        <div className={styles.invoiceSearch}>
+          <label className={libraryCss.search}>
+            <Icon name="search" size={15} />
+            <input placeholder={t(agent ? 'Mã bill hoặc tên khách hàng…' : 'Mã bill hoặc tên người nhận…')}
+              aria-label={t(agent ? 'Tìm invoice theo mã bill hoặc tên khách hàng' : 'Tìm invoice theo mã bill hoặc tên người nhận')}
+              value={billSearch} onChange={e => onBillSearch(e.target.value)} />
+          </label>
+          <p className={libraryCss.sharedHint}>
+            {agent
+              ? t('Gõ mã bill hoặc tên / mã khách để tìm invoice của các khách (cả bill phần mềm cũ) — mới nhất trước, bấm "Xem thêm" để tìm bill cũ hơn.')
+              : t('Mới nhất trước — gõ mã bill hoặc tên người nhận để tìm, bấm "Xem thêm" để xem bill cũ hơn.')}
+          </p>
+        </div>
         {recent.isError ? unavailable(recent.error) : recent.isLoading ? <p className={styles.pickerEmpty}>{t('Đang tải…')}</p> : !recent.data?.length ? (
           <p className={styles.pickerEmpty}>{t(billQuery ? 'Không tìm thấy invoice nào.' : 'Chưa có invoice nào.')}</p>
         ) : (
@@ -104,6 +116,13 @@ export function InvoiceToolbar({ onItems }: InvoiceToolbarProps) {
               </li>
             ))}
           </ul>
+        )}
+        {canLoadOlder && (
+          <p className={styles.pickerEmpty}>
+            <Button size="sm" disabled={recent.isFetching} onClick={() => setBillLimit(n => Math.min(n + BILL_PAGE, BILL_MAX))}>
+              {t(recent.isFetching ? 'Đang tải…' : 'Xem thêm invoice cũ hơn')}
+            </Button>
+          </p>
         )}
       </Modal>
     </div>

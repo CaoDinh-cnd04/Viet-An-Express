@@ -4,12 +4,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
-import { Button, Card, Notice, PageHeader } from '@/shared/ui';
+import { Button, Card, Icon, Notice, PageHeader } from '@/shared/ui';
 import { useSession } from '@/features/auth';
 import { DraftsTable } from '@/features/drafts';
 import { TermsDialog } from '@/features/terms';
 import { AddonsSection } from '../components/AddonsSection';
-import { HelpLinksMenu } from '../components/HelpLinksMenu';
 import { InvoiceSection } from '../components/InvoiceSection';
 import { PackagesTable } from '../components/PackagesTable';
 import { QuickLookup } from '../components/QuickLookup';
@@ -20,7 +19,6 @@ import { ResetButton } from '../components/ResetButton';
 import { SectionTitle } from '../components/SectionTitle';
 import { ShipperSection } from '../components/ShipperSection';
 import formStyles from '../components/form.module.css';
-import { StepIndicator } from '../components/StepIndicator';
 import { SurchargeConfirmDialog } from '../components/SurchargeConfirmDialog';
 import { useCreateOrderForm } from '../hooks/useCreateOrderForm';
 import { autosaveKey, clearAllAutosave, readAutosave, useOrderPrefill } from '../hooks/useOrderPrefill';
@@ -59,53 +57,37 @@ export default function CreateOrderPage() {
   // Chưa chọn nước đến → ẩn khung Hàng & dịch vụ (chỉ hiện câu nhắc), kiện hàng, dịch vụ thêm, invoice (23/11/2026).
   const noCountry = !useWatch({ control: form.control, name: 'receiver.country' })?.trim();
   const order = useOrderSubmit({ form, draftId, finishAutosave });
-  const { isPack, steps } = nav;
+  const { isPack } = nav;
 
-  if (copyLoading || copyError) return <>
+  if (copyLoading || copyError) return <div className={styles.main}>
     <PageHeader title="Copy đơn" description="Điền sẵn toàn bộ thông tin đơn gốc để tạo đơn mới." />
     {copyError ? <Notice tone="danger">{getErrorMessage(copyError, 'Không tải được đơn gốc để copy')} <Button onClick={retryCopy}>{t('Thử lại')}</Button></Notice>
       : <p role="status">{t('Đang tải toàn bộ thông tin đơn gốc…')}</p>}
-  </>;
+  </div>;
 
   return (
     <FormProvider {...form}>
+      <div className={styles.workspace}>
+      {/* Cột Tiện ích cao hết màn hình, sát menu trái (02/12/2026, theo mẫu người dùng gửi) */}
+      <aside className={styles.toolsPanel}>
+        <div data-tour="create-lookup"><QuickLookup /></div>
+      </aside>
+
+      <div className={styles.main}>
       <PageHeader
         title={draftId ? 'Sửa đơn nháp' : 'Tạo đơn hàng'}
-        description="Điền tất cả trên 1 trang · tự lưu trên máy này"
-        actions={
-          <>
-            {/* data-tour: mốc cho hướng dẫn từng nút của trang (features/onboarding) */}
-            <span data-tour="create-help-links"><HelpLinksMenu /></span>
-          </>
-        }
+        className={styles.pageHead}
       />
 
       <div className={styles.layout}>
-        {/* Thanh các phần ngang trên cùng (trải 2 cột): bấm để cuộn tới phần đó */}
-        <div className={styles.steps} data-tour="create-nav">
-          <StepIndicator
-            steps={steps}
-            sections={nav.sections}
-            current={nav.highlighted}
-            activeSection={nav.activeSection}
-            showDone={false}
-            completed={nav.completed}
-            onSelectStep={nav.selectStep}
-            onSelectSection={(_, id) => nav.selectSection(id)}
-          />
-        </div>
-        {/* Cột trái ghim theo khi cuộn: khung Hỗ trợ khách hàng */}
-        <aside className={styles.nav}>
-          <div data-tour="create-lookup"><QuickLookup /></div>
-        </aside>
-
         <form className={styles.form} onSubmit={e => void order.submit(e)} noValidate>
           {/* Phần đầu chia 2 cột: trái người gửi → hàng & dịch vụ, phải người nhận; mỗi phần có id để thanh các phần nhảy tới */}
           <div className={styles.parties}>
-              <div className={styles.column}>
+              {/* Cột trái 1 khung liền, tiêu đề chỉ là chữ + tên tiếng Anh nhỏ (kiểu B, 02/12/2026 — tools/mau-cot-nguoi-gui-kieu-cu.html) */}
+              <div className={cx(styles.column, formStyles.plainTitles)}>
                 <div id={secId('shipper')} className={styles.section} data-tour="create-shipper"><ShipperSection /></div>
                 <div className={cx(styles.section, styles.goods)}>
-                  <Card accent className={formStyles.cleanCard} title={<SectionTitle icon="truck" title="Hàng & dịch vụ" />} actions={<ResetButton section="service" />}>
+                  <Card accent className={formStyles.cleanCard} title={<SectionTitle icon="truck" title="Hàng & dịch vụ" sub="Services" />} actions={<ResetButton section="service" />}>
                     {noCountry ? (
                       <p className={formStyles.hint}>{t('Chọn nước đến ở khung Thông tin người nhận để hiện hàng & dịch vụ')}</p>
                     ) : <>
@@ -138,8 +120,9 @@ export default function CreateOrderPage() {
             <ResetAllButton disabled={order.busy} />
             <span className={styles.spacer} />
             {/* Lưu nháp cạnh nút Tạo đơn & in bill (23/11/2026) */}
-            <Button className={styles.draftButton} onClick={order.saveAsDraft} disabled={order.busy}>{t('Lưu nháp')}</Button>
+            <Button className={styles.draftButton} onClick={order.saveAsDraft} disabled={order.busy}><Icon name="file" size={15} />{t('Lưu nháp')}</Button>
             <Button variant="primary" type="submit" disabled={order.busy || order.printing}>
+              <Icon name="printer" size={15} />
               {t(order.checkingQuote ? 'Đang kiểm tra phụ phí…' : order.saving ? 'Đang lưu…' : order.printing ? 'Đang in…' : 'Tạo đơn & in bill')}
             </Button>
           </footer>
@@ -149,8 +132,10 @@ export default function CreateOrderPage() {
       <div data-tour="create-drafts">
         {/* Tiêu đề cùng hàng với nút "In & cấp bill" các đơn đã tick (23/11/2026) */}
         <Card flush className={styles.drafts}>
-          <DraftsTable limit={10} title={<span className={styles.draftsTitle}>{t('Đơn nháp & chưa in')} <small>{t('· bấm In để cấp mã bill')}</small></span>} />
+          <DraftsTable limit={10} title={<span className={styles.draftsTitle}>{t('Đơn nháp & chưa in')}</span>} />
         </Card>
+      </div>
+      </div>
       </div>
 
       <SurchargeConfirmDialog
@@ -172,5 +157,5 @@ export default function CreateOrderPage() {
 function ResetAllButton({ disabled }: { disabled: boolean }) {
   const { t } = useI18n();
   const { resetAll } = useSectionReset();
-  return <Button onClick={resetAll} disabled={disabled} title={t('Xóa toàn bộ thông tin đã nhập để nhập lại')}>{t('Làm mới tất cả')}</Button>;
+  return <Button onClick={resetAll} disabled={disabled} title={t('Xóa toàn bộ thông tin đã nhập để nhập lại')}><Icon name="refresh" size={15} />{t('Làm mới tất cả')}</Button>;
 }

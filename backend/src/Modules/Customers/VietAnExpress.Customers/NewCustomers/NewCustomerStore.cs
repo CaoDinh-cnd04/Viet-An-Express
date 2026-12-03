@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using VietAnExpress.Customers.Contracts;
 using VietAnExpress.Customers.Shared;
 
@@ -9,6 +9,7 @@ namespace VietAnExpress.Customers.NewCustomers;
 /// còn bảng có cột NOT NULL không mặc định (RegionID, Tiem_Nang_ID, KH_Cong_Ty, Total_*) — điền như dữ liệu CMS đang có.
 /// Chỉ đụng dòng chưa có mã khách: CS đã đặt mã ở CMS thì portal không ghi nữa.
 /// 26/11/2026 người dùng chốt: không ghi CustomerSource; in bill chỉ ghi tên (CustomerName) + số điện thoại (Tel) — cột khác nhân viên làm ở CMS.
+/// 02/12/2026 thêm địa chỉ người gửi (Address1).
 /// </summary>
 internal sealed class NewCustomerStore(CustomersDbContext db)
 {
@@ -42,7 +43,7 @@ internal sealed class NewCustomerStore(CustomersDbContext db)
         return created[0];
     }
 
-    /// <summary>In bill → tên người gửi (CustomerName) + số điện thoại (Tel) vào hồ sơ khách mới. Ô trống giữ giá trị cũ. false = không còn là khách mới.</summary>
+    /// <summary>In bill → tên người gửi (CustomerName) + số điện thoại (Tel) + địa chỉ (Address1) vào hồ sơ khách mới. Ô trống giữ giá trị cũ. false = không còn là khách mới.</summary>
     public async Task<bool> FillAsync(long customerId, NewCustomerInfo info, int modifiedBy, CancellationToken ct)
     {
         var v = NewCustomerRules.Clean(info);
@@ -50,6 +51,7 @@ internal sealed class NewCustomerStore(CustomersDbContext db)
             UPDATE [dbo].[TCustomer] SET
                 [CustomerName] = COALESCE({v.CompanyName}, [CustomerName]),
                 [Tel] = COALESCE({v.Phone}, [Tel]),
+                [Address1] = COALESCE({v.Address}, [Address1]),
                 [Modify_ID] = {modifiedBy}, [Modify_Date] = GETDATE()
             WHERE [CustomerID] = {customerId} AND ([CustomerCode] IS NULL OR LTRIM(RTRIM([CustomerCode])) = N'')
             """, ct);

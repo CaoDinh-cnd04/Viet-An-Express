@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using VietAnExpress.SharedKernel.Authorization;
@@ -87,14 +87,19 @@ internal sealed class CatalogController : ApiControllerBase
         FromResult(await Sender.Send(new DeleteProductCommand(id), ct), "Đã xóa mặt hàng khỏi thư viện");
 
     /// <summary>
-    /// Invoice của các đơn gần đây (≤ 50) để chép lại. Có <paramref name="q"/> (nhân viên Việt An): tìm theo mã bill / tên khách trong phạm vi
-    /// nhân viên, cả bill phần mềm cũ (≤ 20).
+    /// Invoice của các đơn gần đây (≤ 200) để chép lại. Có <paramref name="q"/> (nhân viên Việt An): tìm theo mã bill / tên khách trong phạm vi
+    /// nhân viên, cả bill phần mềm cũ (<paramref name="limit"/> mặc định 20, tối đa 200 — xem thêm bill cũ hơn).
+    /// <paramref name="mine"/> = true (khách, 02/12/2026): <paramref name="q"/> tìm trong invoice của chính khách (mã bill / AWB / tên người nhận),
+    /// gồm cả bill phần mềm cũ của khách; <paramref name="limit"/> tối đa 200.
+    /// <paramref name="all"/> = true và không có <paramref name="q"/> (nhân viên làm khách mới): invoice mới nhất của mọi khách trong phạm vi.
     /// </summary>
     [HttpGet("invoices/recent")]
     [HasPermission(ShipmentsPermissions.View)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<RecentInvoiceDto>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> RecentInvoices([FromQuery] int? limit, [FromQuery] string? q, CancellationToken ct) =>
-        OkData(string.IsNullOrWhiteSpace(q)
-            ? await Sender.Send(new GetRecentInvoicesQuery(limit), ct)
-            : await Sender.Send(new SearchInvoicesQuery(q), ct));
+    public async Task<IActionResult> RecentInvoices([FromQuery] int? limit, [FromQuery] string? q, [FromQuery] bool all, [FromQuery] bool mine, CancellationToken ct) =>
+        OkData(all
+            ? await Sender.Send(new SearchInvoicesQuery(q ?? "", limit, Browse: true), ct)
+            : mine || string.IsNullOrWhiteSpace(q)
+            ? await Sender.Send(new GetRecentInvoicesQuery(limit, q), ct)
+            : await Sender.Send(new SearchInvoicesQuery(q, limit), ct));
 }

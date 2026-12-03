@@ -16,18 +16,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex: 1;
   min-width: 0;
   color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
 }
 
-.crumb strong {
-  color: var(--color-text);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+
 
 .right {
   margin-left: auto;
@@ -36,28 +32,46 @@
   gap: var(--space-2);
 }
 
+/* Kiểu 1 (02/12/2026): nút chỉ icon, không viền — rê chuột mới có nền nhạt */
 .iconBtn {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-surface);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--color-text-muted);
 }
 
 .iconBtn:hover {
-  border-color: var(--color-brand);
-  color: var(--color-brand-strong);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+/* Tiêu đề trang ở thanh trên cùng — chỉ tài khoản khách (02/12/2026) */
+.pageTitle {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+/* Vạch ngăn trước ô tài khoản */
+.divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 var(--space-1);
+  background: var(--color-border);
 }
 
 .dot {
   position: absolute;
-  top: -5px;
-  right: -5px;
+  top: 0;
+  right: 0;
   min-width: 17px;
   height: 17px;
   padding: 0 4px;
@@ -74,24 +88,25 @@
 .account {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 34px;
-  max-width: 240px;
-  padding: 0 10px 0 3px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+  gap: 10px;
+  height: 44px;
+  max-width: 260px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--color-text-muted);
 }
 
 .account:hover,
 .langBtn:hover {
-  border-color: var(--color-brand);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
 }
 
 .avatar {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex: none;
   display: grid;
   place-items: center;
@@ -102,14 +117,32 @@
   font-weight: 700;
 }
 
-.accountName {
+/* Tài khoản 2 dòng: tên đậm / vai trò nhỏ xám */
+.accountText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.accountName,
+.accountRole {
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountName {
   color: var(--color-text);
   font-size: var(--text-sm);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.accountRole {
+  color: var(--color-text-faint);
+  font-size: 11.5px;
 }
 
 @media (max-width: 720px) {
@@ -118,17 +151,17 @@
   }
 }
 
-/* Ngôn ngữ: viên thuốc quả địa cầu + tên ngôn ngữ, bấm mở menu */
+/* Ngôn ngữ: quả địa cầu + mã VI / EN, không viền (kiểu 1, 02/12/2026) */
 .langBtn {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 10px 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-brand-deep);
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -136,7 +169,7 @@
 /* Màn hình hẹp: chỉ còn biểu tượng */
 @media (max-width: 900px) {
   .langName,
-  .accountName {
+  .accountText {
     display: none;
   }
 }
@@ -202,6 +235,13 @@
 
 @media (hover: none) {
   .tooltip {
+    display: none;
+  }
+}
+
+/* Máy tính: bỏ nút thu gọn / mở rộng menu (02/12/2026, người dùng: thừa) — điện thoại vẫn cần để mở menu — đặt cuối file để thắng .navToggle { display: grid } */
+@media (min-width: 1041px) {
+  .navToggle {
     display: none;
   }
 }

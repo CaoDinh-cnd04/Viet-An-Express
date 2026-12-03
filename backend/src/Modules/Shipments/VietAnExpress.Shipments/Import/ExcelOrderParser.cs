@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using VietAnExpress.Shipments.OrderData;
 using VietAnExpress.Shipments.Shared;
@@ -25,7 +25,7 @@ internal static partial class ExcelOrderParser
     public const int MaxProducts = 50;
 
     /// <summary>ĐVT có sẵn của portal (đếm được) — số lượng phải là số nguyên; khớp PRESET_UNITS ở frontend (lib/units.ts).</summary>
-    private static readonly IReadOnlySet<string> CountableUnits = new HashSet<string>(StringComparer.Ordinal) { "PCS", "SET", "BOX", "BAG" };
+    private static readonly IReadOnlySet<string> CountableUnits = new HashSet<string>(StringComparer.Ordinal) { "PCS", "SET", "SETS", "BOX", "BAG", "PAIRS", "ROLLS" };
     public const int MaxPackageLines = 20;
 
     /// <summary>Cột phải có trong dòng tiêu đề — thiếu thì báo file sai mẫu, không xét từng dòng.</summary>

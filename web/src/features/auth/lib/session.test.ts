@@ -51,6 +51,10 @@ describe('loginPath', () => {
     expect(loginPath('/orders')).toBe('/login?next=%2Forders');
     expect(loginPath()).toBe('/login');
   });
+  it('máy của nhân viên Việt An → link đăng nhập nhân viên', () => {
+    expect(loginPath('/orders/managed', true)).toBe('/noi_bo?next=%2Forders%2Fmanaged');
+    expect(loginPath(PORTAL_HOME, true)).toBe('/noi_bo');
+  });
 });
 
 describe('initialsOf', () => {

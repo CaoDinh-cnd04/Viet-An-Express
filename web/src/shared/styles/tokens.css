@@ -160,7 +160,7 @@
   --shadow-lg: 0 12px 36px -12px rgba(17, 21, 29, 0.28);
   --focus-ring: 0 0 0 3px var(--color-brand-soft);
 
-  --sidebar-w: 212px;
+  --sidebar-w: 196px; /* 02/12/2026 thu nhỏ (trước 212px) */
   --topbar-h: 56px;
   color-scheme: light;
 }

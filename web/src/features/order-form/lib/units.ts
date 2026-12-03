@@ -1,19 +1,24 @@
-/** Đơn vị tính (ĐVT) có sẵn để chọn — theo hệ thống cũ. */
-export const PRESET_UNITS = ['PCS', 'SET', 'BOX', 'Bag'] as const;
+/** Đơn vị tính (ĐVT) có sẵn để chọn — theo hệ thống cũ; 02/12/2026 SET → SETS, thêm PAIRS (đôi), ROLLS (cuộn). */
+export const PRESET_UNITS = ['PCS', 'SETS', 'BOX', 'Bag', 'PAIRS', 'ROLLS'] as const;
+/** Tên cũ vẫn nhận (đơn / file trước 02/12/2026 ghi SET) → đơn vị mới. */
+const UNIT_ALIASES: Readonly<Record<string, (typeof PRESET_UNITS)[number]>> = { SET: 'SETS' };
 /** Lựa chọn "Khác": khách tự nhập ĐVT. */
 export const OTHER_UNIT = 'Khác';
 export const DEFAULT_UNIT = 'PCS';
 /** Độ dài tối đa ĐVT khách tự nhập. */
 export const UNIT_MAX = 20;
 
-const findPreset = (unit: string) => PRESET_UNITS.find(u => u.toUpperCase() === unit.trim().toUpperCase());
+const findPreset = (unit: string) => {
+  const key = unit.trim().toUpperCase();
+  return UNIT_ALIASES[key] ?? PRESET_UNITS.find(u => u.toUpperCase() === key);
+};
 
 /** Giá trị ô chọn ĐVT: đơn vị có sẵn, hoặc "Khác" khi khách tự nhập (kể cả đang để trống). */
 export function unitChoice(unit: string): string {
   return findPreset(unit) ?? OTHER_UNIT;
 }
 
-/** ĐVT có sẵn trong danh sách (PCS, SET, BOX, Bag — không phân biệt hoa thường). */
+/** ĐVT có sẵn trong danh sách (PCS, SETS, BOX, Bag, PAIRS, ROLLS — không phân biệt hoa thường; SET cũ = SETS). */
 export function isPresetUnit(unit: string): boolean {
   return findPreset(unit) !== undefined;
 }
@@ -22,7 +27,7 @@ export const QTY_POSITIVE_MESSAGE = 'SL > 0';
 export const QTY_INTEGER_MESSAGE = 'SL phải là số nguyên > 0';
 
 /**
- * Lỗi số lượng 1 dòng invoice: ĐVT có sẵn (đếm được: PCS, SET, BOX, Bag) → số nguyên > 0;
+ * Lỗi số lượng 1 dòng invoice: ĐVT có sẵn (đếm được: PCS, SETS, BOX, Bag, PAIRS, ROLLS) → số nguyên > 0;
  * ĐVT khách tự nhập (vd KG, M) → số thực > 0. Hợp lệ → undefined. Hàm thuần — có test.
  */
 export function qtyError(qty: string, unit: string): string | undefined {

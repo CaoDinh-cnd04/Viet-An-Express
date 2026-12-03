@@ -8,7 +8,9 @@ import { Button, Card, Icon, Notice, SelectField, TextField } from '@/shared/ui'
 import { CURRENCIES, DUTY_TERMS } from '../constants';
 import { DUTY_TERMS_ENABLED, EXPORT_OTHER_MAX, EXPORT_TYPES, OTHER_EXPORT_TYPE, RULES, invoiceTotal, lineTotal, copyPreviousPackage, invoicePackageCount, packageGroups, syncPackageItems, emptyInvoiceItem, writeInvoiceItems, type CreateOrderValues } from '@/features/order-form';
 import { useFieldBinder } from '../hooks/useFieldBinder';
+import { HsLookupDialog } from './HsLookupDialog';
 import { InvoiceExcelImport } from './InvoiceExcelImport';
+import type { HsCountry } from '../lib/hs-lookup';
 import { InvoicePaste } from './InvoicePaste';
 import { ResetButton } from './ResetButton';
 import { SectionTitle } from './SectionTitle';
@@ -66,6 +68,13 @@ export function InvoiceSection() {
   }, [lockedCurrency, getValues, setValue]);
   const currencies = lockedCurrency ? [lockedCurrency] : CURRENCIES.some(c => c === currency) || !currency ? CURRENCIES : [...CURRENCIES, currency];
   const fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+  // Tra mã HS từ ô Mã HS (02/12/2026): dòng đang tra; tên hàng của dòng làm chữ tra, nước đến US / UK / AU chọn sẵn
+  const [hsRow, setHsRow] = useState<number | null>(null);
+  const receiverCountry = (useWatch({ control, name: 'receiver.country' }) ?? '').trim().toLowerCase();
+  const hsCountry: HsCountry | undefined = /^(united states|usa|us|hoa kỳ|mỹ)$/.test(receiverCountry) ? 'US'
+    : /^(united kingdom|uk|great britain|anh)$/.test(receiverCountry) ? 'GB'
+    : /^(australia|úc)$/.test(receiverCountry) ? 'AU' : undefined;
+  const hsQuery = hsRow === null ? '' : (getValues(`invoice.items.${hsRow}.descEn`) || getValues(`invoice.items.${hsRow}.descVi`) || '').trim();
   const err = (i: number, key: ItemKey) => get(formState.errors, `invoice.items.${i}.${key}`)?.message as string | undefined;
   // numeric: chỉ nhận số; maxDecimals: số chữ số sau dấu chấm tối đa (đơn giá: 2).
   const cell = (i: number, key: ItemKey, props: Record<string, unknown> = {}, numeric = false, maxDecimals?: number) => (
@@ -104,7 +113,14 @@ export function InvoiceSection() {
         </div>
       </td>
       <td data-label={t('Xuất xứ')}>{cell(i, 'origin', { 'aria-label': t('Xuất xứ mặt hàng {n}', { n: i + 1 }) })}</td>
-      <td className={styles.span4} data-label={t('Mã HS')}>{cell(i, 'hs', { placeholder: '6204.43', 'aria-label': t('Mã HS mặt hàng {n}', { n: i + 1 }) })}</td>
+      <td className={styles.span4} data-label={t('Mã HS')}>
+        <div className={styles.hsCell}>
+          {cell(i, 'hs', { placeholder: '6204.43', 'aria-label': t('Mã HS mặt hàng {n}', { n: i + 1 }) })}
+          <button type="button" className={styles.hsSearch} onClick={() => setHsRow(i)} title={t('Tra mã HS theo tên hàng')} aria-label={t('Tra mã HS mặt hàng {n}', { n: i + 1 })}>
+            <Icon name="search" size={14} />
+          </button>
+        </div>
+      </td>
       <td className={styles.span4} data-label={`${t('SL')} * / ${t('ĐVT')}`}>
         <div className={styles.qtyUnit}>
           {cell(i, 'qty', { 'aria-label': t('Số lượng mặt hàng {n}', { n: i + 1 }) }, true)}
@@ -162,7 +178,7 @@ export function InvoiceSection() {
               <thead>
                 <tr>
                   <th className={styles.colNo}>#</th>
-                  <th>{t('Mô tả hàng hóa')} <span className={styles.required}>*</span></th>
+                  <th className={styles.colDesc}>{t('Mô tả hàng hóa')} <span className={styles.required}>*</span></th>
                   <th className={styles.colNum}>{t('Xuất xứ')}</th>
                   <th className={styles.colHs}>{t('Mã HS')}</th>
                   <th className={styles.colQtyUnit}>{t('SL')} <span className={styles.required}>*</span> / {t('ĐVT')}</th>
@@ -242,6 +258,13 @@ export function InvoiceSection() {
           </div>
         )}
       </div>
+      <HsLookupDialog
+        open={hsRow !== null}
+        onClose={() => setHsRow(null)}
+        initialQuery={hsQuery}
+        initialCountry={hsCountry}
+        onPick={hs => { if (hsRow !== null) setValue(`invoice.items.${hsRow}.hs`, hs, { shouldDirty: true, shouldValidate: true }); }}
+      />
     </Card>
   );
 }

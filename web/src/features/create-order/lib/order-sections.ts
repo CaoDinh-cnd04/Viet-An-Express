@@ -1,4 +1,8 @@
-import type { StepSection } from '../components/StepIndicator';
+/** 1 khung con trong 1 phần (vd "Người gửi") — `id` là id phần tử trên trang để cuộn tới. */
+export interface StepSection {
+  id: string;
+  label: string;
+}
 
 /** Id phần tử của từng khung trong form — mục lục bấm để cuộn tới, theo dõi khung đang xem khi cuộn. */
 export const secId = (key: string) => `order-sec-${key}`;

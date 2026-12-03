@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
-import { Button, DataTable, Icon, LinkButton, StatusPill, type Column } from '@/shared/ui';
+import { Button, DataTable, LinkButton, StatusPill, type Column } from '@/shared/ui';
 import { useDeleteDraft, useDrafts, type Draft } from '../api';
 import { TermsDialog } from '@/features/terms';
 import { useIssueAndPrint } from '../hooks/useIssueAndPrint';
@@ -47,7 +48,6 @@ export function DraftsTable({ limit, title }: { limit?: number; title?: ReactNod
           aria-label={t('Chọn đơn {name}', { name: d.cnee })} title={d.stt === 'ready' ? undefined : t('Hoàn thiện đơn trước khi in')} />
       )
     },
-    { key: 'st', header: 'Trạng thái', width: 100, render: d => (d.stt === 'ready' ? <StatusPill tone="info">{t('Chưa in')}</StatusPill> : <StatusPill>{t('Nháp')}</StatusPill>) },
     {
       key: 'cnee',
       header: 'Người nhận',
@@ -55,33 +55,38 @@ export function DraftsTable({ limit, title }: { limit?: number; title?: ReactNod
         <>
           <span className={styles.strong}>{t(d.cnee || '—')}</span>
           {isFreshDraft(d.id) && <> <StatusPill tone="success">{t('Mới')}</StatusPill></>}
-          {d.createdByVietAn && <> <StatusPill tone="brand">{t('Việt An tạo giúp')}</StatusPill></>}
+          {/* Kiểu 3 (02/12/2026): bỏ cột Trạng thái — cả bảng đều là nháp; dưới tên ghi đơn đủ để in chưa */}
+          <span className={d.stt === 'ready' ? styles.readyNote : styles.missingNote}>
+            {t(d.stt === 'ready' ? 'Sẵn sàng in' : 'Còn thiếu thông tin')}
+            {d.createdByVietAn && <span className={styles.byVietAn}>{t('Việt An tạo giúp')}</span>}
+          </span>
         </>
       )
     },
     { key: 'ct', header: 'Nước đến', render: d => d.ct },
     { key: 'svc', header: 'Dịch vụ', render: d => <span className={styles.muted}>{t(d.service)}</span> },
-    { key: 'pcs', header: 'Kiện / cân', render: d => t(d.pcs) },
+    { key: 'pcs', header: 'Kiện / cân', render: d => <span className={styles.nowrap}>{t(d.pcs)}</span> },
     { key: 'content', header: 'Nội dung', render: d => t(d.content) },
     { key: 'date', header: 'Tạo lúc', render: d => <span className={`${styles.muted} tabular`}>{d.date}</span> },
     {
       key: 'act',
-      header: 'Thao tác',
-      width: 380,
+      header: '',
+      width: 210,
+      // Bảng kiểu 3, thao tác kiểu 1 (02/12/2026): link chữ Tiếp tục / Sửa · Copy · Xóa + nút nhỏ "In" cho đơn sẵn sàng; bấm dòng = Xem
       render: d => {
         const ready = d.stt === 'ready';
         const printing = print.pendingId === d.id;
         return (
-          <div className={styles.actions}>
-            <Button size="sm" onClick={() => setViewing(d)}>{t('Xem')}</Button>
-            <LinkButton size="sm" to={`/orders/new?draft=${encodeURIComponent(d.id)}`} onClick={scrollToTop}>{t(ready ? 'Sửa' : 'Tiếp tục')}</LinkButton>
-            <LinkButton size="sm" to={`/orders/new?copyDraft=${encodeURIComponent(d.id)}`} onClick={scrollToTop} title={t('Tạo đơn mới chép từ đơn này')}>{t('Copy')}</LinkButton>
-            <Button size="sm" variant="primary" onClick={() => setTerms({ ids: [d.id], docs: issueDocs(d.payload) })} disabled={!ready || printing || print.pendingMany} title={t(ready ? 'Cấp mã bill và in vận đơn A4, invoice, nhãn A6' : 'Hoàn thiện đơn trước khi in')}>
-              {t(printing ? 'Đang in…' : 'In & cấp bill')}
-            </Button>
-            <Button size="sm" iconOnly variant="danger" onClick={() => remove.mutate(d.id)} aria-label={t('Xóa đơn nháp {name}', { name: d.cnee })}>
-              <Icon name="trash" size={15} />
-            </Button>
+          <div className={styles.linkActions}>
+            <Link to={`/orders/new?draft=${encodeURIComponent(d.id)}`} onClick={scrollToTop}>{t(ready ? 'Sửa' : 'Tiếp tục')}</Link>
+            <Link to={`/orders/new?copyDraft=${encodeURIComponent(d.id)}`} onClick={scrollToTop} title={t('Tạo đơn mới chép từ đơn này')}>{t('Copy')}</Link>
+            <button type="button" className={styles.deleteLink} onClick={() => remove.mutate(d.id)} aria-label={t('Xóa đơn nháp {name}', { name: d.cnee })}>{t('Xóa')}</button>
+            {/* Ô nút In luôn giữ chỗ (đơn chưa đủ thì trống) để các cột thao tác thẳng hàng giữa các dòng */}
+            {ready ? (
+              <Button size="sm" variant="primary" onClick={() => setTerms({ ids: [d.id], docs: issueDocs(d.payload) })} disabled={printing || print.pendingMany} title={t('Cấp mã bill và in vận đơn A4, invoice, nhãn A6')}>
+                {t(printing ? 'Đang in…' : 'In')}
+              </Button>
+            ) : <span aria-hidden="true" />}
           </div>
         );
       }
@@ -110,7 +115,8 @@ export function DraftsTable({ limit, title }: { limit?: number; title?: ReactNod
         // Đơn vừa lưu (form / Excel, 23/11/2026): dòng sáng lên rồi nhạt dần để khách dễ thấy.
         rowClassName={d => (isFreshDraft(d.id) ? styles.rowNew : undefined)}
         loading={isLoading}
-        minWidth={1080}
+        // 02/12/2026: co theo khung, không bắt kéo ngang (trước 1080) — cột chữ tự xuống dòng, cột thao tác giữ 1 hàng
+        minWidth={720}
         onRowClick={setViewing}
         empty={
           isError
@@ -118,6 +124,12 @@ export function DraftsTable({ limit, title }: { limit?: number; title?: ReactNod
             : { title: 'Chưa có đơn nháp', description: 'Đơn đang làm dở hoặc chưa in sẽ hiện ở đây.' }
         }
       />
+      {/* Dưới form tạo đơn chỉ hiện `limit` đơn — menu không còn mục Đơn nháp (02/12/2026) nên có link xem hết. */}
+      {limit && data.length > limit && (
+        <p className={styles.muted}>
+          <LinkButton size="sm" variant="ghost" to="/drafts">{t('Xem tất cả {n} đơn nháp', { n: data.length })}</LinkButton>
+        </p>
+      )}
       <DraftDetailModal
         draft={viewing}
         onClose={() => setViewing(null)}

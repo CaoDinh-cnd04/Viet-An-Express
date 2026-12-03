@@ -5,8 +5,7 @@ import { useI18n } from '@/shared/i18n';
 import { Icon } from '@/shared/ui';
 import { invoicePackageCount, writeInvoiceItems } from '@/features/order-form';
 import type { CreateOrderValues, InvoiceItemValues } from '@/features/order-form';
-import { CUTOFF_SCHEDULE_URL } from '../constants';
-import { HsLookupDialog } from './HsLookupDialog';
+import { CUTOFF_SCHEDULE_URL, HELP_LINKS } from '../constants';
 import { InvoiceToolbar } from './InvoiceToolbar';
 import styles from './QuickLookup.module.css';
 
@@ -20,12 +19,12 @@ export function QuickLookup() {
   const { t } = useI18n();
   const { getValues, setValue } = useFormContext<CreateOrderValues>();
   const isDoc = useWatch<CreateOrderValues, 'shipment.type'>({ name: 'shipment.type' }) === 'DOC';
-  const [hsOpen, setHsOpen] = useState(false);
   const [hub, packages = [], pieces] = useWatch<CreateOrderValues, ['service.hub', 'packages', 'shipment.pieces']>({ name: ['service.hub', 'packages', 'shipment.pieces'] });
   // Tuyến khai invoice riêng từng kiện: chọn kiện nhận mặt hàng thêm từ thư viện / invoice cũ / Excel.
   const perPackage = !isDoc && isPerPackageInvoice(hub);
   const count = invoicePackageCount(pieces, packages);
   const [target, setTarget] = useState(1);
+  const [helpOpen, setHelpOpen] = useState(false);
   const pkg = Math.min(Math.max(1, target), Math.max(1, count));
 
   /** Thêm / thay dòng hàng của bảng Invoice (bảng Invoice dùng useFieldArray cùng tên nên tự cập nhật). */
@@ -44,10 +43,27 @@ export function QuickLookup() {
         <Icon name="calendar" size={15} />
         <span><b>{t('Lịch cutoff Việt An')}</b></span>
       </a>
-      <button type="button" className={styles.hsButton} onClick={() => setHsOpen(true)} title={t('Theo nước nhập khẩu: Mỹ, Anh, Úc')}>
-        <Icon name="search" size={16} />
-        <span><b>{t('Tra mã HS')}</b></span>
+
+      {/* Tra cứu & hỗ trợ (03/12/2026, trước là nút menu cạnh tiêu đề): bấm để mở / gập danh sách link */}
+      <button type="button" className={styles.action} onClick={() => setHelpOpen(o => !o)} aria-expanded={helpOpen}>
+        <Icon name="help" size={15} />
+        <span><b>{t('Tra cứu & hỗ trợ')}</b></span>
+        <Icon name={helpOpen ? 'chevronDown' : 'chevronRight'} size={14} className={styles.chevron} />
       </button>
+      {helpOpen && (
+        <div className={styles.help}>
+          {HELP_LINKS.map(g => (
+            <section key={g.group}>
+              <h4>{t(g.group)}</h4>
+              <ul className={styles.helpLinks}>
+                {g.links.map(l => (
+                  <li key={l.label}><a href={l.url} target="_blank" rel="noopener noreferrer">{t(l.label)}</a></li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
 
       {perPackage && count > 1 && (
         <label className={styles.target}>
@@ -59,9 +75,14 @@ export function QuickLookup() {
           </select>
         </label>
       )}
-      {isDoc ? <p className={styles.hint}>{t('Đơn chứng từ (DOC) không cần khai invoice.')}</p> : <InvoiceToolbar onItems={writeItems} />}
+      {isDoc ? (
+        <div className={styles.tip}>
+          <Icon name="file" size={15} />
+          <b>{t('Lưu ý khi tạo đơn')}</b>
+          <span>{t('Đơn chứng từ (DOC) không cần khai invoice.')}</span>
+        </div>
+      ) : <InvoiceToolbar onItems={writeItems} />}
 
-      <HsLookupDialog open={hsOpen} onClose={() => setHsOpen(false)} />
     </section>
   );
 }

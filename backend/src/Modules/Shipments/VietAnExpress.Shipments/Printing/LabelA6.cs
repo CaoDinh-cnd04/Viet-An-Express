@@ -111,6 +111,8 @@ internal static class LabelA6
         // Nút "Ẩn / hiện người gửi" của trang bill A4 (11/11/2026): class no-sender ở body, ngoài khung → viết riêng (bản gói thành
         // ".bill-marks .no-sender …" không khớp). Chỉ ẩn mục Sender trên shipping mark; liên bill vẫn đủ người gửi.
         "body.no-sender .bill-marks .sender-part { display: none; }\n" +
+        // 02/12/2026: bấm ẩn người gửi thì ẩn luôn logo trên shipping mark (giữ chỗ, mã vạch không xê dịch).
+        "body.no-sender .bill-marks .mark .head-img { visibility: hidden; }\n" +
         "body.no-sender .bill-marks .mark .party { font-size: 12px; line-height: 1.3; }\n" +
         "@media print { body .bill-marks .mark-sheet { margin: 0; box-shadow: none; } }\n";
 
@@ -125,6 +127,8 @@ internal static class LabelA6
         .toolbar .hint { opacity: .85; }
         /* Nút "Ẩn / hiện người gửi" (05/11/2026, như nút Show/Hide Sender của hệ thống cũ): ẩn mục Sender khỏi nhãn khi in. */
         .no-sender .sender-part { display: none; }
+        /* 02/12/2026: ẩn người gửi thì ẩn luôn logo trên shipping mark (giữ chỗ, mã vạch không xê dịch). */
+        .no-sender .mark .head-img { visibility: hidden; }
         .a6 { width: 105mm; height: 148mm; padding: 3mm; margin: 16px auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.15);
               display: flex; flex-direction: column; overflow: hidden; break-after: page; page-break-after: always; }
         .a6:last-of-type { break-after: auto; page-break-after: auto; }

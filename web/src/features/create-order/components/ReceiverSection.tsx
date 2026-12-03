@@ -172,6 +172,7 @@ export function ReceiverSection() {
       wide={name === 'addr1'}
       // Địa chỉ 3 nhận phần dồn xuống từ địa chỉ 1 / 2: giới hạn theo cột database (250), không hiện bộ đếm.
       maxLength={name === 'addr3' ? RULES.receiverAddress3Max : undefined}
+      placeholder={name === 'addr1' ? 'Số nhà, tên đường…' : name === 'addr2' ? 'Thông tin địa chỉ bổ sung' : 'Thông tin khác (nếu có)'}
       // Bộ đếm chỉ hiện khi gần hết (26/11/2026 — trước luôn hiện "0/30")
       aside={name === 'addr3' || value.length < MAX - 5 ? undefined : `${value.length}/${MAX}`}
       {...extra?.input}
@@ -262,6 +263,7 @@ export function ReceiverSection() {
           <TextField
             label="Tên công ty"
             required
+            placeholder="Nhập tên công ty"
             {...companyBox.inputProps}
             onFocus={() => { companyOwner.current = getValues('receiver.company') ?? ''; }}
             {...bind('receiver.company', {
@@ -282,14 +284,14 @@ export function ReceiverSection() {
             />
           )}
         </div>
-        <TextField label="Người liên hệ" required {...bind('receiver.contact')} />
+        <TextField label="Người liên hệ" required placeholder="Nhập họ và tên" {...bind('receiver.contact')} />
       </FormGrid>
       <div className={styles.rowGap}>
         {/* Điện thoại | Email | Tax ID cùng 1 hàng (26/11/2026 — trước Tax ID nằm riêng, trống nửa hàng) */}
         <FormGrid columns={3}>
           <TextField label="Điện thoại" required type="tel" prefix={dialCode || undefined} {...bind('receiver.tel', { onChange: e => { const clean = sanitizePhone(e.target.value); if (clean !== e.target.value) setValue('receiver.tel', clean, { shouldDirty: true }); } })} />
-          <TextField label="Email" type="email" {...bind('receiver.email')} />
-          <TextField label="Tax ID" {...bind('receiver.taxId')} />
+          <TextField label="Email" type="email" placeholder="email@example.com" {...bind('receiver.email')} />
+          <TextField label="Tax ID" placeholder="Nhập mã số thuế" {...bind('receiver.taxId')} />
         </FormGrid>
       </div>
       {/* Nước EU: IOSS | EORI hàng dưới */}
@@ -322,18 +324,19 @@ export function ReceiverSection() {
       <div className={styles.rowGap}>
         <FormGrid columns={3}>
           <div className={styles.suggestCell}>
-            <TextField label="Mã bưu chính" hint={postalHint} {...postalBox.inputProps} {...bind('receiver.postal', { onChange: postalBox.onType, onBlur: postalBox.onBlur })} />
+            <TextField label="Mã bưu chính" placeholder="Nhập mã bưu chính" hint={postalHint} {...postalBox.inputProps} {...bind('receiver.postal', { onChange: postalBox.onType, onBlur: postalBox.onBlur })} />
             {postalBox.list}
           </div>
-          <TextField label="Thành phố" required {...bind('receiver.city')} />
-          <TextField label="Tỉnh / bang" required={stateRequired(countryText, countryCode)} {...bind('receiver.state')} />
+          <TextField label="Thành phố" required placeholder="Nhập thành phố" {...bind('receiver.city')} />
+          <TextField label="Tỉnh / bang" required={stateRequired(countryText, countryCode)} placeholder="Nhập tỉnh / bang" {...bind('receiver.state')} />
         </FormGrid>
       </div>
       {/* Gợi ý mã / địa chỉ lấy từ GeoNames, Geoapify — có thể khác dữ liệu hãng; sai địa chỉ hãng thu phí chỉnh sửa */}
-      <p className={styles.addressCheck}>
-        {t('Chưa chắc mã bưu chính, thành phố, địa chỉ đúng với hãng?')}{' '}
-        <a href={MYDHL_ADDRESS_CHECK_URL} target="_blank" rel="noopener noreferrer">{t('Kiểm tra lại trên MyDHL')}</a>
-      </p>
+      <div className={styles.addressCheck}>
+        <Icon name="help" size={16} />
+        <b>{t('Chưa chắc thông tin địa chỉ gửi hàng?')}</b>
+        <a href={MYDHL_ADDRESS_CHECK_URL} target="_blank" rel="noopener noreferrer">{t('Kiểm tra trên MyDHL')}</a>
+      </div>
       <datalist id="va-countries">
         {countryList.map(c => <option key={c.code} value={c.name} />)}
       </datalist>

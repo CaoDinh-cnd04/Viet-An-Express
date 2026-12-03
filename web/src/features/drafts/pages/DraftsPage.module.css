@@ -115,3 +115,66 @@
     background: color-mix(in srgb, var(--color-brand) 22%, var(--color-surface));
   }
 }
+
+/* Kiểu 3 (02/12/2026): dưới tên người nhận ghi đơn đủ để in chưa + "Việt An tạo giúp" chữ nhỏ */
+.missingNote,
+.readyNote {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.missingNote {
+  color: var(--color-warning);
+}
+
+.readyNote {
+  color: var(--color-success);
+}
+
+.byVietAn {
+  margin-left: 6px;
+  color: var(--color-text-faint);
+  font-weight: 500;
+}
+
+.byVietAn::before {
+  content: '· ';
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Thao tác dạng link chữ (kiểu 1): Sửa · Copy · Xóa (đỏ) + nút nhỏ In */
+.linkActions {
+  /* Ô cố định cho Sửa / Tiếp tục · Copy · Xóa · In — thẳng cột giữa các dòng (02/12/2026) */
+  display: grid;
+  grid-template-columns: 58px 40px 30px 44px;
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-2);
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.linkActions a {
+  color: var(--color-brand);
+  text-decoration: none;
+}
+
+.linkActions a:hover,
+.deleteLink:hover {
+  text-decoration: underline;
+}
+
+.deleteLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-danger);
+  font: inherit;
+  cursor: pointer;
+}

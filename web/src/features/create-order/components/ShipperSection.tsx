@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useFormContext, useFormState, useWatch } from 'react-hook-form';
-import { AssignManagerButton, useActableCustomers, useDuplicateCustomer, useSession, type ActableCustomer } from '@/features/auth';
+import { AssignManagerButton, isVietAnAgent, useActableCustomers, useDuplicateCustomer, useSession, type ActableCustomer } from '@/features/auth';
 import { useSearchParams } from 'react-router-dom';
 import { BRANCHES } from '@/shared/config/domain';
 import { useI18n } from '@/shared/i18n';
@@ -28,10 +28,9 @@ export function ShipperSection() {
   const { setValue, getValues, control } = useFormContext<CreateOrderValues>();
   const shipper = useWatch({ control, name: 'shipper' });
   const address = shipper?.address ?? '';
-  // Thu gọn / mở rộng: mặc định thu gọn khi đã đủ thông tin bắt buộc (thường là điền sẵn từ hồ sơ khách).
+  // Thu gọn / mở rộng: mặc định thu gọn khi đã đủ thông tin bắt buộc (thường là điền sẵn từ hồ sơ khách) — trừ nhân viên Việt An (xem `expanded`).
   const [open, setOpen] = useState<boolean | null>(null);
   const complete = (['company', 'contact', 'tel', 'address', 'country', ...(BRANCH_ENABLED ? ['branch'] as const : [])] as const).every(k => (shipper?.[k] ?? '').trim());
-  const expanded = open ?? !complete;
   // Bấm Tạo đơn mà người gửi còn lỗi → tự mở ra để khách sửa.
   const { errors, submitCount } = useFormState({ control, name: 'shipper' });
   const hasErrors = !!errors.shipper;
@@ -52,6 +51,8 @@ export function ShipperSection() {
   const [params] = useSearchParams();
   const newCustomer = profile?.newCustomer === true;
   const lockCompany = profile?.accountType !== 'staff' && !params.has('from') && !newCustomer;
+  // Nhân viên Việt An (02/12/2026): không tự thu gọn — gõ đủ ô bắt buộc thì khung vẫn mở, chỉ đóng khi bấm nút thu gọn.
+  const expanded = open ?? (!complete || isVietAnAgent(profile));
 
   // Tài khoản con: gõ tên công ty / người gửi → gợi ý người gửi đã dùng ở đơn trước; chọn → điền lại cả người gửi.
   const [senderQuery, setSenderQuery] = useState<string | null>(null);
@@ -99,7 +100,7 @@ export function ShipperSection() {
   return (
     <Card accent
       className={cx(styles.shipperCard, styles.cleanCard)}
-      title={<SectionTitle icon="user" title="Người gửi" />}
+      title={<SectionTitle icon="user" title="Người gửi" sub="Shipper" />}
       actions={
         <>
           {/* Chi nhánh cùng hàng tiêu đề (nhãn bên trái ô) + mũi tên thu gọn / mở các ô người gửi */}
@@ -131,7 +132,6 @@ export function ShipperSection() {
       {/* Khách mới: 1 dòng ghi chú ngắn + nút gán nhân viên phụ trách (chỉ quản trị / CS thấy) cùng hàng (26/11/2026 — trước câu dài 2 dòng, nút nằm cạnh Quốc gia gửi) */}
       {newCustomer && (
         <div className={styles.newCustomerHint}>
-          <span>{t('Khách mới — in bill sẽ lưu tên, số điện thoại người gửi vào hồ sơ khách.')}</span>
           <AssignManagerButton />
         </div>
       )}
@@ -173,10 +173,11 @@ export function ShipperSection() {
         </div>
         <TextField
           label="Shipper gốc (nếu gửi hộ)"
+          placeholder="Nhập shipper gốc"
           maxLength={RULES.originalShipperMax}
           {...bind('shipper.originalShipper')}
         />
-        <TextField label="Người liên hệ" required {...bind('shipper.contact')} />
+        <TextField label="Người liên hệ" required placeholder="Nhập họ và tên" {...bind('shipper.contact')} />
         <div>
           <TextField label="Điện thoại" required type="tel" {...bind('shipper.tel', { onChange: e => keepPhone('shipper.tel', e.target.value) })} />
           {duplicate && (
@@ -191,14 +192,15 @@ export function ShipperSection() {
         <TextField
           label="Địa chỉ lấy hàng"
           required
+          placeholder="Số nhà, tên đường, phường / xã…"
           wide
           maxLength={RULES.shipperAddressMax}
           // Bộ đếm chỉ hiện khi gần hết (26/11/2026)
           aside={address.length < RULES.shipperAddressMax - 10 ? undefined : `${address.length}/${RULES.shipperAddressMax}`}
           {...bind('shipper.address')}
         />
-        <TextField label="MST / CCCD" {...bind('shipper.taxId')} />
-        <TextField label="Email" type="email" {...bind('shipper.email')} />
+        <TextField label="MST / CCCD" placeholder="Nhập mã số" {...bind('shipper.taxId')} />
+        <TextField label="Email" type="email" placeholder="email@example.com" {...bind('shipper.email')} />
         {/* Quốc gia gửi luôn là Vietnam (mặc định) → ẩn ô (26/11/2026); nháp cũ ghi nước khác / trống thì hiện để sửa */}
         {shipper?.country !== 'Vietnam' && <TextField label="Quốc gia gửi" required {...bind('shipper.country')} />}
       </FormGrid>

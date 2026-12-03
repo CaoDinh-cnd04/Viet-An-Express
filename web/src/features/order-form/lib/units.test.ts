@@ -15,6 +15,12 @@ describe('unitChoice', () => {
 describe('normalizeUnit', () => {
   it('trống → PCS', () => expect(normalizeUnit('  ')).toBe('PCS'));
   it('viết đúng chuẩn đơn vị có sẵn', () => expect(normalizeUnit(' box ')).toBe('BOX'));
+  it('SET cũ → SETS; đơn vị mới PAIRS, ROLLS', () => {
+    expect(normalizeUnit('set')).toBe('SETS');
+    expect(unitChoice('SET')).toBe('SETS');
+    expect(normalizeUnit('pairs')).toBe('PAIRS');
+    expect(unitChoice('rolls')).toBe('ROLLS');
+  });
   it('giữ đơn vị khách tự nhập', () => expect(normalizeUnit('Đôi')).toBe('Đôi'));
   it('cắt bớt nếu quá dài', () => expect(normalizeUnit('x'.repeat(30))).toHaveLength(UNIT_MAX));
 });
@@ -26,6 +32,8 @@ describe('qtyError — số lượng theo ĐVT', () => {
     expect(qtyError('2.0', 'Bag')).toBe(QTY_INTEGER_MESSAGE);
     expect(qtyError('0', 'BOX')).toBe(QTY_INTEGER_MESSAGE);
     expect(qtyError('', 'SET')).toBe(QTY_INTEGER_MESSAGE);
+    expect(qtyError('2.5', 'PAIRS')).toBe(QTY_INTEGER_MESSAGE);
+    expect(qtyError('3', 'ROLLS')).toBeUndefined();
   });
 
   it('ĐVT khách tự nhập: số thực > 0', () => {

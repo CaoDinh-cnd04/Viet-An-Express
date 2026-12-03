@@ -10,7 +10,6 @@ export const drafts: Record<string, string> = {
   'Đơn đang làm dở hoặc chưa in sẽ hiện ở đây.': 'Unfinished or unprinted orders appear here.',
   'Đã xóa đơn nháp': 'Draft deleted',
   'Xóa đơn nháp {name}': 'Delete draft {name}',
-  'Chưa in': 'Not printed',
   'Nháp': 'Draft',
   'Hoàn thiện đơn trước khi in': 'Complete the order before printing',
   'In & cấp bill': 'Print & issue bill',
