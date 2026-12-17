@@ -114,7 +114,7 @@ internal static class BillA4
     /// tối đa 2 dòng) · nước + postal code · người liên hệ · điện thoại · email. Đơn hệ thống cũ (<see cref="LegacySenderLayout"/>) CS hay ghi
     /// địa chỉ vào cột Email — dòng cuối cho xuống 2 dòng. Trống thì để dòng kẻ trống.
     /// </summary>
-    internal static string SenderLines(OrderPrintModel m)
+    internal static string SenderLines(OrderPrintModel m, bool newCustomerNote = false)
     {
         var o = m.Order;
         var country = $"<div class=\"ln split\"><span>{m.SenderCountryText}</span><span class=\"lbl\">Postal code:</span><span class=\"ln-in\">{H(o.SenderPostalCode)}</span></div>";
@@ -124,7 +124,16 @@ internal static class BillA4
         // Shipper FWD (Ten_Khach_Cua_FWD) — 30/11/2026: thêm dòng cuối, chỉ in khi có.
         var fwd = string.IsNullOrWhiteSpace(o.ForwarderShipperName) ? ""
             : $"<div class=\"ln\"><span class=\"fwd-lbl\">Shipper FWD:</span> {H(o.ForwarderShipperName.Trim())}</div>";
-        return Ln(o.SenderName) + Ln(address) + country + Ln(o.SenderContactName) + Ln(o.SenderPhone) + Ln(o.SenderEmail, "ln wrap") + fwd;
+        // Liên 2 (Việt An giữ): ô nhắc CS đây là khách mới, cùng dòng email (04/12/2026, trước ở dòng điện thoại).
+        var email = newCustomerNote
+            ? $"<div class=\"note-row\">{Ln(o.SenderEmail, "ln wrap")}<span class=\"new-cust\">Khách mới</span></div>"
+            : Ln(o.SenderEmail, "ln wrap");
+        // Địa chỉ dài (09/12/2026): không có Shipper FWD (thường trống) thì địa chỉ được 3 dòng — dùng chỗ của dòng đó, chữ 12px tới 110 ký tự,
+        // dài hơn chữ 10,5px; có Shipper FWD thì 2 dòng, > 90 ký tự chữ 10,5px.
+        var addrCls = fwd.Length == 0
+            ? (address.Length > 110 ? "ln addr-sm addr-3" : "ln addr-3")
+            : (address.Length > 90 ? "ln addr-sm" : "ln");
+        return Ln(o.SenderName) + Ln(address, addrCls) + country + Ln(o.SenderContactName) + Ln(o.SenderPhone) + email + fwd;
     }
 
     /// <summary>
@@ -218,7 +227,7 @@ internal static class BillA4
                     <div class="qr-frame">{(slip == Slip.Shipper ? TrackingQr(c, m.Bill) : BillQr(m.Bill))}</div>
                     <a class="qr-cap{(slip == Slip.Shipper ? " track" : "")}" href="{H(TrackingUrl(c, m.Bill))}" target="_blank" rel="noopener noreferrer">{(slip == Slip.Shipper ? "Quét QR để tracking" : bill)}</a>
                   </div>
-                  <div class="lines">{SenderLines(m)}</div>
+                  <div class="lines">{SenderLines(m, slip == Slip.Origin && m.NewCustomer)}</div>
                 </div>
 
                 <div class="bar">2. Thông tin người nhận(Consignee's information):</div>
@@ -338,15 +347,19 @@ internal static class BillA4
     internal static string TrackingQr(CompanyInfo c, string bill)
     {
         var code = bill.Trim();
-        if (code.Length == 0 || !code.All(char.IsAsciiDigit))
+        if (!PrintableBill(code))
             throw new ArgumentException("QR tra cứu phải lấy số bill thuần", nameof(bill));
         return QrSvg(TrackingUrl(c, code), true, QRCodeGenerator.ECCLevel.M);
     }
 
+    /// <summary>Số bill thuần (chữ số); riêng bill đơn thử Open API "T0000012" / "T0000012-2" (không bao giờ có ở đơn thật).</summary>
+    internal static bool PrintableBill(string code) =>
+        code.Length > 0 && (code.All(char.IsAsciiDigit) || System.Text.RegularExpressions.Regex.IsMatch(code, @"\AT[0-9]{7}(-[0-9]{1,3})?\z"));
+
     internal static string BillQr(string bill, bool quietZone = true)
     {
         var code = bill.Trim();
-        if (code.Length == 0 || !code.All(char.IsAsciiDigit))
+        if (!PrintableBill(code))
             throw new ArgumentException("QR vận đơn phải là số bill thuần", nameof(bill));
         return QrSvg(code, quietZone);
     }
@@ -356,7 +369,7 @@ internal static class BillA4
     internal static string PieceQr(string bill, int index, bool quietZone = true)
     {
         var code = bill.Trim();
-        if (code.Length == 0 || !code.All(char.IsAsciiDigit) || index < 1)
+        if (!PrintableBill(code) || index < 1)
             throw new ArgumentException("QR shipping mark phải là số bill / số kiện", nameof(bill));
         return QrSvg($"{code}/{index}", quietZone);
     }
@@ -555,6 +568,11 @@ internal static class BillA4
         /* Mục 1 (người gửi) và mục 2 (người nhận, 05/11/2026): kẻ dòng chấm chấm dưới phần nội dung; chữ cùng 1 cỡ. */
         .lines .ln, .lines .split > span:first-child, .lines .split .ln-in { border-bottom-style: dotted; border-bottom-width: .8px; }
         .cnee .ln { border-bottom: .8px dotted #000; }
+        /* Dòng nước + postal code người gửi (10/12/2026): như dòng người nhận — chấm dưới ô nước và ô postal code, nhãn không kẻ
+           (trước khung dòng cũng kẻ → 2 đường). */
+        .lines .ln.split { border-bottom: 0; }
+        .lines .ln.split .lbl { margin-left: 4mm; }
+        .lines .ln.split .ln-in { flex: 0 0 16mm; }
         /* Ô nội dung như bill hệ thống cũ (người dùng đo 05/11/2026): Times New Roman 12px đậm, cao 13,6px + 2px trên dưới, lề 10px, chấm 0,8px. */
         .lines .ln, .row .val.ln, .row .split .ln { line-height: 13.6px; min-height: 17.6px; padding: 2px 10px; }
         .lines .split, .row .split { padding: 0; }
@@ -563,9 +581,15 @@ internal static class BillA4
         /* Dòng cuối mục người gửi của đơn hệ thống cũ (địa chỉ CS ghi ở cột Email): cho xuống tối đa 2 dòng như bill cũ. */
         .lines .ln.wrap { white-space: normal; text-overflow: clip; line-height: 13.6px; max-height: 32px; }
         /* Tên / người liên hệ / địa chỉ dài (người gửi, người nhận): xuống tối đa 2 dòng trong khung thay vì tràn hoặc mất chữ (11/11/2026). */
-        .lines > .ln:not(.split), .row .val.ln { white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
+        .lines > .ln:not(.split), .note-row > .ln, .row .val.ln { white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
           display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: 31.2px; }
+        .lines .ln.addr-sm { font-size: 10.5px; }
+        .lines > .ln.addr-3 { -webkit-line-clamp: 3; max-height: 44.8px; }
         .lines .split > span:first-child, .lines .split .ln-in { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* Chữ nhắc khách mới bên phải số điện thoại người gửi (liên 2). */
+        .note-row { display: flex; align-items: flex-end; border-bottom: .8px dotted #000; }
+        .lines .note-row > .ln { flex: 1; min-width: 0; border-bottom: 0; }
+        .new-cust { flex: none; margin: 1px 4px 1px 8px; padding: 0 8px; border: 1px solid #000; font-size: 12px; font-weight: 700; line-height: 13.6px; white-space: nowrap; }
         .cnee .split .lbl { border-bottom: 0; }
         .cnee, .cnee .lbl, .cnee .val, .cnee .val span, .cnee i, .cnee b { font-size: 12px; }
         .rows { padding: .5mm 3mm 0 0; }

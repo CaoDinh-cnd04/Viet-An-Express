@@ -81,9 +81,20 @@ internal static class VietAnOtp
     /// byte băm đổi thẳng ra chuỗi bằng UTF8.GetString (mất byte lỗi thành "�" — cố ý giữ nguyên để khớp dữ liệu đã lưu).
     /// Dòng cũ còn lưu chữ thô (vd "123456") thì so trực tiếp. Phân biệt hoa thường, không cắt khoảng trắng — như phần mềm cũ. So thời gian cố định.
     /// </summary>
+    /// .NET Framework (phần mềm cũ) và .NET mới đổi byte lỗi ra số ký tự "�" khác nhau (~3% mật khẩu, vd ketoan.3 — 12/12/2026)
+    /// → so MD5 sau khi gộp mỗi dãy "�" liền nhau thành 1 (thử 20.000 mật khẩu: khớp hết).
     public static bool PasswordMatches(string stored, string input) =>
         input.Length > 0
-        && (JwtTokenService.FixedTimeEquals(stored, LegacyMd5(input)) | JwtTokenService.FixedTimeEquals(stored, input));
+        && (JwtTokenService.FixedTimeEquals(CollapseReplacement(stored), CollapseReplacement(LegacyMd5(input)))
+            | JwtTokenService.FixedTimeEquals(stored, input));
+
+    private static string CollapseReplacement(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (var c in s)
+            if (c != '�' || sb.Length == 0 || sb[^1] != '�') sb.Append(c);
+        return sb.ToString();
+    }
 
     /// <summary>Port <c>PQT.API.Utility.Md5AddSecret</c> của phần mềm cũ.</summary>
     public static string LegacyMd5(string password) => Encoding.UTF8.GetString(MD5.HashData(Encoding.UTF8.GetBytes(password)));

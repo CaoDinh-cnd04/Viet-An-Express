@@ -17,6 +17,7 @@ export const landing: Record<string, string> = {
   'Công ty TNHH Dịch vụ Giao nhận Quốc tế Việt An': 'Viet An Express International Co., Ltd',
   'MST': 'Tax code',
   'Giấy phép bưu chính số': 'Postal licence No.',
+  'Đã thông báo Bộ Công Thương': 'Registered with the Ministry of Industry and Trade',
   'Hiệu lực từ': 'Effective from',
   // Thanh trên & chân trang
   'Điều hướng chính': 'Main navigation',

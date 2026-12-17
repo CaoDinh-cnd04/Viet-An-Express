@@ -4,7 +4,7 @@ namespace VietAnExpress.Shipments.OrderData;
 
 /// <summary>
 /// Tiền tệ invoice bắt buộc theo hub Chuyên tuyến (23/11/2026): Singapore (kể cả "Singapore (Tiết Kiệm)", "Sin (Đông Lạnh)") → SGD ·
-/// Úc ("AU_AuPost", "AU_Toll…", "Australia") → AUD · EU → EUR. Tên hub bỏ phần trong ngoặc, không phân biệt hoa thường.
+/// Úc ("AU_AuPost", "AU_Toll…", "Australia") → AUD · EU → EUR · UK → GBP (05/12/2026). Tên hub bỏ phần trong ngoặc, không phân biệt hoa thường.
 /// Hub có thể ở dạng "Chuyên tuyến - Singapore" (form) hoặc chỉ "Singapore" (cột HUB file Excel).
 /// Form tạo đơn ở web có cùng quy tắc (shared/config/domain.ts hubCurrency). Hàm thuần — có test.
 /// </summary>
@@ -16,7 +16,8 @@ internal static partial class HubCurrencyRule
     [
         (new Regex("^(singapore|sin)$"), "SGD"),
         (new Regex("^(au_|australia$)"), "AUD"),
-        (new Regex("^eu$"), "EUR")
+        (new Regex("^eu$"), "EUR"),
+        (new Regex("^uk$"), "GBP")
     ];
 
     /// <summary>Tiền tệ bắt buộc; null = không quy định (khách tự chọn).</summary>

@@ -60,6 +60,24 @@ export function findCountry(countries: readonly Country[], input: string | undef
   return same.length === 1 ? same[0] : undefined;
 }
 
+/**
+ * Sửa tên nước bị dính chữ đã gõ (10/12/2026): gõ "un" rồi chọn "United Arab Emirates" ở danh sách, bộ gõ tiếng Việt
+ * (Unikey / EVKey) gõ lại phần đang giữ → "United Arab Emiratesun", "Chinachin". Ô = tên 1 nước + đầu tên nước đó → trả tên nước;
+ * khớp được sẵn hoặc không phải dạng này → null. Hàm thuần — có test.
+ */
+export function repairCountryText(countries: readonly Country[], input: string | undefined): string | null {
+  const text = (input ?? '').trim();
+  if (!text || findCountry(countries, text)) return null;
+  const lower = text.toLowerCase();
+  const hits = countries.filter(c => {
+    const name = c.name.toLowerCase();
+    const rest = lower.slice(name.length).trim();
+    return lower.length > name.length && lower.startsWith(name) && rest !== '' && name.startsWith(rest);
+  });
+  if (hits.length === 0) return null;
+  return hits.reduce((a, b) => (b.name.length > a.name.length ? b : a)).name;
+}
+
 /** Mã bưu chính đủ điều kiện để tra: 3–12 ký tự chữ / số / khoảng trắng / gạch. Trả dạng chuẩn hoá (viết hoa). */
 export function normalizePostal(input: string | undefined): string | null {
   const value = (input ?? '').trim().toUpperCase();

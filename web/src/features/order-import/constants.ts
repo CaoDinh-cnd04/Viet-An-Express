@@ -2,7 +2,7 @@
 export const IMPORT_TEMPLATE_URL = '/templates/Mau_Excel_Tao_Don.xlsx';
 
 /** Khớp giới hạn backend (ImportOrdersCommand). */
-export const IMPORT_LIMITS = { maxRows: 100, maxMb: 5, maxProducts: 50, addressMax: 30, descriptionMax: 150, shipperAddressMax: 60 } as const;
+export const IMPORT_LIMITS = { maxRows: 100, maxMb: 5, maxProducts: 50, addressMax: 30, descriptionMax: 150, shipperAddressMax: 500 } as const;
 
 export interface GuideColumn {
   name: string;

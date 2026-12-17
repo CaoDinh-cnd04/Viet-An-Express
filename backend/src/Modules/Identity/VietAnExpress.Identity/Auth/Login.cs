@@ -31,18 +31,21 @@ internal sealed class LoginHandler(IdentityDbContext db, SessionService sessions
     {
         var candidates = await db.Logins.AsNoTracking()
             .Where(l => l.UserName == userName && l.Password != null && l.Password != "")
+            .OrderBy(l => l.CustomerId)
             .ToListAsync(ct);
 
-        var login = candidates.FirstOrDefault(l => JwtTokenService.FixedTimeEquals(l.Password!, cmd.Password));
+        var login = candidates.FirstOrDefault(l => l.PasswordMatches(cmd.Password));
         if (login is not null)
         {
             var session = await sessions.StartAsync(login, cmd.Remember, ct);
             return session is null ? AuthErrors.InvalidCredentials : session;
         }
 
-        // Bảng người liên hệ của hệ thống cũ không khóa trùng tên đăng nhập → thử mọi dòng cùng tên.
+        // Bảng người liên hệ của hệ thống cũ không khóa trùng tên đăng nhập → thử mọi dòng cùng tên. Trùng cả mật khẩu (hệ thống cũ bấm lưu
+        // 2–3 lần, vd 2022) → luôn vào dòng ID nhỏ nhất (08/12/2026): trước không sắp xếp, lần đăng nhập sau có thể vào ID khác → mất đơn của mình.
         var staffCandidates = await db.StaffAccounts.AsNoTracking()
             .Where(s => s.UserName == userName && s.Password != null && s.Password != "")
+            .OrderBy(s => s.Id)
             .ToListAsync(ct);
         var staff = staffCandidates.FirstOrDefault(s => StaffPasswordHasher.Matches(s.Password, cmd.Password));
         if (staff is null) return AuthErrors.InvalidCredentials;

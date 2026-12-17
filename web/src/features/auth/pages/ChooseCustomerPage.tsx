@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
+import { formatIsoDateTime } from '@/shared/lib/format';
 import { Button, Card, DataTable, Notice, StatusPill, TextField, type Column } from '@/shared/ui';
 import { useActAsCustomer, useActableCustomers, useCreateNewCustomer, useSession } from '../api';
 import { AssignManagerDialog } from '../components/AssignManagerDialog';
@@ -34,6 +35,7 @@ export default function ChooseCustomerPage() {
   const user = session.data?.status === 'authenticated' ? session.data.user : null;
   const current = user?.customerCode ?? '';
   const canAssign = user?.canAssignManager === true;
+  const pausedUntil = user?.newCustomerPausedUntil;
   const next = safeNextPath(params.get('next'));
   // Khách đang làm lên đầu danh sách.
   const rows = useMemo(() => [...(list.data ?? [])].sort((a, b) => Number(b.code === current) - Number(a.code === current)), [list.data, current]);
@@ -48,8 +50,16 @@ export default function ChooseCustomerPage() {
       key: 'code',
       header: 'Mã khách',
       width: 150,
-      // Khách mới chưa có mã (CustomerCode NULL — CS đặt ở CMS): hiện nhãn "Khách mới" thay cho số CustomerID.
-      render: c => (c.isNew ? <StatusPill tone="warning">{t('Khách mới')}</StatusPill> : <strong className={styles.clip}>{c.code}</strong>)
+      // Khách mới (CS chưa lưu hồ sơ ở CMS): hiện nhãn "Khách mới" thay cho số CustomerID.
+      // CS đã Update mà còn thiếu ô bắt buộc (needsInfo, như liên 2 bill): mã khách kèm nhãn.
+      render: c =>
+        c.isNew ? (
+          <StatusPill tone="warning">{t('Khách mới')}</StatusPill>
+        ) : c.needsInfo ? (
+          <span className={styles.clip}><strong>{c.code}</strong> <StatusPill tone="warning">{t('Khách mới')}</StatusPill></span>
+        ) : (
+          <strong className={styles.clip}>{c.code}</strong>
+        )
     },
     {
       key: 'name',
@@ -93,7 +103,7 @@ export default function ChooseCustomerPage() {
         actions={
           <span className={styles.act}>
             {current && <BackToAdminButton />}
-            <Button size="sm" variant="primary" disabled={busy} onClick={startNew} title={t('Khách lần đầu gửi, chưa có hồ sơ — mở trang đánh bill với người gửi trống')}>
+            <Button size="sm" variant="primary" disabled={busy || !!pausedUntil} onClick={startNew} title={t('Khách lần đầu gửi, chưa có hồ sơ — mở trang đánh bill với người gửi trống')}>
               {/* Sale (không phải quản trị / CS) thấy "Tạo bill mới" — cùng chức năng (26/11/2026) */}
               {t(canAssign ? 'Tạo bill khách mới' : 'Tạo bill mới')}
             </Button>
@@ -101,6 +111,9 @@ export default function ChooseCustomerPage() {
         }
         flush
       >
+        {pausedUntil && (
+          <div className={styles.search}><Notice tone="warning">{t('Sale tạm dừng tạo khách mới, mở lại lúc {date}. Cần gấp thì nhờ CS tạo giúp.', { date: formatIsoDateTime(pausedUntil) })}</Notice></div>
+        )}
         <div className={styles.search}>
           <TextField label="Tìm khách" placeholder="Mã khách, tên công ty, số điện thoại, tên đăng nhập" value={query} onChange={e => setQuery(e.target.value)} autoFocus />
         </div>

@@ -43,7 +43,10 @@ export function HsLookupDialog({ open, onClose, initialQuery = '', initialCountr
     if (initialCountry) setCountry(initialCountry);
   }, [open, initialQuery, initialCountry]);
   const pick = (hs: string) => { onPick?.(hs); onClose(); };
-  const lookup = useHsLookup(country, query, mode);
+  // Quốc tế chỉ có danh mục mã (không có mặt hàng đã xác minh) → luôn tra danh mục, ẩn 2 tab
+  const international = country === 'ALL';
+  const activeMode: Mode = international ? 'catalog' : mode;
+  const lookup = useHsLookup(country, query, activeMode);
   const fallback = lookup.isError && isNotImplemented(lookup.error);
 
   // Dữ liệu tạm khi chưa có endpoint: HS6 từ dữ liệu sẵn có của khách
@@ -72,18 +75,22 @@ export function HsLookupDialog({ open, onClose, initialQuery = '', initialCountr
       <div className={styles.wrap}>
         <div className={styles.intro}>
           <h3>{t('Tra mã HS theo nước nhập khẩu')}</h3>
-          <p>{t('Mã 10 số cho Hoa Kỳ (HTSUS), Anh (UK Tariff) và 8/10 số cho Úc (ABF), kèm vị trí dòng mã trong biểu thuế. Gõ tên hàng tiếng Anh (có thể không dấu) hoặc vài số đầu của mã.')}</p>
+          <p>{t('Mã 10 số cho Hoa Kỳ (HTSUS), Anh (UK Tariff) và 8/10 số cho Úc (ABF), kèm vị trí dòng mã trong biểu thuế. Nước khác: mã HS 6 số quốc tế. Gõ tên hàng tiếng Anh (có thể không dấu) hoặc vài số đầu của mã.')}</p>
         </div>
 
-        <div className={styles.modes} role="tablist">
-          {(['verified', 'catalog'] as const).map(m => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} className={cx(styles.mode, mode === m && styles.modeOn)} onClick={() => setMode(m)}>
-              {t(m === 'verified' ? 'Mặt hàng đã xác minh' : 'Tra danh mục mã')}
-            </button>
-          ))}
-        </div>
+        {!international && (
+          <div className={styles.modes} role="tablist">
+            {(['verified', 'catalog'] as const).map(m => (
+              <button key={m} type="button" role="tab" aria-selected={mode === m} className={cx(styles.mode, mode === m && styles.modeOn)} onClick={() => setMode(m)}>
+                {t(m === 'verified' ? 'Mặt hàng đã xác minh' : 'Tra danh mục mã')}
+              </button>
+            ))}
+          </div>
+        )}
 
-        <form className={styles.form} onSubmit={e => { e.preventDefault(); search(); }}>
+        {/* Không dùng <form>: hộp nằm trong form tạo đơn (Modal không dùng portal), form lồng nhau làm trình duyệt gửi form
+            và tải lại cả trang, mất dữ liệu đang nhập (03/12/2026) — Enter / nút Tra cứu gọi tìm trực tiếp */}
+        <div className={styles.form} role="search">
           <label className={styles.field}>
             <span>{t('Nước nhập khẩu')}</span>
             <select value={country} onChange={e => setCountry(e.target.value as HsCountry)}>
@@ -91,13 +98,13 @@ export function HsLookupDialog({ open, onClose, initialQuery = '', initialCountr
             </select>
           </label>
           <label className={cx(styles.field, styles.grow)}>
-            <span>{t(mode === 'verified' ? 'Tên hàng (tiếng Việt/Anh) hoặc mã số' : 'Mã số hoặc mô tả trong biểu thuế')}</span>
-            <input autoFocus value={input} onChange={e => setInput(e.target.value)} placeholder={t('VD: dried mango, t-shirt, 0804, 6109.10')} />
+            <span>{t(activeMode === 'verified' ? 'Tên hàng (tiếng Việt/Anh) hoặc mã số' : 'Mã số hoặc mô tả trong biểu thuế')}</span>
+            <input autoFocus value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (input.trim().length >= 2) search(); } }} placeholder={t('VD: dried mango, t-shirt, 0804, 6109.10')} />
           </label>
-          <Button type="submit" variant="primary" disabled={input.trim().length < 2}>
+          <Button variant="primary" onClick={search} disabled={input.trim().length < 2}>
             {t('Tra cứu')}
           </Button>
-        </form>
+        </div>
 
         <div className={styles.notice}>
           <p><b>{t('Lưu ý:')}</b> {t('Mã HS dưới đây lấy từ biểu thuế của nước nhập khẩu, chỉ để tham khảo. Cùng một tên hàng nhưng khác chất liệu, công dụng hay cách đóng gói có thể ra mã khác. Bạn cần tự đối chiếu với hàng thực tế và chịu trách nhiệm về mã khai trên tờ khai. Chưa chắc chắn, hãy hỏi nhân viên trước khi khai.')}</p>
@@ -112,7 +119,7 @@ export function HsLookupDialog({ open, onClose, initialQuery = '', initialCountr
           {lookup.isFetching && <p className={styles.muted}>{t('Đang tra cứu…')}</p>}
           {lookup.isError && !fallback && <p className={styles.muted}>{t('Không tra cứu được, vui lòng thử lại.')}</p>}
           {query && !lookup.isFetching && (fallback || lookup.isSuccess) && !items.length && (
-            mode === 'verified' && !fallback ? (
+            activeMode === 'verified' && !fallback ? (
               <p className={styles.muted}>
                 {t('Chưa có mặt hàng đã xác minh phù hợp.')}{' '}
                 <button type="button" className={styles.linkButton} onClick={() => setMode('catalog')}>{t('Tra trong toàn bộ biểu thuế')}</button>

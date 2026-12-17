@@ -8,6 +8,10 @@ public static class ShipmentsPermissions
     public const string IssueBill = "shipments.issue-bill";
     /// <summary>Nhân viên Việt An: xem đơn của mọi khách mình phụ trách (TCustomer.Staff_ID; vai trò Administrator = mọi khách) — có cả khi chưa chọn khách.</summary>
     public const string ManagedOrders = "vietan.orders";
+    /// <summary>Tải POD lên hành trình (09/12/2026) — chỉ nhân viên Việt An vai trò CS / Administrator (SessionService cấp theo CanAssignManager).</summary>
+    public const string Pod = "vietan.pod";
+    /// <summary>Bật Open API cho khách, cấp / thu hồi khóa (17/12/2026) — chỉ nhân viên Việt An vai trò CS / Administrator (SessionService cấp theo CanAssignManager).</summary>
+    public const string OpenApi = "vietan.open-api";
 }
 
 /// <summary>Cổng gọi đồng bộ vào module Shipments cho module khác (vận đơn ở dbo.MaVanDon).</summary>

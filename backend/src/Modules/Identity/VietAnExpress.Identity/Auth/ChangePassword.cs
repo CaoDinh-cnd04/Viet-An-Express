@@ -10,7 +10,7 @@ namespace VietAnExpress.Identity.Auth;
 // ---------- Đổi mật khẩu ----------
 
 /// <summary>
-/// Ghi mật khẩu mới vào dbo.TCustomer.Login_Password (dạng chữ thường như hệ thống cũ — 2 hệ thống dùng chung);
+/// Ghi mật khẩu mới vào dbo.TCustomer.Login_Password (BCrypt — xem <see cref="CustomerLogin"/>);
 /// tài khoản con không được tự đổi (admin đặt lại).
 /// Mọi phiên cũ hết hiệu lực; thiết bị đang dùng nhận phiên mới ngay, giữ kiểu phiên (ghi nhớ hay không) theo refresh token hiện tại.
 /// </summary>
@@ -29,7 +29,7 @@ internal sealed class ChangePasswordHandler(IdentityDbContext db, ITokenService 
 
         var login = await db.Logins.FirstOrDefaultAsync(l => l.CustomerId == customerId, ct);
         if (login is null || !login.HasPassword) return AuthErrors.SessionExpired;
-        if (!JwtTokenService.FixedTimeEquals(login.Password!, cmd.CurrentPassword)) return AuthErrors.WrongCurrentPassword;
+        if (!login.PasswordMatches(cmd.CurrentPassword)) return AuthErrors.WrongCurrentPassword;
 
         login.ChangePassword(cmd.NewPassword);
         await db.SaveChangesAsync(ct);

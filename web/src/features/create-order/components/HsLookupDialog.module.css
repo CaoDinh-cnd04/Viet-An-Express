@@ -84,7 +84,8 @@
   box-shadow: var(--focus-ring);
 }
 
-.form button[type='submit'] {
+/* Nút Tra cứu cao bằng ô nhập (03/12/2026 bỏ <form> nên nút là type="button") */
+.form > button {
   height: 42px;
   padding: 0 20px;
 }

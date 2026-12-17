@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- Module Identity: mọi class để internal, chỉ IdentityModule (đăng ký DI) là public. -->
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\VietAnExpress.SharedKernel\VietAnExpress.SharedKernel.csproj" />
@@ -7,11 +7,11 @@
     <ProjectReference Include="..\..\Shipments\VietAnExpress.Shipments.Contracts\VietAnExpress.Shipments.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
   </ItemGroup>
   <ItemGroup>
     <!-- Logo nhúng trong email OTP (Shared/OtpEmail.cs) -->
-    <EmbeddedResource Include="Shared\Assets\email-logo.png" LogicalName="email-logo.png" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="VietAnExpress.Identity.Tests" />

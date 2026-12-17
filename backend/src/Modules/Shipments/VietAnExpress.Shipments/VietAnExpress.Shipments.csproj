@@ -9,11 +9,14 @@
 
   <ItemGroup>
     <PackageReference Include="ClosedXML" />
+    <PackageReference Include="PdfPig" />
     <PackageReference Include="QRCoder" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Printing/Assets/header.webp" LogicalName="VietAnExpress.Shipments.header.webp" />
     <EmbeddedResource Include="Shared/eu-countries.json" LogicalName="VietAnExpress.Shipments.eu-countries.json" />
+    <!-- Mã bưu chính AU Post phục vụ: dùng chung 1 file với form tạo đơn của web (Open API kiểm tra POSTCODE_NOT_SERVED). -->
+    <EmbeddedResource Include="../../../../../web/src/shared/config/au-post-postcodes.json" LogicalName="VietAnExpress.Shipments.au-post-postcodes.json" Link="OpenApi/au-post-postcodes.json" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="VietAnExpress.Shipments.Tests" />

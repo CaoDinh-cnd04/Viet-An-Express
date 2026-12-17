@@ -16,16 +16,19 @@ export const CHOOSE_CUSTOMER_PATH = '/chon-khach';
 export const MANAGED_ORDERS_PATH = '/orders/managed';
 
 /** Các trang nhân viên Việt An vào được khi chưa chọn khách. */
-const NO_CUSTOMER_PATHS = new Set([CHOOSE_CUSTOMER_PATH, '/troubles', MANAGED_ORDERS_PATH]);
+const NO_CUSTOMER_PATHS = new Set([CHOOSE_CUSTOMER_PATH, '/troubles', MANAGED_ORDERS_PATH, '/pod']);
 
 /** Nhân viên Việt An (dbo.USERS) đang đăng nhập portal để làm thay khách. */
 export function isVietAnAgent(user: SessionUser | null | undefined): boolean {
   return user?.accountType === 'vietan';
 }
 
-/** Nhân viên Việt An chưa chọn khách mà mở trang của khách → phải chọn khách trước. Hàm thuần — có test. */
+/**
+ * Nhân viên Việt An chưa chọn khách mà mở trang của khách → phải chọn khách trước. Khách mới chưa lưu (08/12/2026) chưa có mã khách
+ * nhưng đang làm thay — không bắt chọn. Hàm thuần — có test.
+ */
 export function needsCustomer(user: SessionUser | null | undefined, pathname: string): boolean {
-  return isVietAnAgent(user) && !user?.customerCode && !NO_CUSTOMER_PATHS.has(pathname);
+  return isVietAnAgent(user) && !user?.customerCode && !user?.pendingNewCustomer && !NO_CUSTOMER_PATHS.has(pathname);
 }
 
 /** Các trang ngoài (không cần đăng nhập) — không dùng làm đích quay lại. */

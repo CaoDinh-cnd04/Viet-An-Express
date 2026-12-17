@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Việt An Express Open API — Tài liệu tích hợp tạo vận đơn</title>
+<style>
+:root{--brand:#0b4d39;--brand-soft:#dcefe8;--brand-softer:#eef7f3;--text:#1f2a26;--muted:#5b6b65;--line:#dde3e0;--bg:#fff;--code-bg:#f5f7f6}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;font:15px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--text);background:var(--bg)}
+.top{position:sticky;top:0;z-index:2;height:48px;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--line);background:#fff}
+.top b{color:var(--brand)}
+.top span{color:var(--muted);font-size:13px}
+.wrap{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav{position:sticky;top:48px;height:calc(100vh - 48px);overflow:auto;border-right:1px solid var(--line);padding:12px 0;font-size:14px}
+nav input{display:block;width:calc(100% - 24px);margin:0 12px 8px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;font:inherit}
+nav a{display:block;padding:4px 16px;color:var(--text);text-decoration:none;border-left:3px solid transparent}
+nav a.l3{padding-left:30px;color:var(--muted);font-size:13px}
+nav a:hover{background:var(--brand-softer)}
+nav a.on{border-left-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
+main{padding:24px 40px 80px;max-width:1080px}
+h1{font-size:26px;margin:0 0 16px;color:var(--brand)}
+h2{font-size:21px;margin:40px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--brand)}
+h3{font-size:17px;margin:28px 0 8px}
+h4{font-size:15px;margin:20px 0 6px;color:var(--muted)}
+hr{display:none}
+a{color:var(--brand)}
+code{font:13px/1.5 Consolas,"Cascadia Mono",monospace;background:var(--code-bg);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.table{overflow-x:auto;margin:8px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--brand-softer);font-weight:600;white-space:nowrap}
+td:first-child code{white-space:nowrap}
+.code{border:1px solid var(--line);border-radius:4px;margin:8px 0 16px;background:var(--code-bg)}
+.code-bar{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.copy{font:inherit;font-size:12px;padding:2px 10px;min-height:24px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--text);cursor:pointer}
+.copy:hover{border-color:var(--brand);color:var(--brand)}
+.copy:focus-visible,nav a:focus-visible,nav input:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+pre{margin:0;padding:10px 12px;overflow-x:auto}
+pre code{background:none;border:0;padding:0}
+.note{border-left:3px solid var(--brand);background:var(--brand-softer);padding:8px 12px;margin:8px 0 16px}
+.er{border:1px solid var(--line);border-radius:4px;padding:8px;margin:8px 0 16px;overflow-x:auto}.er svg{display:block;min-width:900px;width:100%;height:auto;font-family:Consolas,"Cascadia Mono",monospace}.er .box{fill:#fff;stroke:#b9c7c1}.er .head{fill:var(--brand)}.er .tname{fill:#fff;font:600 13px "Segoe UI",system-ui,sans-serif}.er .col{font-size:12px;fill:var(--text)}.er .pk{font-size:12px;fill:var(--brand);font-weight:700}.er .type{font-size:11.5px;fill:var(--muted)}.er .key{font-size:10.5px;fill:var(--brand);font-weight:700}.er .ext{fill:#fbf7ea;stroke:#c9b26a;stroke-dasharray:5 3}.er .ext-t{fill:#6b5414}.er .rel{fill:none;stroke:var(--brand);stroke-width:1.5}.er .rel-x{fill:none;stroke:#8a6d1f;stroke-width:1.3;stroke-dasharray:5 3}.er .lbl{font:11px "Segoe UI",system-ui,sans-serif;fill:var(--muted)}.er-legend{font-size:13px;color:var(--muted);margin:6px 4px 0}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);max-height:40vh}main{padding:16px}}
+@media print{.top,nav{display:none}.wrap{display:block}main{max-width:none;padding:0}.copy{display:none}h2{break-before:page}}
+</style>
+</head>
+<body>
+<header class="top"><b>Việt An Express</b><span>Open API v1 — tài liệu tích hợp</span></header>
+<div class="wrap">
+<nav aria-label="Mục lục"><input type="search" placeholder="Lọc mục lục…" aria-label="Lọc mục lục">
+<a class="l2" href="#1-giới-thiệu">1. Giới thiệu</a>
+<a class="l3" href="#11-thuật-ngữ">1.1 Thuật ngữ</a>
+<a class="l2" href="#2-quy-trình-kết-nối">2. Quy trình kết nối</a>
+<a class="l2" href="#3-môi-trường">3. Môi trường</a>
+<a class="l2" href="#4-xác-thực-và-chữ-ký">4. Xác thực và chữ ký</a>
+<a class="l3" href="#41-cách-tính-chữ-ký">4.1 Cách tính chữ ký</a>
+<a class="l3" href="#42-ví-dụ">4.2 Ví dụ</a>
+<a class="l3" href="#43-mã-mẫu">4.3 Mã mẫu</a>
+<a class="l2" href="#5-quy-ước-chung">5. Quy ước chung</a>
+<a class="l3" href="#51-cấu-trúc-response">5.1 Cấu trúc response</a>
+<a class="l3" href="#52-kiểu-dữ-liệu">5.2 Kiểu dữ liệu</a>
+<a class="l3" href="#53-giới-hạn-tần-suất">5.3 Giới hạn tần suất</a>
+<a class="l3" href="#54-chống-tạo-trùng">5.4 Chống tạo trùng</a>
+<a class="l2" href="#6-danh-sách-api">6. Danh sách API</a>
+<a class="l3" href="#61-kiểm-tra-kết-nối">6.1 Kiểm tra kết nối</a>
+<a class="l3" href="#62-danh-mục-dịch-vụ">6.2 Danh mục dịch vụ</a>
+<a class="l3" href="#63-danh-mục-quốc-gia">6.3 Danh mục quốc gia</a>
+<a class="l3" href="#64-tra-mã-bưu-chính">6.4 Tra mã bưu chính</a>
+<a class="l3" href="#65-tạo-vận-đơn">6.5 Tạo vận đơn</a>
+<a class="l3" href="#66-tạo-nhiều-vận-đơn">6.6 Tạo nhiều vận đơn</a>
+<a class="l3" href="#67-xem-vận-đơn">6.7 Xem vận đơn</a>
+<a class="l3" href="#68-lấy-nhãn-và-chứng-từ-in">6.8 Lấy nhãn và chứng từ in</a>
+<a class="l3" href="#69-tra-hành-trình">6.9 Tra hành trình</a>
+<a class="l3" href="#610-hủy-vận-đơn">6.10 Hủy vận đơn</a>
+<a class="l3" href="#611-giả-lập-hành-trình-chỉ-khóa-thử">6.11 Giả lập hành trình (chỉ khóa thử)</a>
+<a class="l2" href="#7-mã-lỗi">7. Mã lỗi</a>
+<a class="l2" href="#8-phụ-lục">8. Phụ lục</a>
+<a class="l3" href="#81-hình-thức-xuất-khẩu-invoiceexporttype">8.1 Hình thức xuất khẩu (invoice.exportType)</a>
+<a class="l3" href="#82-loại-kiện-packagespackagetype">8.2 Loại kiện (packages[].packageType)</a>
+<a class="l3" href="#83-đơn-vị-tính-invoiceitemsunit">8.3 Đơn vị tính (invoice.items[].unit)</a>
+<a class="l3" href="#84-quy-tắc-cân-tính-cước">8.4 Quy tắc cân tính cước</a>
+<a class="l3" href="#85-trạng-thái-vận-chuyển-trackingstatus">8.5 Trạng thái vận chuyển (trackingStatus)</a>
+<a class="l3" href="#86-hub-mỗi-kiện-1-bill">8.6 Hub mỗi kiện 1 bill</a>
+<a class="l3" href="#87-danh-sách-kiểm-thử-trước-khi-chạy-thật">8.7 Danh sách kiểm thử trước khi chạy thật</a>
+<a class="l2" href="#9-câu-hỏi-thường-gặp">9. Câu hỏi thường gặp</a>
+<a class="l2" href="#10-lịch-sử-thay-đổi">10. Lịch sử thay đổi</a>
+</nav>
+<main>
+<h1>Việt An Express Open API — Tài liệu tích hợp tạo vận đơn</h1>
+<div class="table"><table><thead><tr><th>Mục</th><th>Giá trị</th></tr></thead><tbody><tr><td>Phiên bản tài liệu</td><td>1.0 (dự thảo) — 17/12/2026</td></tr><tr><td>Phiên bản API</td><td><code>v1</code></td></tr><tr><td>Đối tượng</td><td>Lập trình viên của khách hàng / đối tác kết nối hệ thống (website, ERP, phần mềm kho) để tạo vận đơn quốc tế tại Việt An Express</td></tr><tr><td>Liên hệ kỹ thuật</td><td>Bộ phận CS Việt An Express — support@vietanexpress.com</td></tr></tbody></table></div>
+<hr>
+<hr>
+<h2 id="1-giới-thiệu">1. Giới thiệu</h2>
+<p>Open API cho phép hệ thống của khách hàng:</p>
+<ul><li>lấy danh mục dịch vụ (hãng → hub), quốc gia, kiểm tra mã bưu chính;</li><li>tạo vận đơn (từng đơn hoặc tối đa 100 đơn / lần) và nhận số bill Việt An ngay;</li><li>lấy nhãn / chứng từ in: vận đơn A4, nhãn A6 dán kiện, invoice, công văn cam kết;</li><li>tra hành trình;</li><li>hủy vận đơn.</li></ul>
+<p>Mọi request và response dùng <strong>JSON, mã hóa UTF-8</strong>, qua <strong>HTTPS</strong>.</p>
+<h3 id="11-thuật-ngữ">1.1 Thuật ngữ</h3>
+<div class="table"><table><thead><tr><th>Thuật ngữ</th><th>Nghĩa</th></tr></thead><tbody><tr><td><code>apiAccount</code></td><td>Mã tài khoản API Việt An cấp cho khách (ví dụ <code>VA201008</code>)</td></tr><tr><td><code>secret</code></td><td>Khóa bí mật dùng để ký request. Chỉ hiện <strong>một lần</strong> khi cấp — khách tự lưu, không gửi kèm request</td></tr><tr><td>Bill / <code>billCode</code></td><td>Số vận đơn Việt An (7 chữ số, ví dụ <code>6156980</code>) — in trên nhãn, dùng để tra hành trình</td></tr><tr><td><code>reference</code></td><td>Mã đơn của khách (mã đơn hàng, PO…). Duy nhất trong tài khoản — dùng để chống tạo trùng</td></tr><tr><td>Hãng (<code>carrier</code>) / Hub (<code>hub</code>)</td><td>Dịch vụ vận chuyển: hãng (ví dụ <code>DHL</code>, <code>Chuyên tuyến</code>) và tuyến / hub của hãng đó (ví dụ <code>Singapore</code>)</td></tr><tr><td>Cân tính cước</td><td><code>max(cân thực, cân quy đổi)</code> — xem <a href="#84-quy-tắc-cân-tính-cước">Phụ lục 8.4</a></td></tr></tbody></table></div>
+<hr>
+<h2 id="2-quy-trình-kết-nối">2. Quy trình kết nối</h2>
+<div class="table"><table><thead><tr><th>Bước</th><th>Việc</th><th>Ai làm</th></tr></thead><tbody><tr><td>1</td><td>Ký thỏa thuận sử dụng Open API (kèm Điều khoản dịch vụ Việt An Express đang áp dụng)</td><td>Khách + Việt An</td></tr><tr><td>2</td><td>Cấp <strong>khóa thử</strong> (<code>apiAccount</code> dạng <code>VA201008-TEST</code> + <code>secret</code>)</td><td>Việt An</td></tr><tr><td>3</td><td>Tích hợp bằng khóa thử, chạy đủ các trường hợp ở <a href="#87-danh-sách-kiểm-thử-trước-khi-chạy-thật">Phụ lục 8.7</a></td><td>Khách</td></tr><tr><td>4</td><td>Nghiệm thu: gửi danh sách số bill thử (<code>T…</code>) cho CS kiểm tra</td><td>Khách + Việt An</td></tr><tr><td>5</td><td>Cấp <strong>khóa thật</strong> (<code>VA201008</code> + <code>secret</code> khác); khách đổi khóa, giữ nguyên URL</td><td>Việt An</td></tr></tbody></table></div>
+<p>Danh sách IP được phép (không bắt buộc): khách tự khai IP máy chủ sẽ gọi API ở trang <strong>Tài khoản → Kết nối API</strong> trên portal Việt An. Có khai thì Việt An chỉ nhận request từ các IP đó; để trống = nhận mọi IP.</p>
+<p>Khóa bị lộ: báo CS ngay để thu hồi và cấp khóa mới. Khóa cũ hết hiệu lực ngay khi thu hồi.</p>
+<hr>
+<h2 id="3-môi-trường">3. Môi trường</h2>
+<p>Một URL duy nhất: <code>https://api.vietanexpress.com.vn/open/v1</code>. <strong>Khóa quyết định môi trường:</strong></p>
+<div class="table"><table><thead><tr><th>Khóa</th><th><code>apiAccount</code></th><th>Đơn tạo ra</th></tr></thead><tbody><tr><td>Khóa thử (sandbox)</td><td><code>VA201008-TEST</code></td><td>Đơn thử: số bill bắt đầu bằng <code>T</code> (<code>T0000001</code>; hub mỗi kiện 1 bill: <code>T0000001-1</code>, <code>T0000001-2</code>…), mã yêu cầu hủy <code>TEST-…</code>, nhãn in chữ "TEST", <strong>không có giá trị vận chuyển</strong>, không vào kho, không hiện trên portal. Tự xóa sau 30 ngày</td></tr><tr><td>Khóa thật</td><td><code>VA201008</code></td><td>Đơn thật — tạo xong là đơn đi được</td></tr></tbody></table></div>
+<p>Hai khóa có <code>secret</code> khác nhau. Mọi API (danh mục, kiểm tra dữ liệu, chống trùng, lỗi) chạy giống hệt nhau ở 2 khóa; <code>reference</code> của đơn thử không chiếm <code>reference</code> đơn thật. Riêng khóa thử dùng thêm được <a href="#611-giả-lập-hành-trình-chỉ-khóa-thử">6.11</a> để giả lập hành trình.</p>
+<hr>
+<h2 id="4-xác-thực-và-chữ-ký">4. Xác thực và chữ ký</h2>
+<p>Mọi request (kể cả <code>GET</code>) gửi 4 header sau:</p>
+<div class="table"><table><thead><tr><th>Header</th><th>Bắt buộc</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>X-VA-Account</code></td><td>có</td><td><code>apiAccount</code></td></tr><tr><td><code>X-VA-Timestamp</code></td><td>có</td><td>Thời điểm gửi, Unix time <strong>mili giây</strong> (ví dụ <code>1797483600000</code>). Lệch giờ máy chủ Việt An quá <strong>5 phút</strong> → từ chối</td></tr><tr><td><code>X-VA-Nonce</code></td><td>có</td><td>Chuỗi ngẫu nhiên 16–64 ký tự (khuyến nghị UUID), <strong>không dùng lại</strong> trong 10 phút</td></tr><tr><td><code>X-VA-Signature</code></td><td>có</td><td>Chữ ký, cách tính dưới đây</td></tr><tr><td><code>Content-Type</code></td><td>khi có body</td><td><code>application/json; charset=utf-8</code></td></tr></tbody></table></div>
+<h3 id="41-cách-tính-chữ-ký">4.1 Cách tính chữ ký</h3>
+<ol><li>Ghép chuỗi cần ký, các phần nối bằng ký tự xuống dòng <code>\n</code> (LF):</li></ol>
+<p>   ``<code>    {X-VA-Timestamp}\n{X-VA-Nonce}\n{METHOD}\n{PATH}\n{BODY}    </code>``</p>
+<ul><li>Tính <code>HMAC-SHA256(secret, chuỗi cần ký)</code>, mã hóa <strong>hex chữ thường</strong> (64 ký tự).</li></ul>
+<div class="note">Lưu ý: ký đúng chuỗi body sẽ gửi đi. Không ký một object rồi serialize lại lần nữa khi gửi — thứ tự khóa / khoảng trắng khác nhau sẽ ra chữ ký khác.</div>
+<h3 id="42-ví-dụ">4.2 Ví dụ</h3>
+<div class="code"><div class="code-bar"><span>text</span><button type="button" class="copy">Chép</button></div><pre><code>secret          = test_secret_123
+X-VA-Timestamp  = 1797483600000
+X-VA-Nonce      = 3f1c2a9e-8b7d-4c6e-9a1f-2b3c4d5e6f70
+METHOD          = POST
+PATH            = /open/v1/ping
+BODY            = {"hello":"world"}</code></pre></div>
+<p>Chuỗi cần ký:</p>
+<div class="code"><div class="code-bar"><span>text</span><button type="button" class="copy">Chép</button></div><pre><code>1797483600000
+3f1c2a9e-8b7d-4c6e-9a1f-2b3c4d5e6f70
+POST
+/open/v1/ping
+{"hello":"world"}</code></pre></div>
+<p>Dùng <code>POST /ping</code> để kiểm tra chữ ký trước khi gọi API khác — sai chữ ký, API trả <code>SIGNATURE_INVALID</code> kèm <code>stringToSign</code> máy chủ đã dựng (chỉ với khóa thử) để đối chiếu.</p>
+<h3 id="43-mã-mẫu">4.3 Mã mẫu</h3>
+<p><strong>Node.js</strong></p>
+<div class="code"><div class="code-bar"><span>js</span><button type="button" class="copy">Chép</button></div><pre><code>const crypto = require('crypto');
+
+async function callVietAn(method, path, payload) {
+  const account = process.env.VA_ACCOUNT;
+  const secret = process.env.VA_SECRET;
+  const timestamp = Date.now().toString();
+  const nonce = crypto.randomUUID();
+  const body = payload === undefined ? '' : JSON.stringify(payload);
+  const toSign = [timestamp, nonce, method, path, body].join('\n');
+  const signature = crypto.createHmac('sha256', secret).update(toSign, 'utf8').digest('hex');
+
+  const res = await fetch('https://api.vietanexpress.com.vn' + path, {
+    method,
+    headers: {
+      'X-VA-Account': account,
+      'X-VA-Timestamp': timestamp,
+      'X-VA-Nonce': nonce,
+      'X-VA-Signature': signature,
+      ...(body ? { 'Content-Type': 'application/json; charset=utf-8' } : {})
+    },
+    body: body || undefined
+  });
+  return res.json();
+}
+
+// callVietAn('GET', '/open/v1/services?countryCode=US');</code></pre></div>
+<p><strong>PHP</strong></p>
+<div class="code"><div class="code-bar"><span>php</span><button type="button" class="copy">Chép</button></div><pre><code>function callVietAn(string $method, string $path, ?array $payload = null): array {
+    $account   = getenv('VA_ACCOUNT');
+    $secret    = getenv('VA_SECRET');
+    $timestamp = (string) round(microtime(true) * 1000);
+    $nonce     = bin2hex(random_bytes(16));
+    $body      = $payload === null ? '' : json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $toSign    = implode("\n", [$timestamp, $nonce, $method, $path, $body]);
+    $signature = hash_hmac('sha256', $toSign, $secret);
+
+    $headers = [
+        "X-VA-Account: $account",
+        "X-VA-Timestamp: $timestamp",
+        "X-VA-Nonce: $nonce",
+        "X-VA-Signature: $signature",
+    ];
+    if ($body !== '') $headers[] = 'Content-Type: application/json; charset=utf-8';
+
+    $ch = curl_init('https://api.vietanexpress.com.vn' . $path);
+    curl_setopt_array($ch, [
+        CURLOPT_CUSTOMREQUEST  =&gt; $method,
+        CURLOPT_HTTPHEADER     =&gt; $headers,
+        CURLOPT_POSTFIELDS     =&gt; $body !== '' ? $body : null,
+        CURLOPT_RETURNTRANSFER =&gt; true,
+    ]);
+    $result = curl_exec($ch);
+    curl_close($ch);
+    return json_decode($result, true);
+}</code></pre></div>
+<p><strong>C# (.NET 6+)</strong></p>
+<div class="code"><div class="code-bar"><span>csharp</span><button type="button" class="copy">Chép</button></div><pre><code>using System.Security.Cryptography;
+using System.Text;
+
+static async Task&lt;string&gt; CallVietAnAsync(HttpClient http, string method, string path, string? body)
+{
+    var account = Environment.GetEnvironmentVariable("VA_ACCOUNT")!;
+    var secret = Environment.GetEnvironmentVariable("VA_SECRET")!;
+    var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
+    var nonce = Guid.NewGuid().ToString();
+    var toSign = string.Join("\n", timestamp, nonce, method, path, body ?? "");
+    using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
+    var signature = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(toSign))).ToLowerInvariant();
+
+    var req = new HttpRequestMessage(new HttpMethod(method), "https://api.vietanexpress.com.vn" + path);
+    req.Headers.Add("X-VA-Account", account);
+    req.Headers.Add("X-VA-Timestamp", timestamp);
+    req.Headers.Add("X-VA-Nonce", nonce);
+    req.Headers.Add("X-VA-Signature", signature);
+    if (!string.IsNullOrEmpty(body))
+        req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+    var res = await http.SendAsync(req);
+    return await res.Content.ReadAsStringAsync();
+}</code></pre></div>
+<p><strong>Python</strong></p>
+<div class="code"><div class="code-bar"><span>python</span><button type="button" class="copy">Chép</button></div><pre><code>import hashlib, hmac, json, os, time, uuid, requests
+
+def call_vietan(method: str, path: str, payload=None):
+    account = os.environ["VA_ACCOUNT"]
+    secret = os.environ["VA_SECRET"]
+    timestamp = str(int(time.time() * 1000))
+    nonce = str(uuid.uuid4())
+    body = "" if payload is None else json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    to_sign = "\n".join([timestamp, nonce, method, path, body])
+    signature = hmac.new(secret.encode(), to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
+    headers = {
+        "X-VA-Account": account,
+        "X-VA-Timestamp": timestamp,
+        "X-VA-Nonce": nonce,
+        "X-VA-Signature": signature,
+    }
+    if body:
+        headers["Content-Type"] = "application/json; charset=utf-8"
+    r = requests.request(method, "https://api.vietanexpress.com.vn" + path,
+                         headers=headers, data=body.encode("utf-8") if body else None)
+    return r.json()</code></pre></div>
+<hr>
+<h2 id="5-quy-ước-chung">5. Quy ước chung</h2>
+<h3 id="51-cấu-trúc-response">5.1 Cấu trúc response</h3>
+<p>Thành công:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "code": "SUCCESS",
+  "message": "Thành công",
+  "requestId": "01JF8Z6Q1R3T6M2X9V4K7N5B0C",
+  "data": { }
+}</code></pre></div>
+<p>Lỗi:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "code": "VALIDATION_ERROR",
+  "message": "Dữ liệu không hợp lệ",
+  "requestId": "01JF8Z7A2B3C4D5E6F7G8H9J0K",
+  "errors": [
+    { "field": "receiver.address1", "code": "TOO_LONG", "message": "Tối đa 30 ký tự" },
+    { "field": "invoice.items[0].unitPrice", "code": "MUST_BE_POSITIVE", "message": "Đơn giá phải lớn hơn 0" }
+  ]
+}</code></pre></div>
+<div class="table"><table><thead><tr><th>Trường</th><th>Kiểu</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>code</code></td><td>string</td><td><code>SUCCESS</code> hoặc mã lỗi ở <a href="#7-mã-lỗi">mục 7</a>. <strong>Hệ thống khách nên xử lý theo <code>code</code></strong>, không theo <code>message</code></td></tr><tr><td><code>message</code></td><td>string</td><td>Câu mô tả tiếng Việt, để hiển thị / ghi log</td></tr><tr><td><code>requestId</code></td><td>string</td><td>Mã request — gửi kèm khi báo lỗi cho CS</td></tr><tr><td><code>data</code></td><td>object / array</td><td>Dữ liệu trả về (chỉ khi thành công)</td></tr><tr><td><code>errors</code></td><td>array</td><td>Chi tiết lỗi theo trường: <code>{ field, code, message, expected? }</code>. <strong>Luôn có</strong> với <code>VALIDATION_ERROR</code>; <strong>có thể có</strong> với mọi lỗi khác khi lỗi gắn với một trường cụ thể (ví dụ <code>CURRENCY_MISMATCH</code>, <code>POSTCODE_NOT_SERVED</code>, <code>REFERENCE_CONFLICT</code>). <code>field</code> là đường dẫn JSON, <code>expected</code> (nếu có) là giá trị đúng. Hệ thống khách nên đọc <code>errors</code> khi có, không phụ thuộc vào <code>code</code></td></tr><tr><td><code>warnings</code></td><td>array</td><td>Cảnh báo không chặn tạo đơn (ví dụ kiện quá khổ bị hãng phụ thu) — cùng dạng <code>errors</code></td></tr></tbody></table></div>
+<p>Ví dụ lỗi nghiệp vụ có <code>errors</code>:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "code": "CURRENCY_MISMATCH",
+  "message": "Hub Chuyên tuyến|Singapore chỉ nhận invoice bằng SGD",
+  "requestId": "01JF8Z9C3D4E5F6G7H8J9K0L1M",
+  "errors": [ { "field": "invoice.currency", "code": "INVALID_VALUE", "message": "Phải là SGD", "expected": "SGD" } ]
+}</code></pre></div>
+<p>HTTP status đi kèm: <code>200</code> thành công · <code>400</code> sai dữ liệu · <code>401</code> sai xác thực / chữ ký · <code>403</code> không có quyền · <code>404</code> không tìm thấy · <code>409</code> xung đột trạng thái · <code>422</code> không thực hiện được theo nghiệp vụ · <code>429</code> vượt giới hạn tần suất · <code>5xx</code> lỗi máy chủ (thử lại sau).</p>
+<h3 id="52-kiểu-dữ-liệu">5.2 Kiểu dữ liệu</h3>
+<div class="table"><table><thead><tr><th>Loại</th><th>Quy ước</th></tr></thead><tbody><tr><td>Ngày giờ</td><td>ISO 8601 có múi giờ, giờ Việt Nam: <code>2026-12-17T14:05:00+07:00</code></td></tr><tr><td>Cân nặng</td><td>kg, số thập phân, tối đa 2 chữ số lẻ (<code>8.5</code>)</td></tr><tr><td>Kích thước</td><td>cm, số thập phân (<code>30.5</code>)</td></tr><tr><td>Tiền</td><td>Số thập phân, tối đa 2 chữ số lẻ, theo <code>invoice.currency</code></td></tr><tr><td>Quốc gia</td><td>Mã ISO 3166-1 alpha-2 chữ in hoa (<code>US</code>, <code>SG</code>, <code>GB</code>)</td></tr><tr><td>Chuỗi</td><td>Độ dài tính theo <strong>ký tự</strong>. Không gửi ký tự điều khiển. Địa chỉ / tên người nhận nên viết <strong>không dấu, chữ Latin</strong> để hãng quốc tế in được</td></tr><tr><td>Trường không dùng</td><td>Bỏ hẳn khỏi JSON hoặc gửi <code>null</code> — không gửi chuỗi <code>"null"</code></td></tr></tbody></table></div>
+<h3 id="53-giới-hạn-tần-suất">5.3 Giới hạn tần suất</h3>
+<div class="table"><table><thead><tr><th>Giới hạn</th><th>Mức</th></tr></thead><tbody><tr><td>Mọi API / 1 tài khoản</td><td>120 request / phút</td></tr><tr><td>Tạo nhiều vận đơn</td><td>100 đơn / request</td></tr><tr><td>Lấy nhãn</td><td>100 bill / request</td></tr><tr><td>Tra hành trình nhiều bill</td><td>50 bill / request</td></tr><tr><td>Kích thước body</td><td>2 MB</td></tr></tbody></table></div>
+<p>Vượt mức → HTTP <code>429</code>, <code>code</code> = <code>RATE_LIMITED</code>, header <code>Retry-After</code> = số giây cần đợi.</p>
+<h3 id="54-chống-tạo-trùng">5.4 Chống tạo trùng</h3>
+<p><code>reference</code> là <strong>duy nhất vĩnh viễn</strong> trong tài khoản — kể cả đơn đã hủy. Một <code>reference</code> chỉ gắn với đúng một đơn.</p>
+<div class="table"><table><thead><tr><th>Tình huống</th><th>Kết quả</th></tr></thead><tbody><tr><td><code>reference</code> chưa có</td><td>Tạo đơn mới, <code>duplicated: false</code></td></tr><tr><td><code>reference</code> đã có, <strong>cùng nội dung</strong> (gửi lại sau timeout / lỗi mạng)</td><td>Không tạo đơn mới. HTTP <code>200</code>, trả lại đơn đã tạo với <code>duplicated: true</code> — kể cả khi đơn đó đã <code>CANCELLED</code></td></tr><tr><td><code>reference</code> đã có, <strong>khác nội dung</strong></td><td>HTTP <code>409</code>, <code>code</code> = <code>REFERENCE_CONFLICT</code>, <code>errors[0].expected</code> = số bill / <code>id</code> của đơn đang giữ <code>reference</code> đó. Thường do gửi nhầm mã đơn</td></tr><tr><td>2 request cùng <code>reference</code> đến <strong>cùng lúc</strong></td><td>Máy chủ xử lý lần lượt: chỉ 1 đơn được tạo; request còn lại nhận chính đơn đó với <code>duplicated: true</code> (hoặc <code>409</code> nếu khác nội dung)</td></tr></tbody></table></div>
+<p>"Cùng nội dung" = trùng các trường: <code>service</code>, <code>shipmentType</code>, <code>receiver.countryCode</code>, <code>receiver.postalCode</code>, <code>receiver.company</code>, <code>receiver.address1</code>, danh sách <code>packages</code> (số kiện, cân, kích thước) và tổng giá trị invoice. Khác ở trường khác (ví dụ email người nhận) vẫn coi là gửi lại.</p>
+<p><strong>Gửi lại sau timeout:</strong> giữ nguyên <code>reference</code> và body, nhưng tạo <strong><code>X-VA-Timestamp</code> và <code>X-VA-Nonce</code> mới rồi ký lại</strong> — không gửi lại nguyên header cũ, vì nonce đã dùng sẽ bị từ chối (<code>NONCE_REUSED</code>).</p>
+<p><strong>Tạo đơn thay thế cho đơn đã hủy:</strong> dùng <code>reference</code> <strong>mới</strong> (ví dụ <code>SO-2026-000123-R1</code>). Gửi lại <code>reference</code> cũ luôn nhận về đơn đã hủy — nhờ vậy một lần gửi lại muộn không bao giờ vô tình tạo thêm đơn.</p>
+<hr>
+<h2 id="6-danh-sách-api">6. Danh sách API</h2>
+<h3 id="61-kiểm-tra-kết-nối">6.1 Kiểm tra kết nối</h3>
+<p><code>POST /ping</code> — kiểm tra khóa và chữ ký. Body tùy ý (JSON).</p>
+<p>Response <code>data</code>:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{ "account": "VA201008-TEST", "test": true, "customerName": "CONG TY TNHH ABC", "serverTime": "2026-12-17T14:05:00+07:00", "issueBillEnabled": true }</code></pre></div>
+<p><code>issueBillEnabled</code> = <code>false</code>: tài khoản đang ở chế độ <strong>chỉ lưu đơn chờ duyệt</strong> — đơn tạo qua API có trạng thái <code>DRAFT</code>, CS Việt An kiểm tra và cấp bill (xem <a href="#65-tạo-vận-đơn">6.5</a>).</p>
+<hr>
+<h3 id="62-danh-mục-dịch-vụ">6.2 Danh mục dịch vụ</h3>
+<p><code>GET /services?countryCode=US</code></p>
+<div class="table"><table><thead><tr><th>Tham số</th><th>Bắt buộc</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>countryCode</code></td><td>không</td><td>Lọc dịch vụ / hub phục vụ nước đến này. Bỏ trống → toàn bộ danh mục</td></tr></tbody></table></div>
+<p>Response <code>data</code>:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>[
+  {
+    "carrier": "DHL",
+    "hubs": [
+      { "hub": "Singapore", "code": "DHL-SIN", "currency": null, "perPackageBill": false, "postalCodeRequired": false },
+      { "hub": "Viet Nam", "code": "DHL-VN", "currency": null, "perPackageBill": false, "postalCodeRequired": false }
+    ]
+  },
+  {
+    "carrier": "Chuyên tuyến",
+    "hubs": [
+      { "hub": "AU_AuPost", "code": "CT-AUPOST", "currency": "AUD", "perPackageBill": true, "postalCodeRequired": true }
+    ]
+  }
+]</code></pre></div>
+<div class="table"><table><thead><tr><th>Trường</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>carrier</code>, <code>hub</code></td><td>Gửi <strong>đúng nguyên văn</strong> vào <code>service.carrier</code> / <code>service.hub</code> khi tạo đơn (không phân biệt hoa thường)</td></tr><tr><td><code>code</code></td><td>Mã dịch vụ in trên bill — chỉ để hiển thị</td></tr><tr><td><code>currency</code></td><td>Hub bắt buộc tiền tệ invoice này (<code>SGD</code>, <code>AUD</code>, <code>EUR</code>, <code>GBP</code>); <code>null</code> = tự chọn</td></tr><tr><td><code>perPackageBill</code></td><td><code>true</code>: <strong>mỗi kiện 1 bill</strong> — đơn N kiện được cấp N số bill, mỗi dòng invoice phải ghi <code>packageNo</code></td></tr><tr><td><code>postalCodeRequired</code></td><td><code>true</code>: bắt buộc mã bưu chính và mã phải nằm trong vùng phục vụ của hub</td></tr></tbody></table></div>
+<p>Danh mục có thể thay đổi (Việt An thêm / ngưng hub). Khuyến nghị lưu đệm tối đa <strong>1 ngày</strong>.</p>
+<hr>
+<h3 id="63-danh-mục-quốc-gia">6.3 Danh mục quốc gia</h3>
+<p><code>GET /countries</code></p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>[
+  { "code": "US", "name": "United States", "dialCode": "+1", "stateRequired": true, "eu": false },
+  { "code": "DE", "name": "Germany", "dialCode": "+49", "stateRequired": false, "eu": true }
+]</code></pre></div>
+<p><code>stateRequired</code>: bắt buộc <code>receiver.state</code> (US, CA, AU). <code>eu</code>: nước EU — nhận <code>iossNo</code> / <code>eoriNo</code>.</p>
+<hr>
+<h3 id="64-tra-mã-bưu-chính">6.4 Tra mã bưu chính</h3>
+<p><code>GET /postal-codes?countryCode=AU&amp;postalCode=2000&amp;hub=AU_AuPost</code></p>
+<div class="table"><table><thead><tr><th>Tham số</th><th>Bắt buộc</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>countryCode</code></td><td>có</td><td>Mã nước</td></tr><tr><td><code>postalCode</code></td><td>có</td><td>Mã bưu chính</td></tr><tr><td><code>carrier</code>, <code>hub</code></td><td>không</td><td>Có thì kiểm tra thêm hub có phục vụ mã này không</td></tr></tbody></table></div>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "postalCode": "2000",
+  "places": [ { "city": "Sydney", "state": "New South Wales", "stateCode": "NSW" } ],
+  "remoteAreas": [ { "carrier": "Fedex", "tier": "Tier B" } ],
+  "served": true
+}</code></pre></div>
+<div class="table"><table><thead><tr><th>Trường</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>places</code></td><td>Thành phố / bang dùng mã này (có thể nhiều nơi). Rỗng = không tra được — <strong>vẫn được tạo đơn</strong> trừ hub bắt buộc mã bưu chính</td></tr><tr><td><code>remoteAreas</code></td><td>Hãng xếp mã này vào vùng sâu vùng xa (có thể bị phụ phí). Rỗng = không thuộc</td></tr><tr><td><code>served</code></td><td>Chỉ có khi gửi <code>hub</code>: <code>false</code> = hub không giao tới mã này, tạo đơn sẽ lỗi <code>POSTCODE_NOT_SERVED</code></td></tr></tbody></table></div>
+<hr>
+<h3 id="65-tạo-vận-đơn">6.5 Tạo vận đơn</h3>
+<p><code>POST /shipments</code></p>
+<p>Tạo 1 vận đơn. Mặc định đơn được <strong>cấp số bill ngay</strong> (<code>status</code> = <code>ISSUED</code>) và in nhãn được luôn. Nếu tài khoản ở chế độ chờ duyệt (<code>issueBillEnabled</code> = <code>false</code>), đơn lưu với <code>status</code> = <code>DRAFT</code>, chưa có số bill — CS Việt An cấp bill sau, khách theo dõi bằng <a href="#67-xem-vận-đơn">6.7</a>.</p>
+<h4 id="request-body">Request body</h4>
+<div class="table"><table><thead><tr><th>Trường</th><th>Kiểu</th><th>Bắt buộc</th><th>Độ dài / giá trị</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>reference</code></td><td>string</td><td>có</td><td>≤ 50</td><td>Mã đơn của khách, duy nhất trong tài khoản (xem <a href="#54-chống-tạo-trùng">5.4</a>). In trên bill (Ref no.)</td></tr><tr><td><code>service</code></td><td>object</td><td>có</td><td></td><td></td></tr><tr><td><code>service.carrier</code></td><td>string</td><td>có</td><td></td><td>Hãng, theo <a href="#62-danh-mục-dịch-vụ">6.2</a></td></tr><tr><td><code>service.hub</code></td><td>string</td><td>có</td><td></td><td>Hub, theo <a href="#62-danh-mục-dịch-vụ">6.2</a></td></tr><tr><td><code>shipmentType</code></td><td>string</td><td>có</td><td><code>DOC</code> | <code>PACK</code></td><td><code>DOC</code> chứng từ, <code>PACK</code> hàng hóa. <code>DOC</code> &gt; 2 kg tự chuyển <code>PACK</code> (có cảnh báo) — khi đó cần đủ kích thước và invoice</td></tr><tr><td><code>description</code></td><td>string</td><td>có</td><td>≤ 150</td><td>Mô tả tổng quan hàng (tiếng Anh). <code>DOC</code> có thể ghi <code>Document</code></td></tr><tr><td><code>shipper</code></td><td>object</td><td>không</td><td></td><td>Người gửi. <strong>Bỏ trống cả object → lấy theo hồ sơ khách tại Việt An</strong></td></tr><tr><td><code>shipper.company</code></td><td>string</td><td>khi có <code>shipper</code></td><td>≤ 250</td><td>Tên công ty / người gửi</td></tr><tr><td><code>shipper.contact</code></td><td>string</td><td>khi có <code>shipper</code></td><td>≤ 100</td><td>Người liên hệ</td></tr><tr><td><code>shipper.phone</code></td><td>string</td><td>khi có <code>shipper</code></td><td>≤ 50</td><td>Điện thoại</td></tr><tr><td><code>shipper.email</code></td><td>string</td><td>không</td><td>≤ 150</td><td></td></tr><tr><td><code>shipper.address</code></td><td>string</td><td>khi có <code>shipper</code></td><td>≤ 500</td><td>Địa chỉ lấy hàng</td></tr><tr><td><code>shipper.taxId</code></td><td>string</td><td>không</td><td></td><td>MST 10 số, <code>10số-3số</code>, CCCD 12 số, hoặc <code>NN-</code> + số hộ chiếu</td></tr><tr><td><code>shipper.originalShipper</code></td><td>string</td><td>không</td><td>≤ 150</td><td>Tên shipper gốc (chỉ khách forwarder)</td></tr><tr><td><code>receiver</code></td><td>object</td><td>có</td><td></td><td>Người nhận</td></tr><tr><td><code>receiver.countryCode</code></td><td>string</td><td>có</td><td>ISO-2</td><td>Nước đến</td></tr><tr><td><code>receiver.company</code></td><td>string</td><td>có</td><td>≤ 250</td><td>Tên công ty / người nhận</td></tr><tr><td><code>receiver.contact</code></td><td>string</td><td>có</td><td>≤ 100</td><td>Người liên hệ</td></tr><tr><td><code>receiver.phone</code></td><td>string</td><td>có</td><td>≤ 50</td><td>Điện thoại (có thể kèm mã nước <code>+1 …</code>)</td></tr><tr><td><code>receiver.email</code></td><td>string</td><td>không</td><td>≤ 150</td><td></td></tr><tr><td><code>receiver.taxId</code></td><td>string</td><td>không</td><td>≤ 100</td><td>Tax ID / VAT người nhận</td></tr><tr><td><code>receiver.iossNo</code></td><td>string</td><td>không</td><td><code>IM</code> + 10 số</td><td>Chỉ nước EU</td></tr><tr><td><code>receiver.eoriNo</code></td><td>string</td><td>không</td><td>2 chữ + ≤ 15 ký tự</td><td>Chỉ nước EU</td></tr><tr><td><code>receiver.postalCode</code></td><td>string</td><td>tùy hub</td><td>≤ 50</td><td>Bắt buộc khi hub <code>postalCodeRequired</code></td></tr><tr><td><code>receiver.city</code></td><td>string</td><td>có</td><td>≤ 50</td><td>Thành phố</td></tr><tr><td><code>receiver.state</code></td><td>string</td><td>khi nước <code>stateRequired</code></td><td>≤ 50</td><td>Tỉnh / bang (US, CA, AU)</td></tr><tr><td><code>receiver.address1</code></td><td>string</td><td>có</td><td>≤ 30</td><td>Địa chỉ dòng 1</td></tr><tr><td><code>receiver.address2</code></td><td>string</td><td>có</td><td>≤ 30</td><td>Địa chỉ dòng 2</td></tr><tr><td><code>receiver.address3</code></td><td>string</td><td>không</td><td>≤ 250</td><td>Địa chỉ dòng 3</td></tr><tr><td><code>packages</code></td><td>array</td><td>có</td><td>1–50 dòng</td><td>Kiện hàng. Mỗi dòng = 1 nhóm kiện giống nhau</td></tr><tr><td><code>packages[].quantity</code></td><td>int</td><td>có</td><td>≥ 1</td><td>Số kiện của dòng</td></tr><tr><td><code>packages[].weightKg</code></td><td>number</td><td>có</td><td>&gt; 0</td><td>Cân thực <strong>1 kiện</strong></td></tr><tr><td><code>packages[].lengthCm</code></td><td>number</td><td><code>PACK</code></td><td>&gt; 0</td><td>Dài 1 kiện</td></tr><tr><td><code>packages[].widthCm</code></td><td>number</td><td><code>PACK</code></td><td>&gt; 0</td><td>Rộng</td></tr><tr><td><code>packages[].heightCm</code></td><td>number</td><td><code>PACK</code></td><td>&gt; 0</td><td>Cao</td></tr><tr><td><code>packages[].packageType</code></td><td>string</td><td>không</td><td>xem <a href="#82-loại-kiện-packagespackagetype">8.2</a></td><td>Mặc định <code>CARTON</code></td></tr><tr><td><code>invoice</code></td><td>object</td><td><code>PACK</code></td><td></td><td>Invoice — <strong>bắt buộc với hàng hóa</strong>. <code>DOC</code> bỏ trống</td></tr><tr><td><code>invoice.currency</code></td><td>string</td><td>có</td><td><code>USD</code> | <code>SGD</code> | <code>EUR</code> | <code>GBP</code> | <code>AUD</code></td><td>Hub có <code>currency</code> thì phải đúng tiền tệ đó</td></tr><tr><td><code>invoice.exportType</code></td><td>string</td><td>có</td><td><code>GIFT</code> | <code>SAMPLE</code> | <code>OTHER</code></td><td>Hình thức xuất khẩu</td></tr><tr><td><code>invoice.exportReason</code></td><td>string</td><td>khi <code>OTHER</code></td><td>≤ 100</td><td>Lý do xuất khẩu</td></tr><tr><td><code>invoice.shippingFee</code></td><td>number</td><td>không</td><td>≥ 0</td><td>Phí vận chuyển khai trên invoice</td></tr><tr><td><code>invoice.items</code></td><td>array</td><td>có</td><td>1–50 dòng</td><td>Mặt hàng</td></tr><tr><td><code>invoice.items[].descriptionEn</code></td><td>string</td><td>có</td><td>≤ 170</td><td>Tên hàng tiếng Anh</td></tr><tr><td><code>invoice.items[].descriptionVi</code></td><td>string</td><td>không</td><td>≤ 170</td><td>Tên hàng tiếng Việt</td></tr><tr><td><code>invoice.items[].manufacturer</code></td><td>string</td><td>không</td><td>≤ 300</td><td>Nhà sản xuất</td></tr><tr><td><code>invoice.items[].originCountry</code></td><td>string</td><td>không</td><td>ISO-2</td><td>Xuất xứ, mặc định <code>VN</code></td></tr><tr><td><code>invoice.items[].hsCode</code></td><td>string</td><td>không</td><td>6, 8 hoặc 10 chữ số</td><td>Mã HS</td></tr><tr><td><code>invoice.items[].quantity</code></td><td>number</td><td>có</td><td>&gt; 0</td><td>Số nguyên với <code>PCS</code>, <code>SETS</code>, <code>BOX</code>, <code>BAG</code>, <code>PAIRS</code>, <code>ROLLS</code></td></tr><tr><td><code>invoice.items[].unit</code></td><td>string</td><td>không</td><td>≤ 20</td><td>Mặc định <code>PCS</code>, xem <a href="#83-đơn-vị-tính-invoiceitemsunit">8.3</a></td></tr><tr><td><code>invoice.items[].unitPrice</code></td><td>number</td><td>có</td><td>&gt; 0, ≤ 2 số lẻ</td><td>Đơn giá</td></tr><tr><td><code>invoice.items[].packageNo</code></td><td>int</td><td>khi hub <code>perPackageBill</code></td><td>1..tổng số kiện</td><td>Mặt hàng thuộc kiện thứ mấy</td></tr></tbody></table></div>
+<h4 id="ví-dụ-request">Ví dụ request</h4>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "reference": "SO-2026-000123",
+  "service": { "carrier": "DHL", "hub": "Singapore" },
+  "shipmentType": "PACK",
+  "description": "Women's dresses",
+  "receiver": {
+    "countryCode": "US",
+    "company": "ABC TRADING LLC",
+    "contact": "John Smith",
+    "phone": "+1 415 555 0100",
+    "email": "john@abctrading.com",
+    "postalCode": "94105",
+    "city": "San Francisco",
+    "state": "CA",
+    "address1": "100 Market Street",
+    "address2": "Suite 300",
+    "address3": null
+  },
+  "packages": [
+    { "quantity": 2, "weightKg": 3.2, "lengthCm": 40, "widthCm": 30, "heightCm": 20, "packageType": "CARTON" }
+  ],
+  "invoice": {
+    "currency": "USD",
+    "exportType": "SAMPLE",
+    "shippingFee": 0,
+    "items": [
+      { "descriptionEn": "Women's cotton dress", "descriptionVi": "Váy cotton nữ", "manufacturer": "ABC Garment", "originCountry": "VN", "hsCode": "620442", "quantity": 10, "unit": "PCS", "unitPrice": 12.5 },
+      { "descriptionEn": "Silk scarf", "quantity": 5, "unit": "PCS", "unitPrice": 8 }
+    ]
+  }
+}</code></pre></div>
+<h4 id="response-data">Response <code>data</code></h4>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "id": 884512,
+  "reference": "SO-2026-000123",
+  "status": "ISSUED",
+  "billCode": "6156980",
+  "billCodes": ["6156980"],
+  "duplicated": false,
+  "service": { "carrier": "DHL", "hub": "Singapore" },
+  "pieces": 2,
+  "grossWeightKg": 6.4,
+  "volumetricWeightKg": 10.0,
+  "chargeableWeightKg": 10.0,
+  "remoteArea": null,
+  "trackingUrl": "https://portal.vietanexpress.com.vn/tracking/6156980",
+  "createdAt": "2026-12-17T14:05:00+07:00"
+}</code></pre></div>
+<p>Đơn ở chế độ chờ duyệt (<code>DRAFT</code>) — chưa có số bill, chưa in nhãn, chưa tra hành trình được:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "id": 884512,
+  "reference": "SO-2026-000123",
+  "status": "DRAFT",
+  "billCode": null,
+  "billCodes": [],
+  "duplicated": false,
+  "service": { "carrier": "DHL", "hub": "Singapore" },
+  "pieces": 2,
+  "grossWeightKg": 6.4,
+  "volumetricWeightKg": 10.0,
+  "chargeableWeightKg": 10.0,
+  "remoteArea": null,
+  "trackingUrl": null,
+  "createdAt": "2026-12-17T14:05:00+07:00"
+}</code></pre></div>
+<p>Theo dõi đơn <code>DRAFT</code>: gọi <code>GET /shipments?id=884512</code> (hoặc <code>?reference=</code>) <strong>không dày hơn 15 phút / lần</strong> cho tới khi <code>status</code> đổi sang <code>ISSUED</code> (có <code>billCode</code>, <code>billCodes</code>, <code>trackingUrl</code>) hoặc <code>CANCELLED</code> (CS từ chối / khách hủy).</p>
+<p><code>warnings</code> (ngang hàng <code>data</code>) có thể có, ví dụ:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>"warnings": [ { "field": "packages[0]", "code": "CARRIER_SURCHARGE", "message": "Kiện vượt mức hàng nặng / quá khổ của DHL — sẽ bị phụ thu phí của hãng" } ]</code></pre></div>
+<div class="table"><table><thead><tr><th>Trường</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>id</code></td><td>Mã đơn trong hệ thống Việt An — dùng cho hủy đơn <code>DRAFT</code></td></tr><tr><td><code>status</code></td><td><code>ISSUED</code> đã cấp bill · <code>DRAFT</code> chờ CS duyệt</td></tr><tr><td><code>billCode</code></td><td>Số bill (bill đầu tiên nếu tách nhiều bill). <code>null</code> khi <code>DRAFT</code></td></tr><tr><td><code>billCodes</code></td><td>Mọi số bill. Hub <code>perPackageBill</code>: N kiện → N bill, theo thứ tự kiện. <code>[]</code> khi <code>DRAFT</code></td></tr><tr><td><code>duplicated</code></td><td><code>true</code> = <code>reference</code> đã có, đây là đơn cũ (không tạo mới)</td></tr><tr><td><code>grossWeightKg</code></td><td>Tổng cân thực khách khai, <strong>không làm tròn</strong> (ví dụ: 3,2 kg × 2 kiện = 6,4 kg)</td></tr><tr><td><code>volumetricWeightKg</code></td><td>Tổng cân quy đổi <strong>đã làm tròn từng kiện</strong> theo quy tắc hãng (<a href="#84-quy-tắc-cân-tính-cước">8.4</a>). Ví dụ: 40 × 30 × 20 / 5000 = 4,8 kg → lên 5 kg (bậc 0,5 kg), × 2 kiện = 10 kg</td></tr><tr><td><code>chargeableWeightKg</code></td><td>Cân tính cước tạm tính: mỗi kiện lấy <code>max(cân thực, cân quy đổi)</code> rồi làm tròn lên, nhân số kiện, cộng lại, rồi áp mốc tổng của hãng (nếu có). Ví dụ: max(3,2; 4,8) = 4,8 → 5 kg × 2 = <strong>10 kg</strong>. Kho Việt An cân lại khi nhận hàng</td></tr><tr><td><code>remoteArea</code></td><td>Ví dụ <code>"Fedex (Tier B)"</code> nếu địa chỉ thuộc vùng sâu vùng xa, <code>null</code> nếu không</td></tr><tr><td><code>trackingUrl</code></td><td>Trang tra cứu công khai — gửi cho người nhận. <code>null</code> khi <code>DRAFT</code></td></tr></tbody></table></div>
+<hr>
+<h3 id="66-tạo-nhiều-vận-đơn">6.6 Tạo nhiều vận đơn</h3>
+<p><code>POST /shipments/batch</code></p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{ "shipments": [ { "reference": "SO-1", "...": "giống body 6.5" }, { "reference": "SO-2", "...": "..." } ] }</code></pre></div>
+<ul><li>Tối đa <strong>100 đơn</strong> / request. <code>reference</code> không được trùng nhau trong cùng request.</li><li>Xử lý <strong>từng đơn độc lập</strong>: đơn lỗi không làm hỏng đơn khác. HTTP <code>200</code> khi cả request đã qua xác thực, hạn mức (100 đơn, 2 MB, tần suất) và kiểm tra cấu trúc; lỗi ở từng đơn nằm trong <code>results[]</code> (<code>code</code> khác <code>SUCCESS</code>). Request sai xác thực / sai cấu trúc / vượt hạn mức thì trả lỗi HTTP như thường (<code>401</code>, <code>400</code>, <code>429</code>) và không xử lý đơn nào.</li></ul>
+<p>Response <code>data</code>:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "total": 2, "succeeded": 1, "failed": 1,
+  "results": [
+    { "index": 0, "reference": "SO-1", "code": "SUCCESS", "data": { "id": 884513, "status": "ISSUED", "billCode": "6156981", "billCodes": ["6156981"], "...": "giống 6.5" } },
+    { "index": 1, "reference": "SO-2", "code": "VALIDATION_ERROR", "message": "Dữ liệu không hợp lệ", "errors": [ { "field": "receiver.city", "code": "REQUIRED", "message": "Bắt buộc" } ] }
+  ]
+}</code></pre></div>
+<hr>
+<h3 id="67-xem-vận-đơn">6.7 Xem vận đơn</h3>
+<p><code>GET /shipments/{billCode}</code> hoặc <code>GET /shipments?reference=SO-2026-000123</code> hoặc <code>GET /shipments?id=884512</code></p>
+<p>Trả lại toàn bộ dữ liệu đơn như lúc tạo (cùng cấu trúc body <a href="#65-tạo-vận-đơn">6.5</a>) cộng thêm:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "id": 884512,
+  "status": "ISSUED",
+  "billCode": "6156980",
+  "billCodes": ["6156980"],
+  "trackingStatus": "IN_TRANSIT",
+  "sentAt": "2026-12-18T09:30:00+07:00",
+  "deliveredAt": null,
+  "cancelledAt": null,
+  "cancelRequest": { "status": "REJECTED", "requestNo": "TRB-1024", "requestedAt": "2026-12-17T15:00:00+07:00", "note": "Hàng đã lên xe đi sân bay" },
+  "chargeableWeightKg": 10.0,
+  "connectAwb": "1234567890",
+  "...": "các trường như request 6.5"
+}</code></pre></div>
+<div class="table"><table><thead><tr><th>Trường</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>status</code></td><td><code>DRAFT</code> · <code>ISSUED</code> · <code>CANCELLED</code></td></tr><tr><td><code>trackingStatus</code></td><td>Trạng thái vận chuyển, xem <a href="#85-trạng-thái-vận-chuyển-trackingstatus">8.5</a></td></tr><tr><td><code>cancelRequest</code></td><td>Yêu cầu hủy gần nhất của đơn, <code>null</code> nếu chưa từng gửi. <code>status</code>: <code>PENDING</code> chờ CS · <code>REJECTED</code> CS từ chối (đơn vẫn đi, <code>note</code> ghi lý do) · <code>APPROVED</code> đã hủy (<code>status</code> đơn = <code>CANCELLED</code>). Bị từ chối thì khách có thể gửi yêu cầu hủy lại</td></tr><tr><td><code>connectAwb</code></td><td>Số bill của hãng chặng quốc tế (có sau khi Việt An khai thác hàng)</td></tr><tr><td><code>chargeableWeightKg</code></td><td>Sau khi kho cân lại thì là số kho cân</td></tr></tbody></table></div>
+<p>Chỉ xem được đơn của chính tài khoản, trong <strong>6 tháng</strong> gần nhất.</p>
+<hr>
+<h3 id="68-lấy-nhãn-và-chứng-từ-in">6.8 Lấy nhãn và chứng từ in</h3>
+<p><code>POST /labels</code></p>
+<div class="table"><table><thead><tr><th>Trường</th><th>Kiểu</th><th>Bắt buộc</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>billCodes</code></td><td>string[]</td><td>có</td><td>1–100 số bill đã cấp (<code>ISSUED</code>)</td></tr><tr><td><code>types</code></td><td>string[]</td><td>có</td><td>Một hoặc nhiều loại dưới đây</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th><code>types</code></th><th>Chứng từ</th><th>Khổ giấy</th></tr></thead><tbody><tr><td><code>BILL_A4</code></td><td>Vận đơn đầy đủ: 3 liên + điều khoản dịch vụ + shipping mark</td><td>A4 ngang</td></tr><tr><td><code>BILL_A4_COPY23</code></td><td>Vận đơn bỏ liên 1 (liên người gửi) và điều khoản — chỉ liên 2-3 + shipping mark</td><td>A4 ngang</td></tr><tr><td><code>BILL_A4_COPY23_ONLY</code></td><td>Chỉ liên 2-3, không shipping mark</td><td>A4 ngang</td></tr><tr><td><code>LABEL_A6</code></td><td>Nhãn dán kiện (shipping mark), <strong>1 nhãn / kiện</strong></td><td>A6 105×148 mm (máy in nhiệt 100×150 dùng được); in trên A4 thì 2 nhãn / tờ</td></tr><tr><td><code>INVOICE</code></td><td>Commercial invoice, 3 bản / đơn (hub mỗi kiện 1 bill: 3 bản / kiện). Đơn <code>DOC</code> không có invoice</td><td>A4 dọc</td></tr><tr><td><code>CVCK</code></td><td>Công văn cam kết nội dung hàng xuất</td><td>A4 dọc</td></tr></tbody></table></div>
+<p>Ví dụ:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{ "billCodes": ["6156980", "6156981"], "types": ["LABEL_A6", "INVOICE"] }</code></pre></div>
+<p>Response <code>data</code>:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "url": "https://api.vietanexpress.com.vn/open/v1/labels/view/9f2c…e1",
+  "expiresAt": "2026-12-17T14:35:00+07:00",
+  "skipped": [ { "billCode": "6156981", "type": "INVOICE", "reason": "Đơn chứng từ không có invoice" } ]
+}</code></pre></div>
+<ul><li><code>url</code> là trang <strong>HTML</strong> in được ngay trên trình duyệt (tự mở hộp thoại in), <strong>không cần chữ ký</strong>, hết hạn sau <strong>30 phút</strong>. Gọi lại <code>POST /labels</code> để lấy link mới.</li><li>Nhiều bill / nhiều loại: trang xếp <strong>theo từng đơn</strong> (đơn 1: vận đơn → nhãn → invoice → công văn, rồi tới đơn 2).</li><li>Mã vạch / QR trên nhãn chứa số bill. Nhãn phải dán lên kiện trước khi giao hàng cho Việt An.</li></ul>
+<hr>
+<h3 id="69-tra-hành-trình">6.9 Tra hành trình</h3>
+<p><code>GET /tracking/{billCode}</code> — 1 bill</p>
+<p><code>POST /tracking/batch</code> — nhiều bill, body <code>{ "billCodes": ["6156980", "6156981"] }</code> (≤ 50)</p>
+<p>Response <code>data</code> của <code>GET /tracking/{billCode}</code>:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "billCode": "6156980",
+  "reference": "SO-2026-000123",
+  "trackingStatus": "IN_TRANSIT",
+  "carrier": "DHL",
+  "connectAwb": "1234567890",
+  "destination": "United States",
+  "sentAt": "2026-12-18T09:30:00+07:00",
+  "estimatedDelivery": "2026-12-23",
+  "delivered": null,
+  "events": [
+    { "time": "2026-12-19T06:40:00+07:00", "status": "IN_TRANSIT", "description": "Departed facility", "location": "Singapore" },
+    { "time": "2026-12-18T09:30:00+07:00", "status": "IN_TRANSIT", "description": "Đã rời kho Việt An", "location": "Ho Chi Minh City" },
+    { "time": "2026-12-17T14:05:00+07:00", "status": "CREATED", "description": "Đã tạo vận đơn", "location": null }
+  ]
+}</code></pre></div>
+<p>Response <code>data</code> của <code>POST /tracking/batch</code> — mảng <code>results</code>, <strong>mỗi phần tử ứng với 1 <code>billCode</code> gửi lên, giữ đúng thứ tự gửi</strong>; ghép kết quả theo trường <code>billCode</code> (bill gửi trùng chỉ trả 1 lần). HTTP <code>200</code> khi request hợp lệ, kể cả có bill không tìm thấy:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{
+  "results": [
+    { "billCode": "6156980", "code": "SUCCESS", "data": { "billCode": "6156980", "trackingStatus": "IN_TRANSIT", "...": "giống response 1 bill" } },
+    { "billCode": "6159999", "code": "NOT_FOUND", "message": "Không có bill này trong tài khoản" }
+  ]
+}</code></pre></div>
+<ul><li><code>events</code> xếp <strong>mới nhất trước</strong>. <code>time</code> là giờ Việt Nam (đã quy đổi từ giờ địa phương của hãng).</li><li><code>delivered</code> khi đã giao: <code>{ "time": "2026-12-23T14:20:00-08:00", "signer": "J SMITH" }</code>.</li><li>Bill không thuộc tài khoản hoặc không tồn tại → <code>GET</code> trả <code>404 NOT_FOUND</code>; batch trả phần tử <code>code</code> = <code>NOT_FOUND</code> như ví dụ trên.</li><li>Đơn <code>DRAFT</code> chưa có bill nên không tra được; đơn đã hủy trả <code>trackingStatus</code> = <code>CANCELLED</code>.</li><li>Hành trình chặng hãng được cập nhật định kỳ; không nên gọi lại cùng 1 bill dưới <strong>30 phút</strong>.</li></ul>
+<hr>
+<h3 id="610-hủy-vận-đơn">6.10 Hủy vận đơn</h3>
+<p><code>POST /shipments/{billCode}/cancel</code> — đơn đã cấp bill</p>
+<p><code>POST /shipments/draft/{id}/cancel</code> — đơn <code>DRAFT</code> (chưa có bill)</p>
+<p><strong>Hủy là hủy cả đơn.</strong> Đơn hub mỗi kiện 1 bill (nhiều <code>billCodes</code>): gửi bất kỳ <code>billCode</code> nào của đơn cũng hủy <strong>toàn bộ</strong> các bill của đơn đó — không hủy lẻ từng kiện. Muốn bớt kiện: hủy cả đơn rồi tạo đơn mới với <code>reference</code> mới.</p>
+<p>Body:</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{ "reason": "Khách đổi địa chỉ, tạo lại đơn mới" }</code></pre></div>
+<div class="table"><table><thead><tr><th>Trường</th><th>Bắt buộc</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>reason</code></td><td>có</td><td>Lý do, ≤ 500 ký tự</td></tr></tbody></table></div>
+<p>Kết quả theo trạng thái đơn:</p>
+<div class="table"><table><thead><tr><th>Trạng thái đơn</th><th>Kết quả</th><th><code>data.result</code></th></tr></thead><tbody><tr><td><code>DRAFT</code></td><td>Hủy ngay. Đơn <strong>vẫn tra được</strong> bằng <code>GET /shipments?id=</code> / <code>?reference=</code> với <code>status</code> = <code>CANCELLED</code> (không trả 404)</td><td><code>CANCELLED</code></td></tr><tr><td><code>ISSUED</code>, Việt An <strong>chưa nhận hàng</strong></td><td>Tạo <strong>yêu cầu hủy</strong> gửi CS. CS xác nhận thì đơn chuyển <code>CANCELLED</code> (xem bằng <a href="#67-xem-vận-đơn">6.7</a>); CS từ chối (ví dụ hàng đã lên xe) thì đơn giữ <code>ISSUED</code>, <code>cancelRequest.status</code> = <code>REJECTED</code> kèm lý do. Theo dõi kết quả bằng <a href="#67-xem-vận-đơn">6.7</a>, không dày hơn 15 phút / lần</td><td><code>CANCEL_REQUESTED</code></td></tr><tr><td>Đã nhận hàng / đang vận chuyển / đã giao</td><td>Không hủy được qua API — <code>409 ALREADY_SHIPPED</code>, liên hệ CS</td><td>—</td></tr><tr><td>Đã có yêu cầu hủy đang chờ (<code>cancelRequest.status</code> = <code>PENDING</code>)</td><td><code>409 CANCEL_PENDING</code></td><td>—</td></tr><tr><td>Đơn đã <code>CANCELLED</code></td><td><code>409 ALREADY_CANCELLED</code></td><td>—</td></tr></tbody></table></div>
+<p><code>reference</code> của đơn đã hủy <strong>không dùng lại được</strong> (xem <a href="#54-chống-tạo-trùng">5.4</a>).</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{ "id": 884512, "billCodes": ["6156980"], "result": "CANCEL_REQUESTED", "requestNo": "TRB-1024" }</code></pre></div>
+<p><code>billCodes</code> = mọi bill của đơn bị ảnh hưởng (đơn <code>DRAFT</code>: <code>[]</code>).</p>
+<hr>
+<h3 id="611-giả-lập-hành-trình-chỉ-khóa-thử">6.11 Giả lập hành trình (chỉ khóa thử)</h3>
+<p><code>POST /sandbox/shipments/{billCode}/events</code> — đổi trạng thái đơn thử để kiểm thử luồng tra hành trình / hủy đơn.</p>
+<div class="code"><div class="code-bar"><span>json</span><button type="button" class="copy">Chép</button></div><pre><code>{ "status": "IN_TRANSIT", "description": "Departed facility", "location": "Singapore" }</code></pre></div>
+<p><code>status</code>: <code>RECEIVED</code> · <code>IN_TRANSIT</code> · <code>DELIVERED</code> · <code>CANCELLED</code> (giả lập CS xác nhận hủy) · <code>CANCEL_REJECTED</code> (giả lập CS từ chối yêu cầu hủy, <code>description</code> = lý do). Gọi bằng khóa thật → <code>404</code>.</p>
+<hr>
+<h2 id="7-mã-lỗi">7. Mã lỗi</h2>
+<div class="table"><table><thead><tr><th><code>code</code></th><th>HTTP</th><th>Nghĩa / cách xử lý</th></tr></thead><tbody><tr><td><code>SUCCESS</code></td><td>200</td><td>Thành công</td></tr><tr><td><code>VALIDATION_ERROR</code></td><td>400</td><td>Sai dữ liệu — xem <code>errors[]</code></td></tr><tr><td><code>INVALID_JSON</code></td><td>400</td><td>Body không phải JSON hợp lệ / sai UTF-8</td></tr><tr><td><code>ACCOUNT_INVALID</code></td><td>401</td><td><code>X-VA-Account</code> không tồn tại hoặc đã bị thu hồi</td></tr><tr><td><code>SIGNATURE_INVALID</code></td><td>401</td><td>Sai chữ ký — kiểm tra chuỗi cần ký (<a href="#41-cách-tính-chữ-ký">4.1</a>)</td></tr><tr><td><code>TIMESTAMP_EXPIRED</code></td><td>401</td><td>Giờ máy gửi lệch quá 5 phút — đồng bộ giờ (NTP)</td></tr><tr><td><code>NONCE_REUSED</code></td><td>401</td><td><code>X-VA-Nonce</code> đã dùng — mỗi request một nonce mới</td></tr><tr><td><code>IP_NOT_ALLOWED</code></td><td>403</td><td>IP không nằm trong danh sách đã đăng ký</td></tr><tr><td><code>API_DISABLED</code></td><td>403</td><td>Tài khoản đang bị tạm khóa API — liên hệ CS</td></tr><tr><td><code>NOT_FOUND</code></td><td>404</td><td>Không có bill / đơn, hoặc không thuộc tài khoản</td></tr><tr><td><code>DUPLICATE_IN_BATCH</code></td><td>400</td><td>2 đơn trong cùng batch trùng <code>reference</code></td></tr><tr><td><code>SERVICE_NOT_FOUND</code></td><td>422</td><td><code>carrier</code> / <code>hub</code> không có trong danh mục</td></tr><tr><td><code>SERVICE_NOT_AVAILABLE</code></td><td>422</td><td>Hub không phục vụ nước đến này</td></tr><tr><td><code>POSTCODE_NOT_SERVED</code></td><td>422</td><td>Hub không giao tới mã bưu chính này</td></tr><tr><td><code>CURRENCY_MISMATCH</code></td><td>422</td><td>Hub bắt buộc tiền tệ khác — <code>errors[0].expected</code> là tiền tệ đúng</td></tr><tr><td><code>REFERENCE_CONFLICT</code></td><td>409</td><td><code>reference</code> đã dùng cho một đơn khác nội dung — <code>errors[0].expected</code> là bill / <code>id</code> đơn đó (<a href="#54-chống-tạo-trùng">5.4</a>)</td></tr><tr><td><code>INVOICE_REQUIRED</code></td><td>422</td><td>Hàng hóa chưa khai invoice / dòng hàng thiếu thông tin / đơn giá = 0</td></tr><tr><td><code>PACKAGE_NO_REQUIRED</code></td><td>422</td><td>Hub mỗi kiện 1 bill: dòng invoice thiếu <code>packageNo</code>, hoặc có kiện không có mặt hàng nào</td></tr><tr><td><code>SHIPPER_PROFILE_INCOMPLETE</code></td><td>422</td><td>Không gửi <code>shipper</code> mà hồ sơ khách tại Việt An thiếu tên / điện thoại / địa chỉ</td></tr><tr><td><code>ALREADY_SHIPPED</code></td><td>409</td><td>Đơn đã nhận hàng / đang đi — không hủy được</td></tr><tr><td><code>CANCEL_PENDING</code></td><td>409</td><td>Đơn đã có yêu cầu hủy đang chờ CS</td></tr><tr><td><code>ALREADY_CANCELLED</code></td><td>409</td><td>Đơn đã hủy</td></tr><tr><td><code>NOT_ISSUED</code></td><td>409</td><td>Lấy nhãn cho đơn chưa cấp bill (<code>DRAFT</code>)</td></tr><tr><td><code>RATE_LIMITED</code></td><td>429</td><td>Vượt giới hạn — đợi <code>Retry-After</code> giây</td></tr><tr><td><code>PAYLOAD_TOO_LARGE</code></td><td>413</td><td>Body &gt; 2 MB</td></tr><tr><td><code>INTERNAL_ERROR</code></td><td>500</td><td>Lỗi máy chủ — thử lại, báo CS kèm <code>requestId</code> nếu lặp lại</td></tr><tr><td><code>SERVICE_UNAVAILABLE</code></td><td>503</td><td>Đang bảo trì — thử lại sau</td></tr></tbody></table></div>
+<p>Mã lỗi từng trường (<code>errors[].code</code>): <code>REQUIRED</code> · <code>TOO_LONG</code> · <code>INVALID_FORMAT</code> · <code>INVALID_VALUE</code> · <code>MUST_BE_POSITIVE</code> · <code>NOT_ALLOWED</code> (trường không áp dụng, ví dụ <code>iossNo</code> ngoài EU).</p>
+<hr>
+<h2 id="8-phụ-lục">8. Phụ lục</h2>
+<h3 id="81-hình-thức-xuất-khẩu-invoiceexporttype">8.1 Hình thức xuất khẩu (<code>invoice.exportType</code>)</h3>
+<div class="table"><table><thead><tr><th>Giá trị</th><th>Nghĩa</th></tr></thead><tbody><tr><td><code>GIFT</code></td><td>Quà tặng, không giá trị thương mại</td></tr><tr><td><code>SAMPLE</code></td><td>Hàng mẫu</td></tr><tr><td><code>OTHER</code></td><td>Khác — ghi lý do ở <code>exportReason</code></td></tr></tbody></table></div>
+<h3 id="82-loại-kiện-packagespackagetype">8.2 Loại kiện (<code>packages[].packageType</code>)</h3>
+<div class="table"><table><thead><tr><th>Giá trị</th><th>Nghĩa</th></tr></thead><tbody><tr><td><code>CARTON</code></td><td>Thùng carton (mặc định)</td></tr><tr><td><code>BAG</code></td><td>Bao / túi</td></tr><tr><td><code>PALLET</code></td><td>Pallet</td></tr><tr><td><code>WOODEN_CASE</code></td><td>Kiện gỗ</td></tr></tbody></table></div>
+<h3 id="83-đơn-vị-tính-invoiceitemsunit">8.3 Đơn vị tính (<code>invoice.items[].unit</code>)</h3>
+<p><code>PCS</code> (mặc định) · <code>SETS</code> · <code>BOX</code> · <code>BAG</code> · <code>PAIRS</code> · <code>ROLLS</code>. Đơn vị khác: ghi chữ tự do ≤ 20 ký tự (ví dụ <code>KG</code>, <code>M</code>) — khi đó <code>quantity</code> được phép có số lẻ.</p>
+<h3 id="84-quy-tắc-cân-tính-cước">8.4 Quy tắc cân tính cước</h3>
+<ul><li>Cân quy đổi 1 kiện = <code>Dài × Rộng × Cao (cm) / 5000</code>.</li><li>Cân tính cước 1 kiện = <code>max(cân thực, cân quy đổi)</code>.</li><li><strong>Mọi dịch vụ trừ Ecommerce:</strong> kích thước làm tròn lên 0,5 cm (30,2 → 30,5); mỗi kiện lấy <code>max(cân thực, cân quy đổi)</code> làm tròn <strong>lên</strong> bậc 0,5 kg rồi nhân số kiện (1,2 kg → 1,5 kg; 3 kiện → 4,5 kg). UPS Expedited làm tròn lên bậc 1 kg.</li><li><strong>Mốc tổng:</strong> DHL tổng trên 30 kg, FedEx tổng trên 20,5 kg (FedEx FICP trên 32,5 kg) thì tổng làm tròn lên bậc 1 kg.</li><li>Ví dụ (DHL, 2 kiện 40 × 30 × 20 cm, mỗi kiện 3,2 kg): quy đổi 4,8 kg → 5 kg / kiện; cân tính cước max(3,2; 4,8) → 5 kg × 2 = <strong>10 kg</strong>; <code>grossWeightKg</code> = 6,4, <code>volumetricWeightKg</code> = 10, <code>chargeableWeightKg</code> = 10.</li><li><strong>Ecommerce:</strong> không làm tròn kích thước; cân từng kiện làm tròn lên bậc 0,05 kg khi dưới 1 kg (0,21 → 0,25), bậc 0,1 kg từ 1 kg (1,11 → 1,2).</li><li>Số cân trả về lúc tạo đơn là <strong>tạm tính</strong>; cân chính thức theo kho Việt An khi nhận hàng.</li></ul>
+<h3 id="85-trạng-thái-vận-chuyển-trackingstatus">8.5 Trạng thái vận chuyển (<code>trackingStatus</code>)</h3>
+<div class="table"><table><thead><tr><th>Giá trị</th><th>Nghĩa</th></tr></thead><tbody><tr><td><code>DRAFT</code></td><td>Đơn chờ CS duyệt, chưa có bill</td></tr><tr><td><code>CREATED</code></td><td>Đã cấp bill, Việt An chưa nhận hàng</td></tr><tr><td><code>RECEIVED</code></td><td>Kho Việt An đã nhận hàng</td></tr><tr><td><code>IN_TRANSIT</code></td><td>Đã rời kho, đang vận chuyển</td></tr><tr><td><code>DELIVERED</code></td><td>Đã giao</td></tr><tr><td><code>CANCEL_REQUESTED</code></td><td>Đã gửi yêu cầu hủy, chờ CS</td></tr><tr><td><code>CANCELLED</code></td><td>Đã hủy</td></tr></tbody></table></div>
+<h3 id="86-hub-mỗi-kiện-1-bill">8.6 Hub mỗi kiện 1 bill</h3>
+<p>Một số tuyến (ví dụ Chuyên tuyến Úc AuPost, EU, Canada, UK — xem <code>perPackageBill</code> ở <a href="#62-danh-mục-dịch-vụ">6.2</a>) yêu cầu <strong>mỗi kiện một bill và một invoice riêng</strong>:</p>
+<ul><li>Đơn có tổng N kiện được cấp N số bill (<code>billCodes</code>), bill thứ k ứng với kiện thứ k.</li><li>Mỗi dòng <code>invoice.items</code> phải có <code>packageNo</code> (1..N); mỗi kiện phải có ít nhất 1 mặt hàng.</li><li>Nhãn, invoice và hành trình đi theo từng bill.</li></ul>
+<h3 id="87-danh-sách-kiểm-thử-trước-khi-chạy-thật">8.7 Danh sách kiểm thử trước khi chạy thật</h3>
+<p>Chạy bằng <strong>khóa thử</strong>, gửi danh sách số bill thử / <code>requestId</code> cho CS nghiệm thu:</p>
+<ol><li><code>POST /ping</code> thành công; cố ý sai <code>secret</code> → <code>SIGNATURE_INVALID</code>; gửi lại cùng nonce → <code>NONCE_REUSED</code>.</li><li>Lấy danh mục dịch vụ, quốc gia; tra 1 mã bưu chính.</li><li>Tạo 1 đơn <code>PACK</code> nhiều dòng kiện, nhiều mặt hàng → <code>ISSUED</code>.</li><li>Tạo 1 đơn <code>DOC</code>.</li><li>Gửi lại body bước 3 (nonce / chữ ký mới) → <code>duplicated: true</code>, cùng <code>billCode</code>; đổi <code>receiver.address1</code> mà giữ <code>reference</code> → <code>409 REFERENCE_CONFLICT</code>.</li><li>Tạo 1 đơn hub mỗi kiện 1 bill (2 kiện) → 2 <code>billCodes</code>.</li><li>Đơn sai dữ liệu (thiếu thành phố, địa chỉ &gt; 30 ký tự) → xử lý được <code>VALIDATION_ERROR</code>.</li><li>Batch 3 đơn trong đó 1 đơn lỗi → 2 thành công, 1 lỗi.</li><li>Lấy nhãn <code>LABEL_A6</code>, <code>BILL_A4</code>, <code>INVOICE</code>; in thử trên máy in thực tế.</li><li>Giả lập <code>IN_TRANSIT</code>, <code>DELIVERED</code> (<a href="#611-giả-lập-hành-trình-chỉ-khóa-thử">6.11</a>) → tra hành trình thấy đúng.</li><li>Hủy 1 đơn → <code>CANCEL_REQUESTED</code>, giả lập <code>CANCELLED</code> → xem đơn thấy <code>CANCELLED</code>; giả lập <code>CANCEL_REJECTED</code> → <code>cancelRequest.status</code> = <code>REJECTED</code>; đơn hub mỗi kiện 1 bill hủy bằng bill thứ 2 → cả 2 bill <code>CANCELLED</code>.</li><li>Tra hành trình batch gồm 1 bill đúng và 1 bill không có → ghép đúng kết quả theo <code>billCode</code>.</li><li>Xử lý <code>429 RATE_LIMITED</code> (đợi <code>Retry-After</code>).</li></ol>
+<hr>
+<h2 id="9-câu-hỏi-thường-gặp">9. Câu hỏi thường gặp</h2>
+<p><strong>Tạo đơn xong có cần làm gì trên portal không?</strong> Không. Đơn tạo qua API hiện ngay trong "Đơn hàng của tôi" trên portal Việt An; khách vẫn xem / in / tra cứu được ở đó.</p>
+<p><strong>Có sửa đơn được không?</strong> Bản v1 chưa có API sửa. Đơn sai: hủy (<a href="#610-hủy-vận-đơn">6.10</a>) rồi tạo lại, hoặc liên hệ CS sửa.</p>
+<p><strong>Timeout khi tạo đơn thì sao?</strong> Gửi lại cùng <code>reference</code> và cùng body, với timestamp / nonce / chữ ký <strong>mới</strong>. Đơn đã tạo thì nhận lại với <code>duplicated: true</code> — không bị tạo 2 lần (<a href="#54-chống-tạo-trùng">5.4</a>).</p>
+<p><strong>Có báo giá cước qua API không?</strong> Chưa có ở v1 (dự kiến v2).</p>
+<p><strong>Có webhook báo trạng thái không?</strong> Chưa có ở v1 (dự kiến v2). Hiện tra định kỳ bằng <code>POST /tracking/batch</code>, không dưới 30 phút / bill.</p>
+<p><strong>Người gửi trên bill là ai?</strong> Mặc định theo hồ sơ khách tại Việt An. Gửi <code>shipper</code> để ghi người gửi khác (ví dụ từng shop của sàn).</p>
+<p><strong>Vì sao địa chỉ người nhận tối đa 30 ký tự / dòng?</strong> Giới hạn in nhãn của các hãng quốc tế. Địa chỉ dài: tách sang <code>address2</code>, <code>address3</code>.</p>
+<hr>
+<h2 id="10-lịch-sử-thay-đổi">10. Lịch sử thay đổi</h2>
+<div class="table"><table><thead><tr><th>Phiên bản</th><th>Ngày</th><th>Nội dung</th></tr></thead><tbody><tr><td>1.0 (dự thảo)</td><td>17/12/2026</td><td>Bản đầu: xác thực chữ ký, danh mục, tạo đơn / batch, nhãn, hành trình, hủy, khóa thử (sandbox)</td></tr><tr><td>1.0 (dự thảo)</td><td>17/12/2026</td><td>Sửa sau rà soát: gửi lại sau timeout (nonce mới), <code>REFERENCE_CONFLICT</code>, <code>reference</code> không dùng lại sau hủy, <code>cancelRequest</code>, theo dõi đơn chờ duyệt 15 phút, response <code>DRAFT</code>, hủy cả đơn nhiều bill, ví dụ cân 10 kg, <code>errors</code> ở lỗi nghiệp vụ, ví dụ tracking batch</td></tr></tbody></table></div>
+
+</main>
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>{navigator.clipboard.writeText(b.closest('.code').querySelector('code').innerText);b.textContent='Đã chép';setTimeout(()=>b.textContent='Chép',1200)}));
+const links=[...document.querySelectorAll('nav a')];
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+document.querySelector('nav input').addEventListener('input',e=>{const q=fold(e.target.value);links.forEach(a=>a.style.display=fold(a.textContent).includes(q)?'':'none')});
+const heads=links.map(a=>document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+const obs=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+en.target.id))}})},{rootMargin:'0px 0px -75% 0px'});
+heads.forEach(h=>obs.observe(h));
+</script>
+</body>
+</html>

@@ -42,3 +42,14 @@ export function shipperFromProfile(current: Shipper, profile: CustomerProfile): 
   }
   return fill;
 }
+
+/**
+ * Khách mới: SĐT người gửi khác hồ sơ khách mới đang làm = người khác (backend tách hồ sơ riêng khi in) → các ô còn nguyên
+ * thông tin điền sẵn của người trước phải xóa, không thì email / MST / địa chỉ người trước dính sang khách này.
+ */
+export function leftoverFields(current: Shipper, profile: CustomerProfile): Array<'contact' | 'address' | 'taxId' | 'email'> {
+  const key = (v?: string | null) => (v ?? '').replace(/\D/g, '').slice(-9);
+  if (key(profile.phone).length < 9 || key(current.tel).length < 9 || key(current.tel) === key(profile.phone)) return [];
+  const old = shipperFromProfile({ ...current, contact: '', address: '', taxId: '', email: '' }, profile);
+  return (['contact', 'address', 'taxId', 'email'] as const).filter(k => !!old[k] && old[k] === (current[k] ?? '').trim());
+}

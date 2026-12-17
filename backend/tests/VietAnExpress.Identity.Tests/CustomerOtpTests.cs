@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -42,7 +42,7 @@ public class CustomerOtpTests
     private static async Task<AuthSession> Password(IdentityFixture f, string userName = IdentityFixture.UserName, string password = IdentityFixture.Password) =>
         (await f.Login.Handle(new LoginCommand(userName, password, false), Ct)).Value;
 
-    private static string SentCode(IdentityFixture f) => Regex.Match(f.Email.Sent[^1].Body, @"bạn: (\d{6})").Groups[1].Value;
+    private static string SentCode(IdentityFixture f) => Regex.Match(f.Email.Sent[^1].Body, @"bạn:\s+(\d{6})").Groups[1].Value;
 
     [Fact]
     public async Task Tat_OTP_thi_dang_nhap_nhu_cu()

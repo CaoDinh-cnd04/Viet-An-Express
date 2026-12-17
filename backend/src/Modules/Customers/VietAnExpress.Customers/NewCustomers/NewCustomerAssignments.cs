@@ -35,6 +35,12 @@ internal sealed class NewCustomerAssignments
         if (_assigned.TryAdd(customerId, 0)) Save();
     }
 
+    /// <summary>Dòng khách mới trống được dùng lại cho khách khác → phải gán lại từ đầu.</summary>
+    public void Forget(long customerId)
+    {
+        if (_assigned.TryRemove(customerId, out _)) Save();
+    }
+
     private void Load()
     {
         try

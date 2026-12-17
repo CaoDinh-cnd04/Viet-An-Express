@@ -15,6 +15,9 @@ describe('needsCustomer', () => {
     expect(needsCustomer({ accountType: 'customer', customerCode: 'SGB', companyName: 'SGB' }, '/orders/new')).toBe(false);
     expect(needsCustomer(undefined, '/orders/new')).toBe(false);
   });
+  it('khách mới chưa lưu (chưa có mã khách) vào được trang tạo đơn (08/12/2026)', () => {
+    expect(needsCustomer({ ...agent, customerId: 0, newCustomer: true, pendingNewCustomer: true }, '/orders/new')).toBe(false);
+  });
   it('trang chọn khách không dùng làm đích quay lại sau đăng nhập', () => {
     expect(safeNextPath(CHOOSE_CUSTOMER_PATH)).toBe(PORTAL_HOME);
   });

@@ -55,10 +55,10 @@ internal sealed class ManagedOrdersController : ApiControllerBase
     [HttpGet("print")]
     [HasPermission(ShipmentsPermissions.ManagedOrders)]
     [Produces("text/html")]
-    public async Task<IActionResult> Print([FromQuery] string? bills, [FromQuery] string? doc, CancellationToken ct)
+    public async Task<IActionResult> Print([FromQuery] string? bills, [FromQuery] string? doc, [FromQuery] string? duty, CancellationToken ct)
     {
         var list = (bills ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var result = await Sender.Send(new PrintOrdersQuery(list, doc ?? "", Managed: true), ct);
+        var result = await Sender.Send(new PrintOrdersQuery(list, doc ?? "", duty, Managed: true), ct);
         return result.IsSuccess ? Content(result.Value, "text/html; charset=utf-8") : Problem(result.Error);
     }
 

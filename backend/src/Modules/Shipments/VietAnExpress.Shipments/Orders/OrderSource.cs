@@ -12,5 +12,5 @@ internal static class OrderSource
 
     /// <summary>Đơn đã cấp bill, kể cả đã xóa — copy đơn tạo đơn mới dùng được cho cả 2.</summary>
     public static IQueryable<LegacyOrder> ActiveOrDeleted(ShipmentsDbContext db) =>
-        db.LegacyOrders.IgnoreQueryFilters().Where(o => o.OrderNumber != null && o.Status != LegacyOrder.DraftStatus);
+        db.LegacyOrders.IgnoreQueryFilters().Where(o => o.OrderNumber != null);
 }

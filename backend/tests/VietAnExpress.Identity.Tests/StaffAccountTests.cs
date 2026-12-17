@@ -97,6 +97,23 @@ public class StaffAccountTests
     }
 
     [Fact]
+    public async Task Tai_khoan_con_trung_ten_va_mat_khau_luon_vao_dong_ID_nho_nhat()
+    {
+        // Hệ thống cũ bấm lưu 2–3 lần (TCustomer_NguoiLienLac 15–17, 2022): cùng tên, cùng mật khẩu → mỗi lần đăng nhập phải vào cùng 1 dòng.
+        await using var f = new IdentityFixture();
+        var later = new StaffAccount(IdentityFixture.CustomerId, "pta.trung", StaffPassword, "Dòng sau", null, null, DateTime.Now);
+        var first = new StaffAccount(IdentityFixture.CustomerId, "pta.trung", StaffPassword, "Dòng đầu", null, null, DateTime.Now);
+        f.Db.StaffAccounts.Add(later);
+        f.Db.Entry(later).Property(x => x.Id).CurrentValue = 17;
+        f.Db.StaffAccounts.Add(first);
+        f.Db.Entry(first).Property(x => x.Id).CurrentValue = 15;
+        await f.Db.SaveChangesAsync(Ct);
+
+        var user = (await f.Login.Handle(new LoginCommand("pta.trung", StaffPassword, false), Ct)).Value.User;
+        Assert.Equal("Dòng đầu", user.FullName);
+    }
+
+    [Fact]
     public async Task Nguoi_lien_he_khong_co_ten_dang_nhap_khong_phai_tai_khoan_con()
     {
         await using var f = new IdentityFixture();

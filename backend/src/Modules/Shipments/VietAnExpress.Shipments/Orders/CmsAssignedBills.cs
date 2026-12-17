@@ -12,7 +12,12 @@ namespace VietAnExpress.Shipments.Orders;
 internal interface ICmsAssignedBills
 {
     Task<IReadOnlyList<long>> OrderIdsAsync(long customerId, CancellationToken ct);
+
+    /// <summary>Khách CMS đang gán cho từng số bill (dbo.Orders.CustomerID); bill CMS chưa nhập thì không có trong kết quả.</summary>
+    Task<IReadOnlyDictionary<long, long>> CustomerIdsAsync(IReadOnlyCollection<long> orderNumbers, CancellationToken ct);
 }
+
+internal sealed record CmsBillCustomer(long OrderNumber, long CustomerId);
 
 /// <summary>Chưa có bảng dbo.Orders / lỗi SQL → không có bill nào (như các bộ đọc dbo.Orders khác).</summary>
 internal sealed class CmsAssignedBillsReader(ShipmentsDbContext db, ILogger<CmsAssignedBillsReader> logger) : ICmsAssignedBills
@@ -37,6 +42,30 @@ internal sealed class CmsAssignedBillsReader(ShipmentsDbContext db, ILogger<CmsA
         {
             logger.LogWarning(e, "Không đọc được bill CMS gán khách {CustomerId} ở dbo.Orders", customerId);
             return [];
+        }
+    }
+
+    public async Task<IReadOnlyDictionary<long, long>> CustomerIdsAsync(IReadOnlyCollection<long> orderNumbers, CancellationToken ct)
+    {
+        if (orderNumbers.Count == 0 || !db.Database.IsSqlServer()) return new Dictionary<long, long>();
+        var list = string.Join(',', orderNumbers);
+        try
+        {
+            var rows = await db.Database.SqlQuery<CmsBillCustomer>($"""
+                IF OBJECT_ID(N'dbo.Orders', N'U') IS NOT NULL
+                    SELECT CAST(O.OrderNumber AS bigint) AS OrderNumber, CAST(MAX(O.CustomerID) AS bigint) AS CustomerId
+                    FROM dbo.Orders O
+                    WHERE O.OrderNumber IN (SELECT value FROM STRING_SPLIT({list}, N','))
+                    GROUP BY O.OrderNumber;
+                ELSE
+                    SELECT CAST(0 AS bigint) AS OrderNumber, CAST(0 AS bigint) AS CustomerId WHERE 1 = 0;
+                """).ToListAsync(ct);
+            return rows.ToDictionary(r => r.OrderNumber, r => r.CustomerId);
+        }
+        catch (Exception e) when (e is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
+        {
+            logger.LogWarning(e, "Không đọc được khách CMS gán cho bill {Bills} ở dbo.Orders", list);
+            return new Dictionary<long, long>();
         }
     }
 }

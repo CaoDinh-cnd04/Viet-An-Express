@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { fill } from '@/shared/i18n';
 import { isPhone, PHONE_MESSAGE } from '@/shared/lib/phone';
-import { BRANCH_ENABLED, DUTY_TERMS_ENABLED, MULTI_CATEGORY, PACKAGE_CATEGORY, PACKAGE_ITEM_DESCRIPTION, RULES } from './constants';
+import { BRANCH_ENABLED, DUTY_TERMS_ENABLED, MULTI_CATEGORY, PACKAGE_CATEGORY, PACKAGE_ITEM_DESCRIPTION, RULES, SHIPPER_TAX_ID_REQUIRED } from './constants';
+import { SHIPPER_TAX_ID_MESSAGE, validShipperTaxId } from './lib/shipper-tax-id';
 import { DEFAULT_UNIT, qtyError, UNIT_MAX } from './lib/units';
 import { hasMaxDecimals } from './lib/decimal';
 import { euCountryCode } from '@/shared/config/eu';
@@ -70,6 +71,8 @@ export const createOrderSchema = z
       tel: required().refine(isPhone, PHONE_MESSAGE),
       address: required().max(RULES.shipperAddressMax, maxLen(RULES.shipperAddressMax)),
       taxId: optional,
+      /** MST / CCCD ở hồ sơ khách (TCustomer.TaxCode) — chỉ để không báo lỗi giá trị cũ, không lưu (16/12/2026). */
+      profileTaxId: z.string().optional(),
       email: optionalEmail,
       country: required(),
       branch: BRANCH_ENABLED ? required('Chọn chi nhánh gửi') : optional
@@ -132,6 +135,10 @@ export const createOrderSchema = z
   })
   .superRefine((v, ctx) => {
     const issue = (path: (string | number)[], message = REQUIRED) => ctx.addIssue({ code: 'custom', path, message });
+
+    if (!validShipperTaxId(v.shipper.taxId, v.shipper.profileTaxId)) issue(['shipper', 'taxId'], SHIPPER_TAX_ID_MESSAGE);
+    else if (SHIPPER_TAX_ID_REQUIRED && v.shipment.type === 'PACK' && !v.shipper.taxId.trim())
+      issue(['shipper', 'taxId'], 'Nhập MST / CCCD (bắt buộc với hàng hóa)');
 
     const countryCode = euCountryCode(v.receiver.country.trim() ? v.receiver.country : v.receiver.countryCode);
     if (!validateIossNo(countryCode, v.receiver.iossNo)) issue(['receiver', 'iossNo'], IOSS_MESSAGE);

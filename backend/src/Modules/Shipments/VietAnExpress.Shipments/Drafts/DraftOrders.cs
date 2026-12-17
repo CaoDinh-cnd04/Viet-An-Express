@@ -32,29 +32,24 @@ internal static class DraftOrders
     }
 
     /// <summary>
-    /// "Chờ in" (ready) khi đủ thông tin để cấp bill: người gửi, người nhận (tên, nước, địa chỉ), dịch vụ + hub; chứng từ thêm cân &gt; 0
-    /// (hàng hóa không bắt cân từ 12/11/2026, như PrintReadiness) — còn lại là "nháp".
-    /// Hàm thuần — có test.
+    /// "Sẵn sàng in" (ready) khi nút In cấp bill được: dùng đúng kiểm tra của In (<see cref="PrintReadiness"/>) — 08/12/2026, trước kiểm tra
+    /// riêng lỏng hơn (không xét thành phố, tỉnh / bang Mỹ…) nên bảng ghi "Sẵn sàng in" mà bấm In báo thiếu. Còn lại là "nháp". Hàm thuần — có test.
     /// </summary>
-    public static bool IsReady(LegacyOrder o) =>
-        !string.IsNullOrWhiteSpace(o.SenderName)
-        && !string.IsNullOrWhiteSpace(o.ConsigneeName)
-        && !string.IsNullOrWhiteSpace(o.ConsigneeCountry)
-        && !string.IsNullOrWhiteSpace(o.ConsigneeAddress1)
-        && o.ServiceName?.Contains('|') == true // "Hãng|Hub" — chưa chọn hub thì chỉ có tên hãng
-        && (o.WeightKg > 0 || !LegacyOrderView.IsDocument(o.GoodsName));
+    public static bool IsReady(LegacyOrder o, IReadOnlyList<LegacyPackageLine>? packages = null, IReadOnlyList<LegacyInvoiceLine>? items = null) =>
+        PrintReadiness.Missing(OrderCopy.FromLegacy(o, packages ?? [], items ?? [])).Count == 0;
 
     public static DraftDto ToDto(LegacyOrder o, IReadOnlyList<LegacyPackageLine> packages, IReadOnlyList<LegacyInvoiceLine> items)
     {
         var weight = (o.WeightKg ?? 0).ToString("0.##", CultureInfo.InvariantCulture);
+        var payload = OrderCopy.FromLegacy(o, packages, items);
         return new DraftDto(
             o.Id.ToString(CultureInfo.InvariantCulture),
-            IsReady(o) ? DraftInput.StatusReady : DraftInput.StatusDraft,
+            PrintReadiness.Missing(payload).Count == 0 ? DraftInput.StatusReady : DraftInput.StatusDraft,
             o.ConsigneeName ?? "", o.ConsigneeCountry ?? "", o.ServiceName?.Replace("|", " - ") ?? "",
             VaBillCode.BranchOfPrefix(o.VaBill) ?? "", o.CustomerBill ?? "",
             $"{o.Pieces ?? 0} kiện · {weight} kg", o.GoodsName ?? "",
             (o.ModifyDate ?? o.CreateDate)?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "",
-            JsonSerializer.SerializeToElement(OrderCopy.FromLegacy(o, packages, items), Json),
+            JsonSerializer.SerializeToElement(payload, Json),
             CreatedByVietAn: o.CreateUser > 0);
     }
 }

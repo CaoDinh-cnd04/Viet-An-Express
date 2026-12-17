@@ -16,6 +16,9 @@ export function SiteFooter() {
             <span>{COMPANY.name}</span>
           </div>
           <p>{t('Chuyển phát nhanh quốc tế door-to-door. Nhanh chóng – Chính xác – An toàn – Tiết kiệm.')}</p>
+          <a className={styles.moit} href={COMPANY.moitNoticeUrl} target="_blank" rel="noopener noreferrer">
+            <img src="/images/da-thong-bao-bct.png" alt={t('Đã thông báo Bộ Công Thương')} width={107} height={40} />
+          </a>
         </div>
         <nav aria-label={t('Liên kết trang')}>
           <h3>{t('Khám phá')}</h3>

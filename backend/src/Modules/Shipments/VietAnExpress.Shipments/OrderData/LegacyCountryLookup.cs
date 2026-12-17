@@ -33,6 +33,22 @@ internal static class LegacyCountryLookup
         return matches.Count == 1 ? matches[0] : null;
     }
 
+    /// <summary>
+    /// Tên nước hiển thị ở form = tên dbo.Countries cùng mã (11/12/2026: world-countries ghi "Türkiye" → gõ "turk" / "turkey" không ra;
+    /// dbo.Countries "Turkey" — cũng là tên lưu vào đơn). Mã không có / trùng trong bảng cũ thì giữ tên quốc tế. Hàm thuần — có test.
+    /// </summary>
+    public static IReadOnlyList<Geo.CountryInfo> WithLegacyNames(IReadOnlyList<Geo.CountryInfo> countries, IReadOnlyList<LegacyCountryRow> legacy)
+    {
+        var names = legacy.Where(c => c.Code?.Trim().Length == 2 && !string.IsNullOrWhiteSpace(c.Name))
+            .GroupBy(c => c.Code!.Trim().ToUpperInvariant())
+            .Where(g => g.Count() == 1)
+            .ToDictionary(g => g.Key, g => g.Single().Name.Trim());
+        return countries
+            .Select(c => names.TryGetValue(c.Code.ToUpperInvariant(), out var name) ? c with { Name = name } : c)
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     /// <summary>Mã 2 ký tự của nước đến để in: theo CountryID, không có thì khớp tên (vd "Korea, South" → KR). Hàm thuần — có test.</summary>
     public static string? CodeOf(IReadOnlyList<LegacyCountryRow> countries, int? id, string? name)
     {

@@ -39,6 +39,37 @@ public class CopyOrderTests
     }
 
     [Fact]
+    public async Task Nhap_portal_da_duoc_phan_mem_cu_in_la_don_da_in()
+    {
+        // Phần mềm cũ in nháp portal chỉ ghi OrderNumber, giữ Status 0 (MaVanDon 914395, 08/12/2026) → đơn đã in, không còn là nháp
+        // (In lại trên portal sẽ cấp số mới đè bill đã đi); đơn hệ thống cũ lưu mà chưa in (Status 1, chưa số) vẫn là nháp.
+        await using var db = Db();
+        db.LegacyOrders.Add(new LegacyOrder { Id = 200, CustomerId = 42, OrderNumber = 6193378, Status = LegacyOrder.DraftStatus });
+        db.LegacyOrders.Add(new LegacyOrder { Id = 201, CustomerId = 42, Status = LegacyOrder.IssuedStatus });
+        db.LegacyOrders.Add(new LegacyOrder { Id = 202, CustomerId = 42, OrderNumber = 6193379, Status = LegacyOrder.DeletedStatus });
+        await db.SaveChangesAsync(Ct);
+
+        Assert.Equal([200L], await db.LegacyOrders.Select(o => o.Id).ToListAsync(Ct));
+        Assert.Equal([201L], await db.Drafts().Select(o => o.Id).ToListAsync(Ct));
+        Assert.True((await new CopyOrderHandler(db, Access(db)).Handle(new("6193378"), Ct)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Tai_khoan_con_khong_thay_bill_nhan_vien_tao_trung_so_Customer_Staff_ID()
+    {
+        // CRM ghi Customer_Staff_ID = mã nhân viên phụ trách (USERS.ID) — trùng ID tài khoản con 7 không được thành bill của tài khoản con đó.
+        await using var db = Db();
+        db.LegacyOrders.Add(new LegacyOrder { Id = 300, CustomerId = 42, OrderNumber = 90000301, CustomerStaffId = 7, CreateUser = 0 });
+        db.LegacyOrders.Add(new LegacyOrder { Id = 301, CustomerId = 42, OrderNumber = 90000302, CustomerStaffId = 7, CreateUser = 1157 });
+        db.LegacyOrders.Add(new LegacyOrder { Id = 302, CustomerId = 42, OrderNumber = 90000303, CustomerStaffId = 7 });
+        await db.SaveChangesAsync(Ct);
+
+        var access = Access(db, staffId: 7);
+        var ids = await access.Apply(db.LegacyOrders, await access.ScopeAsync(Ct)).Select(o => o.Id).OrderBy(x => x).ToListAsync(Ct);
+        Assert.Equal([300L, 302L], ids);
+    }
+
+    [Fact]
     public async Task Copy_khong_doc_don_cua_khach_khac_hoac_nhan_vien_khac()
     {
         await using var db = Db();

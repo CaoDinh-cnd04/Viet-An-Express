@@ -39,6 +39,14 @@ public class HsLookupTests
         Assert.True(text.VerifiedOnly); // mặc định chỉ mã đã xác minh
     }
 
+    [Fact]
+    public void Parse_quoc_te_luon_tra_toan_danh_muc()
+    {
+        var f = HsLookupRules.Parse("all", "mango", null)!;
+        Assert.Equal(["ALL"], f.Countries);
+        Assert.False(f.VerifiedOnly); // danh mục quốc tế không có mặt hàng đã xác minh
+    }
+
     private static HsCodeEntry Row(long id, string country, string hs6, string national, string en, string? vi = null, bool verified = true, string? desc = null)
     {
         var e = (HsCodeEntry)Activator.CreateInstance(typeof(HsCodeEntry), nonPublic: true)!;

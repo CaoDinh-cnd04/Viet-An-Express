@@ -15,11 +15,13 @@ internal sealed class LegacyOrder
     public const int DraftStatus = 0;
 
     /// <summary>
-    /// Đơn chưa in: nháp portal (Status 0) hoặc đơn hệ thống cũ lưu mà chưa in (chưa có OrderNumber — 06/11/2026 người dùng chốt:
-    /// nằm ở "Đơn nháp & chưa in", khách sửa / in tiếp trên portal). Dùng cho query filter, danh sách nháp và khóa dòng.
+    /// Đơn chưa in = chưa có OrderNumber: nháp portal (Status 0) hoặc đơn hệ thống cũ lưu mà chưa in (Status 1 — 06/11/2026 người dùng chốt:
+    /// nằm ở "Đơn nháp & chưa in", khách sửa / in tiếp trên portal). Có số bill là đã in, kể cả Status 0 (08/12/2026: phần mềm cũ in nháp
+    /// portal chỉ ghi OrderNumber, giữ Status 0 — trước portal vẫn coi là nháp, In lại sẽ cấp số mới đè bill đã đi). Dùng cho danh sách nháp và khóa dòng.
+    /// Nháp Status 2 = đơn Open API khách đã hủy (17/12/2026): giữ dòng để khách tra lại thấy CANCELLED, không còn là nháp.
     /// </summary>
     public static readonly System.Linq.Expressions.Expression<Func<LegacyOrder, bool>> IsUnprinted =
-        o => o.Status == DraftStatus || o.OrderNumber == null;
+        o => o.OrderNumber == null && (o.Status == null || o.Status != DeletedStatus);
     /// <summary>Status = 1: đã cấp bill (đơn của hệ thống cũ và đơn portal đã in).</summary>
     public const int IssuedStatus = 1;
 
@@ -121,9 +123,9 @@ internal sealed class LegacyOrderConfiguration : IEntityTypeConfiguration<Legacy
     {
         b.ToTable("MaVanDon", "dbo", t => t.LegacyTable());
         b.HasKey(x => x.Id);
-        // Đơn chưa in (Status = 0 hoặc chưa có OrderNumber — xem IsUnprinted) chỉ hiện ở "Đơn nháp & chưa in", đơn đã xóa (Status 2) chỉ ở
+        // Đơn chưa in (chưa có OrderNumber — xem IsUnprinted) chỉ hiện ở "Đơn nháp & chưa in", đơn đã xóa (Status 2) chỉ ở
         // "Đơn đã xóa" — mọi truy vấn đơn khác (danh sách, tracking, bảng kê, sổ địa chỉ…) bỏ qua; 2 mục đó dùng IgnoreQueryFilters.
-        b.HasQueryFilter(x => (x.Status == null || (x.Status != LegacyOrder.DraftStatus && x.Status != LegacyOrder.DeletedStatus)) && x.OrderNumber != null);
+        b.HasQueryFilter(x => (x.Status == null || x.Status != LegacyOrder.DeletedStatus) && x.OrderNumber != null);
         b.Property(x => x.Id).HasColumnName("ID").ValueGeneratedOnAdd();
         b.Property(x => x.CustomerId).HasColumnName("CustomerID");
         b.Property(x => x.Awb).HasColumnName("AWB").HasMaxLength(20);

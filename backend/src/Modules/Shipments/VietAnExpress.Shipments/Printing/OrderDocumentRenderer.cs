@@ -48,7 +48,7 @@ internal static class OrderDocumentRenderer
             <!doctype html>
             <html lang="vi" translate="no" class="notranslate">
             <head>
-            <meta charset="utf-8"><meta name="google" content="notranslate">
+            <meta charset="utf-8"><meta name="google" content="notranslate">{{LightOnly}}
             <title>{{H(FileTitle(orders))}}</title>
             <style>{{BundleCss}}</style>
             </head>
@@ -111,7 +111,7 @@ internal static class OrderDocumentRenderer
             <!doctype html>
             <html lang="vi" translate="no" class="notranslate">
             <head>
-            <meta charset="utf-8"><meta name="google" content="notranslate">
+            <meta charset="utf-8"><meta name="google" content="notranslate">{{LightOnly}}
             <title>{{H(FileTitle(orders))}}</title>
             <style>{{ByOrderCss.Value}}</style>
             </head>
@@ -157,6 +157,14 @@ internal static class OrderDocumentRenderer
     /// Nút ẩn / hiện mục người gửi trên shipping mark (như nút Show/Hide Sender của hệ thống cũ) — bấm lại để hiện. Có ở trang nhãn A6
     /// và trang bill A4 (in kèm shipping mark, 11/11/2026; chỉ ẩn trên nhãn, liên bill giữ nguyên).
     /// </summary>
+    /// <summary>
+    /// Trang in chỉ dùng màu sáng (16/12/2026): máy một số khách bật Chrome Auto Dark / tiện ích Dark Reader / Windows tương phản cao
+    /// đổi nền trắng thành đen, chữ sáng → bill in ra khung đen, mất chữ (ảnh, QR vẫn trắng). Khai báo để các chế độ này bỏ qua trang in.
+    /// </summary>
+    private const string LightOnly =
+        "<meta name=\"color-scheme\" content=\"only light\"><meta name=\"darkreader-lock\">" +
+        "<style>:root{color-scheme:only light;forced-color-adjust:none}html,body{background:#fff}</style>";
+
     private const string SenderToggle = "<button type=\"button\" class=\"ghost\" data-toggle-sender aria-pressed=\"false\">Ẩn / hiện người gửi</button>";
 
     /// <summary>
@@ -198,7 +206,7 @@ internal static class OrderDocumentRenderer
         return $$"""
             <!doctype html>
             <html lang="vi" translate="no" class="notranslate">
-            <head><meta charset="utf-8"><meta name="google" content="notranslate"><title>{{H(FileTitle(orders, docs.Count == 1 ? docs[0] : null))}}</title><style>{{BundleCss}}</style></head>
+            <head><meta charset="utf-8"><meta name="google" content="notranslate">{{LightOnly}}<title>{{H(FileTitle(orders, docs.Count == 1 ? docs[0] : null))}}</title><style>{{BundleCss}}</style></head>
             <body>
             <div class="toolbar"><strong>{{H(what)}}</strong> · {{H(bills)}}</div>
             <p style="margin: 24px; font-size: 15px;">Đơn chứng từ (DOC) không có invoice — không có gì để in.</p>
@@ -242,7 +250,7 @@ internal static class OrderDocumentRenderer
             <!doctype html>
             <html lang="vi" translate="no" class="notranslate">
             <head>
-            <meta charset="utf-8"><meta name="google" content="notranslate">
+            <meta charset="utf-8"><meta name="google" content="notranslate">{{LightOnly}}
             <title>{{H(FileTitle(orders, doc))}}</title>
             <style>{{Css(doc)}}</style>
             </head>

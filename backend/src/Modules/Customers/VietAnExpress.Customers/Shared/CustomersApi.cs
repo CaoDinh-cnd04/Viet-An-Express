@@ -4,17 +4,19 @@ using VietAnExpress.Customers.Contracts;
 using VietAnExpress.Customers.NewCustomers;
 using VietAnExpress.Customers.Profiles;
 using VietAnExpress.Customers.VietAnUsers;
+using VietAnExpress.SharedKernel.Application;
 
 namespace VietAnExpress.Customers.Shared;
 
-internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCustomers, NewCustomerAssignments assignments, ILogger<CustomersApi> logger)
+internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCustomers, NewCustomerAssignments assignments, ILogger<CustomersApi> logger,
+    TimeProvider clock)
     : ICustomersApi
 {
     public async Task<CustomerSummary?> GetByIdAsync(long customerId, CancellationToken cancellationToken = default)
     {
         var c = await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == customerId, cancellationToken);
         if (c is null) return null;
-        var summary = ToSummary(c);
+        var summary = (await ToSummariesAsync([c], cancellationToken))[0];
         if (!summary.IsNew) return summary;
         // Khách mới: kèm người đang phụ trách (hiện cạnh nút gán ở trang tạo đơn). Chưa gán mà người đứng tên không phải sale
         // → phải gán NV kinh doanh trước khi cấp bill.
@@ -23,8 +25,7 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         {
             ManagerId = manager?.Id,
             ManagerName = manager?.FullName,
-            SalesPending = summary.ManagerPending && NewCustomerRules.SalesPending(true,
-                (await RoleNamesAsync([c.AccountManagerId], cancellationToken)).GetValueOrDefault(c.AccountManagerId) ?? [])
+            SalesPending = summary.ManagerPending
         };
     }
 
@@ -37,6 +38,19 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         return c is null ? null : ToSummary(c);
     }
 
+    /// <summary>Như <see cref="ToSummary"/>, khách mới do sale tạo coi như đã gán cho chính sale đó (03/12/2026) — CS không cần gán nữa.</summary>
+    private async Task<IReadOnlyList<CustomerSummary>> ToSummariesAsync(IReadOnlyList<LegacyCustomer> rows, CancellationToken ct)
+    {
+        var summaries = rows.Select(ToSummary).ToList();
+        var owners = rows.Where((_, i) => summaries[i].ManagerPending).Select(c => c.AccountManagerId).Distinct().ToList();
+        if (owners.Count == 0) return summaries;
+        var roles = await RoleNamesAsync(owners, ct);
+        return summaries.Select((s, i) => s with
+        {
+            ManagerPending = NewCustomerRules.SalesPending(s.ManagerPending, roles.GetValueOrDefault(rows[i].AccountManagerId) ?? [])
+        }).ToList();
+    }
+
     public async Task<IReadOnlyList<CustomerSummary>> GetByIdsAsync(IReadOnlyCollection<long> customerIds, CancellationToken cancellationToken = default)
     {
         var result = new List<CustomerSummary>(customerIds.Count);
@@ -44,7 +58,7 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         foreach (var chunk in customerIds.Distinct().Chunk(1000))
         {
             var rows = await db.Customers.AsNoTracking().Where(x => chunk.Contains(x.Id)).ToListAsync(cancellationToken);
-            result.AddRange(rows.Select(ToSummary));
+            result.AddRange(await ToSummariesAsync(rows, cancellationToken));
         }
         return result;
     }
@@ -84,7 +98,7 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         if (name.Length == 0) return [];
         var rows = await db.VietAnUsers.AsNoTracking().Where(u => u.UserName == name).ToListAsync(cancellationToken);
         var roles = await RoleNamesAsync([.. rows.Select(u => u.Id)], cancellationToken);
-        var logins = rows.Select(u => ToLogin(u, roles.GetValueOrDefault(u.Id) ?? [])).OfType<VietAnUserLogin>().ToList();
+        var logins = rows.Select(u => ToLogin(u, roles.GetValueOrDefault(u.Id) ?? [], VietnamTime.Now(clock))).OfType<VietAnUserLogin>().ToList();
         // Có dòng USERS mà không đăng nhập được → ghi lý do (không ghi mật khẩu) để tra trên máy chủ.
         if (logins.Count == 0)
             logger.LogWarning("USERS '{UserName}': {Rows}", name, rows.Count == 0 ? "không có dòng nào" : string.Join("; ", rows.Select(u =>
@@ -94,7 +108,7 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
 
     public async Task<VietAnUserLogin?> GetVietAnUserAsync(int userId, CancellationToken cancellationToken = default) =>
         ToLogin(await db.VietAnUsers.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken),
-            (await RoleNamesAsync([userId], cancellationToken)).GetValueOrDefault(userId) ?? []);
+            (await RoleNamesAsync([userId], cancellationToken)).GetValueOrDefault(userId) ?? [], VietnamTime.Now(clock));
 
     public async Task<bool> SetVietAnUserEmailAsync(int userId, string email, CancellationToken cancellationToken = default)
     {
@@ -202,23 +216,25 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
                 || EF.Functions.Collate(c.Phone!, ci).Contains(q) || EF.Functions.Collate(c.Tel!, ci).Contains(q)
                 || EF.Functions.Collate(c.LoginUserName!, ci).Contains(q));
         }
-        var rows = await customers.OrderByDescending(c => c.Code == null || c.Code.Trim() == "").ThenBy(c => c.Code)
+        var rows = await customers.OrderByDescending(c => c.Status == null).ThenBy(c => c.Code)
             .Take(Math.Clamp(take, 1, 200)).ToListAsync(cancellationToken);
-        return rows.Select(ToSummary).ToList();
+        return await ToSummariesAsync(rows, cancellationToken);
     }
 
     /// <summary>
     /// Nhân viên đăng nhập được khi chưa xóa, STATUS = ACTIVE và có mật khẩu. Hàm thuần — có test.
     /// </summary>
     /// <param name="roleNames">Vai trò ở dbo.ACL_ROLES_USERS: Administrator / ALL → xem mọi khách; Administrator / CS → gán người phụ trách khách mới.</param>
-    internal static VietAnUserLogin? ToLogin(VietAnUser? u, IReadOnlyCollection<string?>? roleNames = null)
+    internal static VietAnUserLogin? ToLogin(VietAnUser? u, IReadOnlyCollection<string?>? roleNames = null, DateTime? now = null)
     {
         if (u is null || ToAccountManager(u) is not { Active: true } manager || string.IsNullOrEmpty(u.Password)) return null;
         var roles = roleNames ?? [];
         // Phạm vi theo vai trò ở dbo.ACL_ROLES_USERS: Administrator / ALL = mọi khách; Sale / CS / khác = khách có
         // TCustomer.Staff_ID là mình. Không dùng USERS.IS_ADMIN / VIEW_CUSTOMER_ALL — dữ liệu cũ bật cho cả sale nên sale thấy hết khách.
         return new VietAnUserLogin(u.Id, manager.UserName, manager.FullName, VietAnRoles.SeesAllCustomers(roles),
-            u.Password, manager.Email, NewCustomerRules.CanAssign(roles), VietAnRoles.IsAdministrator(roles));
+            u.Password, manager.Email, NewCustomerRules.CanAssign(roles), VietAnRoles.IsAdministrator(roles),
+            now is { } time ? NewCustomerRules.PausedUntil(roles, time) : null,
+            IsSales: roles.Any(n => n is not null && NewCustomerRules.SalesRoles.Contains(n.Trim())));
     }
 
     public async Task<DuplicateCustomer?> FindDuplicateCustomerAsync(long excludeId, string? phone, CancellationToken cancellationToken = default)
@@ -237,7 +253,7 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
                 """).ToListAsync(cancellationToken));
         if (ids.Count == 0) return null;
         var candidates = await db.Customers.AsNoTracking().Where(c => ids.Contains(c.Id))
-            .OrderBy(c => c.Code == null || c.Code.Trim() == "").ThenBy(c => c.Id).ToListAsync(cancellationToken);
+            .OrderBy(c => c.Status == null).ThenBy(c => c.Id).ToListAsync(cancellationToken);
         var hit = candidates.FirstOrDefault(c =>
             new[] { c.ContactPhone, c.Tel, c.Phone }.Any(p => DuplicateCustomerRules.SamePhone(keys, p)));
         if (hit is null) return null;
@@ -245,10 +261,28 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         return new DuplicateCustomer(ToSummary(hit), manager?.UserName);
     }
 
-    public Task<long> CreateNewCustomerAsync(int staffId, CancellationToken cancellationToken = default) =>
-        newCustomers.CreateAsync(staffId, cancellationToken);
+    public async Task<long> CreateNewCustomerAsync(int staffId, CancellationToken cancellationToken = default)
+    {
+        var id = await newCustomers.CreateAsync(staffId, cancellationToken);
+        assignments.Forget(id);
+        return id;
+    }
 
-    public Task<bool> FillNewCustomerAsync(long customerId, NewCustomerInfo info, int modifiedBy, CancellationToken cancellationToken = default) =>
+    public async Task<long?> SplitNewCustomerAsync(CustomerSummary current, NewCustomerInfo sender, int staffId, CancellationToken cancellationToken = default)
+    {
+        if (!current.IsNew || !DuplicateCustomerRules.IsOtherSender(current, sender)) return null;
+        if (await FindDuplicateCustomerAsync(current.Id, sender.Phone, cancellationToken) is not { } dup)
+            return (await GetVietAnUserAsync(staffId, cancellationToken))?.NewCustomerPausedUntil is null
+                ? await CreateNewCustomerAsync(staffId, cancellationToken)
+                : 0;
+        // Người gửi này đã có dòng khách mới của cùng người phụ trách (vd bill trước vừa tách ra) → dùng lại; khách khác → để bước chặn trùng báo lỗi.
+        return dup.Customer.IsNew && current.ManagerId is { } managerId
+            && (await GetByIdAsync(dup.Customer.Id, cancellationToken))?.ManagerId == managerId ? dup.Customer.Id : null;
+    }
+
+    public bool IsOtherSender(NewCustomerInfo holder, NewCustomerInfo sender) => DuplicateCustomerRules.IsOtherSender(holder, sender);
+
+    public Task<string?> FillNewCustomerAsync(long customerId, NewCustomerInfo info, int modifiedBy, CancellationToken cancellationToken = default) =>
         newCustomers.FillAsync(customerId, info, modifiedBy, cancellationToken);
 
     public async Task<bool> AssignNewCustomerManagerAsync(long customerId, int managerId, int modifiedBy, CancellationToken cancellationToken = default)
@@ -260,6 +294,22 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         assignments.MarkAssigned(customerId);
         return true;
     }
+
+    public async Task<IReadOnlyList<CustomerTypeOption>> GetCustomerTypesAsync(CancellationToken cancellationToken = default) =>
+        // Như form khách hàng của CMS: nhóm "LoaiKhachHang", giá trị lưu ở TCustomer.CustomerTypeID = Option1 (không phải BaseID).
+        await db.Database.SqlQuery<CustomerTypeOption>($"""
+            IF OBJECT_ID(N'dbo.TBaseCode', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.TGroupBaseCode', N'U') IS NOT NULL
+                SELECT TRY_CAST(B.Option1 AS int) AS Id, B.Name
+                FROM dbo.TBaseCode B JOIN dbo.TGroupBaseCode G ON G.GroupID = B.GroupID
+                WHERE G.KeyWord = N'LoaiKhachHang' AND B.Option1 <> N'' AND TRY_CAST(B.Option1 AS int) IS NOT NULL AND B.Name IS NOT NULL
+                ORDER BY B.SortOrder, B.Name;
+            ELSE
+                SELECT 0 AS Id, N'' AS Name WHERE 1 = 0;
+            """).ToListAsync(cancellationToken);
+
+    public async Task<bool> SetNewCustomerTypeAsync(long customerId, int typeId, int modifiedBy, CancellationToken cancellationToken = default) =>
+        (await GetCustomerTypesAsync(cancellationToken)).Any(t => t.Id == typeId)
+        && await newCustomers.SetTypeAsync(customerId, typeId, modifiedBy, cancellationToken);
 
     public async Task<IReadOnlyList<AccountManager>> GetSupportStaffAsync(CancellationToken cancellationToken = default)
     {
@@ -290,10 +340,12 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
     /// Tên / email / SĐT: ưu tiên thông tin người liên hệ, không có thì lấy của công ty.
     /// SĐT: cột đầu tiên có số điện thoại theo thứ tự ContactPhone → Tel → Phone (<see cref="CustomerPhone"/>).
     /// </summary>
-    private CustomerSummary ToSummary(LegacyCustomer c) => new(
+    private CustomerSummary ToSummary(LegacyCustomer c) => ToSummary(c, NewCustomerRules.IsNew(c.Status));
+
+    private CustomerSummary ToSummary(LegacyCustomer c, bool isNew) => new(
         c.Id,
         Clean(c.Code) ?? c.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        Clean(c.CompanyName) ?? Clean(c.ContactName) ?? "",
+        (isNew && Clean(c.CompanyName) is { } name ? NewCustomerRules.PlainName(name) : Clean(c.CompanyName)) ?? Clean(c.ContactName) ?? "",
         Clean(c.ContactName),
         Clean(c.ContactEmail) ?? Clean(c.Email),
         CustomerPhone(c.ContactPhone, c.Tel, c.Phone),
@@ -301,8 +353,10 @@ internal sealed class CustomersApi(CustomersDbContext db, NewCustomerStore newCu
         Clean(c.TaxCode),
         Clean(c.InvoiceName),
         Clean(c.LoginUserName),
-        NewCustomerRules.IsNew(c.Code),
-        NewCustomerRules.ManagerPending(NewCustomerRules.IsNew(c.Code), c.AccountManagerId, c.CreatedBy, assignments.IsAssigned(c.Id)));
+        isNew,
+        NewCustomerRules.ManagerPending(isNew, c.AccountManagerId, c.CreatedBy, assignments.IsAssigned(c.Id)),
+        NeedsInfo: NewCustomerRules.NeedsInfo(c, VietnamTime.Now(clock)),
+        CustomerTypeId: c.CustomerTypeId);
 
     /// <summary>
     /// SĐT khách: cột đầu tiên có ≥ 6 chữ số (như ô điện thoại của form tạo đơn). Dữ liệu cũ hay ghi tên người / ghi chú vào

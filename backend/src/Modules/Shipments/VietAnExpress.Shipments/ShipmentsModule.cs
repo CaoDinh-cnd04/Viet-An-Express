@@ -8,6 +8,7 @@ using VietAnExpress.Shipments.Contracts;
 using VietAnExpress.Shipments.Geo;
 using VietAnExpress.Shipments.Geo.Geoapify;
 using VietAnExpress.Shipments.Geo.GeoNames;
+using VietAnExpress.Shipments.OpenApi;
 using VietAnExpress.Shipments.OrderData;
 using VietAnExpress.Shipments.Orders;
 using VietAnExpress.Shipments.Printing;
@@ -33,6 +34,8 @@ public static class ShipmentsModule
         services.AddScoped<DeletedOrders.IWarehouseOrders, DeletedOrders.WarehouseOrdersReader>();
         services.AddScoped<DeletedOrders.DeletedOrderInfo>();
         services.AddScoped<IShipmentsApi, ShipmentsApi>();
+        // Open API cho khách kết nối tạo bill (17/12/2026): database riêng vietan_openapi — backend/docs/OPEN_API_DATABASE.md.
+        services.AddOpenApi(configuration);
 
         // Tra cứu địa lý qua API ngoài (quốc gia + mã điện thoại: world-countries; mã bưu chính: GeoNames; gợi ý địa chỉ: Geoapify)
         // — có cache, timeout ngắn.
@@ -156,13 +159,31 @@ internal static class GeoRegistration
             c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         });
-        // Hành trình hệ thống cũ: dbo.Orders + dbo.Order_Tracking (chỉ đọc), bổ sung DHL / SPX trực tiếp khi cần.
+        // Tra Solid Logistics (Úc, bill đại lý SOLID — Orders.SupplierID 133, 08/12/2026; API Solid cấp miễn phí; Solid:Enabled = false để tắt).
+        services.AddOptions<SolidOptions>()
+            .Bind(configuration.GetSection(SolidOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddHttpClient<ISolidTracking, SolidTrackingClient>((sp, c) =>
+        {
+            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SolidOptions>>().Value;
+            c.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
+            c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        });
+        // Hành trình hệ thống cũ: dbo.Orders + dbo.Order_Tracking (chỉ đọc), bổ sung DHL / SPX / Solid trực tiếp khi cần.
         services.AddScoped<OrderTrackingReader>();
-        services.AddScoped<IOrderTracking>(sp => new SpxOrderTracking(
-            new DhlOrderTracking(
-                sp.GetRequiredService<OrderTrackingReader>(), sp.GetRequiredService<IDhlTracking>(),
-                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<DhlOptions>>(), sp.GetRequiredService<TimeProvider>()),
-            sp.GetRequiredService<ISpxTracking>()));
+        // POD CS tải lên (09/12/2026, App_Data/pod): bọc ngoài cùng — thêm sự kiện "Delivered" và coi là đã giao.
+        services.AddSingleton<Pod.IPodLog, Pod.PodLog>();
+        services.AddScoped<Pod.PodAccess>();
+        services.AddScoped<Pod.PodTrackingDetailWriter>();
+        services.AddScoped<IOrderTracking>(sp => new Pod.PodOrderTracking(new SolidOrderTracking(
+            new SpxOrderTracking(
+                new DhlOrderTracking(
+                    sp.GetRequiredService<OrderTrackingReader>(), sp.GetRequiredService<IDhlTracking>(),
+                    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<DhlOptions>>(), sp.GetRequiredService<TimeProvider>()),
+                sp.GetRequiredService<ISpxTracking>()),
+            sp.GetRequiredService<ISolidTracking>()), sp.GetRequiredService<Pod.IPodLog>()));
         // Sổ địa chỉ: người nhận ở bill hệ thống cũ dbo.Orders (chỉ đọc).
         services.AddScoped<AddressBook.ILegacyReceivers, AddressBook.LegacyReceiversReader>();
         services.AddScoped<Catalog.ILegacyCmsInvoices, Catalog.LegacyCmsInvoicesReader>();

@@ -16,7 +16,7 @@ import { useFieldBinder } from '../hooks/useFieldBinder';
 import { splitAddressLines } from '../lib/address';
 import { remoteAreaCarriers } from '../lib/remote-area';
 import { NEW_RECEIVER_CLEARED_FIELDS, receiverFields, recentReceiverQuery, recentReceiverSubtitle, shouldOfferNewReceiver, type RecentReceiver } from '../lib/recent-receivers';
-import { addressQuery, findCountry, normalizePostal, pickedPostalCode, shouldResetAddress, suggestionFields, type AddressSuggestion } from '../lib/geo';
+import { addressQuery, findCountry, normalizePostal, pickedPostalCode, repairCountryText, shouldResetAddress, suggestionFields, type AddressSuggestion } from '../lib/geo';
 import { AddressPickerDialog } from './AddressPickerDialog';
 import { SectionTitle } from './SectionTitle';
 import { SuggestionList } from './SuggestionList';
@@ -105,7 +105,10 @@ export function ReceiverSection() {
   useEffect(() => {
     const sub = watch((values, { name, type }) => {
       if (name !== 'receiver.country' || type !== 'change') return;
-      const next = findCountry(countryList, values.receiver?.country)?.code;
+      // Bộ gõ tiếng Việt gõ lại chữ đang giữ sau khi chọn nước ("Chinachin") → đưa về đúng tên nước.
+      const repaired = repairCountryText(countryList, values.receiver?.country);
+      if (repaired) setValue('receiver.country', repaired, { shouldDirty: true, shouldValidate: true });
+      const next = findCountry(countryList, repaired ?? values.receiver?.country)?.code;
       if (!shouldResetAddress(lastCountryCode.current, next)) return;
       const opts = { shouldDirty: true } as const;
       setValue('receiver.postal', '', opts);
@@ -172,7 +175,7 @@ export function ReceiverSection() {
       wide={name === 'addr1'}
       // Địa chỉ 3 nhận phần dồn xuống từ địa chỉ 1 / 2: giới hạn theo cột database (250), không hiện bộ đếm.
       maxLength={name === 'addr3' ? RULES.receiverAddress3Max : undefined}
-      placeholder={name === 'addr1' ? 'Số nhà, tên đường…' : name === 'addr2' ? 'Thông tin địa chỉ bổ sung' : 'Thông tin khác (nếu có)'}
+      placeholder={label}
       // Bộ đếm chỉ hiện khi gần hết (26/11/2026 — trước luôn hiện "0/30")
       aside={name === 'addr3' || value.length < MAX - 5 ? undefined : `${value.length}/${MAX}`}
       {...extra?.input}
@@ -255,7 +258,7 @@ export function ReceiverSection() {
           cùng hàng) · địa chỉ (địa chỉ 1 | 2 · 3 → mã bưu chính | thành phố | tỉnh cùng hàng). 26/11/2026 bỏ số "01 /", "02 /". */}
       <FormGrid>
         {/* Nước đến chỉ nhập ở đây (23/11/2026 bỏ ô ở khung Hàng & dịch vụ) — Dịch vụ / Hub lọc theo nước này */}
-        <TextField label="Nước đến" required list="va-countries" autoComplete="country-name" placeholder="Chọn nước" {...bind('receiver.country')} />
+        <TextField label="Nước đến" required list="va-countries" autoComplete="country-name" placeholder="Nước đến" {...bind('receiver.country')} />
       </FormGrid>
       <hr className={styles.partDivider} />
       <FormGrid>
@@ -263,7 +266,7 @@ export function ReceiverSection() {
           <TextField
             label="Tên công ty"
             required
-            placeholder="Nhập tên công ty"
+            placeholder="Tên công ty"
             {...companyBox.inputProps}
             onFocus={() => { companyOwner.current = getValues('receiver.company') ?? ''; }}
             {...bind('receiver.company', {
@@ -284,22 +287,22 @@ export function ReceiverSection() {
             />
           )}
         </div>
-        <TextField label="Người liên hệ" required placeholder="Nhập họ và tên" {...bind('receiver.contact')} />
+        <TextField label="Người liên hệ" required placeholder="Người liên hệ" {...bind('receiver.contact')} />
       </FormGrid>
       <div className={styles.rowGap}>
         {/* Điện thoại | Email | Tax ID cùng 1 hàng (26/11/2026 — trước Tax ID nằm riêng, trống nửa hàng) */}
         <FormGrid columns={3}>
           <TextField label="Điện thoại" required type="tel" prefix={dialCode || undefined} {...bind('receiver.tel', { onChange: e => { const clean = sanitizePhone(e.target.value); if (clean !== e.target.value) setValue('receiver.tel', clean, { shouldDirty: true }); } })} />
-          <TextField label="Email" type="email" placeholder="email@example.com" {...bind('receiver.email')} />
-          <TextField label="Tax ID" placeholder="Nhập mã số thuế" {...bind('receiver.taxId')} />
+          <TextField label="Email" type="email" placeholder="Email" {...bind('receiver.email')} />
+          <TextField label="Tax ID" placeholder="Tax ID" {...bind('receiver.taxId')} />
         </FormGrid>
       </div>
       {/* Nước EU: IOSS | EORI hàng dưới */}
       {showEuTaxFields && (
         <div className={styles.rowGap}>
           <FormGrid>
-            <TextField label="IOSS No" placeholder="IM1234567890" {...bind('receiver.iossNo', { onBlur: () => void trigger('receiver.iossNo') })} />
-            <TextField label="EORI No" placeholder="DE123456789012345" {...bind('receiver.eoriNo', { onBlur: () => void trigger('receiver.eoriNo') })} />
+            <TextField label="IOSS No" placeholder="IOSS No" {...bind('receiver.iossNo', { onBlur: () => void trigger('receiver.iossNo') })} />
+            <TextField label="EORI No" placeholder="EORI No" {...bind('receiver.eoriNo', { onBlur: () => void trigger('receiver.eoriNo') })} />
           </FormGrid>
         </div>
       )}
@@ -324,11 +327,11 @@ export function ReceiverSection() {
       <div className={styles.rowGap}>
         <FormGrid columns={3}>
           <div className={styles.suggestCell}>
-            <TextField label="Mã bưu chính" placeholder="Nhập mã bưu chính" hint={postalHint} {...postalBox.inputProps} {...bind('receiver.postal', { onChange: postalBox.onType, onBlur: postalBox.onBlur })} />
+            <TextField label="Mã bưu chính" placeholder="Mã bưu chính" hint={postalHint} {...postalBox.inputProps} {...bind('receiver.postal', { onChange: postalBox.onType, onBlur: postalBox.onBlur })} />
             {postalBox.list}
           </div>
-          <TextField label="Thành phố" required placeholder="Nhập thành phố" {...bind('receiver.city')} />
-          <TextField label="Tỉnh / bang" required={stateRequired(countryText, countryCode)} placeholder="Nhập tỉnh / bang" {...bind('receiver.state')} />
+          <TextField label="Thành phố" required placeholder="Thành phố" {...bind('receiver.city')} />
+          <TextField label="Tỉnh / bang" required={stateRequired(countryText, countryCode)} placeholder="Tỉnh / bang" {...bind('receiver.state')} />
         </FormGrid>
       </div>
       {/* Gợi ý mã / địa chỉ lấy từ GeoNames, Geoapify — có thể khác dữ liệu hãng; sai địa chỉ hãng thu phí chỉnh sửa */}

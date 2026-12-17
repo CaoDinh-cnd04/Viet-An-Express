@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useState } from 'react';
 import { get, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { hubCurrency, isPerPackageInvoice } from '@/shared/config/domain';
-import { isVietAnAgent, useSession } from '@/features/auth';
+import { useSession } from '@/features/auth';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { Button, Card, Icon, Notice, SelectField, TextField } from '@/shared/ui';
 import { CURRENCIES, DUTY_TERMS } from '../constants';
 import { DUTY_TERMS_ENABLED, EXPORT_OTHER_MAX, EXPORT_TYPES, OTHER_EXPORT_TYPE, RULES, invoiceTotal, lineTotal, copyPreviousPackage, invoicePackageCount, packageGroups, syncPackageItems, emptyInvoiceItem, writeInvoiceItems, type CreateOrderValues } from '@/features/order-form';
 import { useFieldBinder } from '../hooks/useFieldBinder';
+import { canSkipInvoice } from '../lib/skip-invoice';
 import { HsLookupDialog } from './HsLookupDialog';
 import { InvoiceExcelImport } from './InvoiceExcelImport';
 import type { HsCountry } from '../lib/hs-lookup';
@@ -34,7 +35,7 @@ export function InvoiceSection() {
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'invoice.items' });
   const [type, items = [], currency, shippingFee] = useWatch({ control, name: ['shipment.type', 'invoice.items', 'invoice.currency', 'invoice.shippingFee'] });
   const [hub, packages = [], pieces] = useWatch({ control, name: ['service.hub', 'packages', 'shipment.pieces'] });
-  // Tuyến khai invoice riêng từng kiện (Chuyên tuyến Úc / EU / Canada…): số invoice = tổng số kiện dự kiến (chưa nhập thì theo bảng kiện).
+  // Tuyến khai invoice riêng từng kiện (PER_PACKAGE_INVOICE_HUBS): số invoice = tổng số kiện dự kiến (chưa nhập thì theo bảng kiện).
   const perPackage = type !== 'DOC' && isPerPackageInvoice(hub);
   const count = invoicePackageCount(pieces, packages);
   useEffect(() => {
@@ -49,16 +50,17 @@ export function InvoiceSection() {
   const exportType = useWatch({ control, name: 'invoice.exportType' });
   const otherExport = exportType === OTHER_EXPORT_TYPE;
   // Bỏ qua invoice — nhân viên Việt An khai hộ (12/11/2026): ẩn bảng mặt hàng, vẫn in & cấp bill được.
-  // Từ 20/11/2026 chỉ nhân viên Việt An thấy ô này; khách luôn khai invoice — đơn mở lại không có dòng invoice (tự tích) thì bỏ tích.
+  // 20/11/2026 chỉ nhân viên Việt An thấy; từ 07/12/2026 khách Shop / cá nhân cũng thấy, chỉ khách FWD ẩn (`canSkipInvoice`)
+  // — khách FWD mở lại đơn không có dòng invoice (tự tích) thì bỏ tích.
   const byVietAn = useWatch({ control, name: 'invoice.byVietAn' }) === true;
   const session = useSession();
   const user = session.data?.status === 'authenticated' ? session.data.user : null;
-  const agent = isVietAnAgent(user);
+  const skipAllowed = canSkipInvoice(user);
   useEffect(() => {
-    if (!user || agent || !byVietAn) return;
+    if (!user || skipAllowed || !byVietAn) return;
     setValue('invoice.byVietAn', false);
     if ((getValues('invoice.items') ?? []).length === 0) replace([emptyInvoiceItem()]);
-  }, [user, agent, byVietAn, setValue, getValues, replace]);
+  }, [user, skipAllowed, byVietAn, setValue, getValues, replace]);
   const exportTypes = [...EXPORT_TYPES, ...(exportType && !EXPORT_TYPES.some(o => o.value === exportType) ? [{ value: exportType, label: exportType }] : [])];
   // Chuyên tuyến Singapore / Úc / EU: tiền tệ khóa SGD / AUD / EUR (23/11/2026) — chỉ còn 1 lựa chọn, tự đổi khi chọn hub.
   // Không dùng disabled: react-hook-form bỏ giá trị ô bị khóa khi kiểm tra.
@@ -73,7 +75,8 @@ export function InvoiceSection() {
   const receiverCountry = (useWatch({ control, name: 'receiver.country' }) ?? '').trim().toLowerCase();
   const hsCountry: HsCountry | undefined = /^(united states|usa|us|hoa kỳ|mỹ)$/.test(receiverCountry) ? 'US'
     : /^(united kingdom|uk|great britain|anh)$/.test(receiverCountry) ? 'GB'
-    : /^(australia|úc)$/.test(receiverCountry) ? 'AU' : undefined;
+    : /^(australia|úc)$/.test(receiverCountry) ? 'AU'
+    : receiverCountry ? 'ALL' : undefined; // nước khác: mã HS quốc tế (03/12/2026)
   const hsQuery = hsRow === null ? '' : (getValues(`invoice.items.${hsRow}.descEn`) || getValues(`invoice.items.${hsRow}.descVi`) || '').trim();
   const err = (i: number, key: ItemKey) => get(formState.errors, `invoice.items.${i}.${key}`)?.message as string | undefined;
   // numeric: chỉ nhận số; maxDecimals: số chữ số sau dấu chấm tối đa (đơn giá: 2).
@@ -146,18 +149,18 @@ export function InvoiceSection() {
         <>
           {/* Xuất khẩu · (khác) · chịu thuế (rộng) · tiền tệ (hẹp) trên 1 hàng, nhãn phía trên. Ô chịu thuế bật / tắt: DUTY_TERMS_ENABLED. */}
           <div className={cx(styles.invoiceHead, DUTY_TERMS_ENABLED && styles.invoiceHeadDuty, otherExport && styles.invoiceHeadOther)}>
-            <SelectField label="Hình thức xuất khẩu" required placeholder="Chọn hình thức xuất khẩu" options={exportTypes} {...bind('invoice.exportType')} />
+            <SelectField label="Hình thức xuất khẩu" required placeholder="Hình thức xuất khẩu" options={exportTypes} {...bind('invoice.exportType')} />
             {/* Chọn "khác": nhập nội dung riêng ngay cạnh (in lên invoice, lưu MaVanDon.Ly_Do_Xuat_Hang) */}
             {otherExport && (
-              <TextField label="Hình thức xuất khẩu khác" required maxLength={EXPORT_OTHER_MAX} placeholder="VD: Personal effects, Return goods"
+              <TextField label="Hình thức xuất khẩu khác" required maxLength={EXPORT_OTHER_MAX} placeholder="Hình thức xuất khẩu khác"
                 {...bind('invoice.exportOther')} />
             )}
             {DUTY_TERMS_ENABLED && (
-              <SelectField label="Hình thức chịu thuế" required placeholder="Chọn hình thức chịu thuế" options={DUTY_TERMS} {...bind('invoice.dutyTerms')} />
+              <SelectField label="Hình thức chịu thuế" required placeholder="Hình thức chịu thuế" options={DUTY_TERMS} {...bind('invoice.dutyTerms')} />
             )}
             <SelectField label="Tiền tệ" required placeholder="Tiền tệ" options={currencies} {...bind('invoice.currency')} />
           </div>
-          {agent && (
+          {skipAllowed && (
             <label className={styles.skipInvoice}>
               <input type="checkbox" {...register('invoice.byVietAn', { onChange: () => void trigger('invoice') })} />
               {t('Bỏ qua invoice — nhân viên Việt An sẽ khai hộ')}
@@ -170,7 +173,7 @@ export function InvoiceSection() {
           ) : (<>
           {perPackage && (
             <p className={styles.notice}>
-              {t('Tuyến này khai invoice riêng từng kiện: {count} kiện = {count} invoice. Số invoice tự đổi theo tổng kiện ở "Chi tiết kiện hàng".', { count })}
+              {t('Tuyến này mỗi kiện 1 bill: {count} kiện = {count} bill, khai invoice riêng cho từng kiện.', { count })}
             </p>
           )}
           <div className={cx(styles.tableScroll, styles.tableClean, styles.spaced)}>

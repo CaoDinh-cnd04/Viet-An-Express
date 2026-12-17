@@ -2,7 +2,9 @@
 export const HS_COUNTRIES = [
   { code: 'US', label: 'Hoa Kỳ (US)', tariff: 'HTSUS', digits: '10 số' },
   { code: 'GB', label: 'Anh (UK)', tariff: 'UK Tariff', digits: '10 số' },
-  { code: 'AU', label: 'Úc (AU)', tariff: 'ABF', digits: '8/10 số' }
+  { code: 'AU', label: 'Úc (AU)', tariff: 'ABF', digits: '8/10 số' },
+  // Nước khác (03/12/2026): mã HS 6 số quốc tế (WCO HS 2022), chỉ có danh mục — không có mặt hàng đã xác minh
+  { code: 'ALL', label: 'Quốc tế (nước khác)', tariff: 'HS 2022', digits: '6 số' }
 ] as const;
 
 export type HsCountry = (typeof HS_COUNTRIES)[number]['code'];

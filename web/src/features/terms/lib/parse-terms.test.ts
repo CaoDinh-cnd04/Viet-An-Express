@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import privacySource from '../content/bao-ve-du-lieu-ca-nhan.txt?raw';
+import privacyDraft from '../content/bao-ve-du-lieu-ca-nhan-du-thao.txt?raw';
 import source from '../content/dieu-khoan-dich-vu.txt?raw';
 import { parseTerms, termsArticleCount, termsBlocks, termsEffectiveDate, termsChapterLabel, termsOutline, termsVersion } from './parse-terms';
 
@@ -97,5 +98,24 @@ A. Nhóm một`);
     expect(doc.notes).toHaveLength(4);
     expect(doc.sections.flatMap(s => termsBlocks(s.clauses)).filter(b => b.kind === 'table')).toHaveLength(4);
     expect(termsOutline(doc)).toHaveLength(1);
+  });
+
+  it('mục nhỏ "- …" liền nhau thành 1 danh sách, "- a) …" có nhãn', () => {
+    const doc = parseTerms(['T', 'Điều 1. X', '1.1 Gồm:', '- a) Một', '- b) Hai', 'Đoạn sau', '- Ba'].join('\n'));
+    const blocks = termsBlocks(doc.sections[0]!.clauses);
+    expect(blocks.map(b => b.kind)).toEqual(['clause', 'list', 'clause', 'list']);
+    expect(blocks[1]).toEqual({ kind: 'list', items: [
+      { no: '', text: 'Một', item: true, label: 'a)' },
+      { no: '', text: 'Hai', item: true, label: 'b)' }
+    ] });
+    expect(blocks[3]).toEqual({ kind: 'list', items: [{ no: '', text: 'Ba', item: true }] });
+  });
+
+  it('đọc đủ dự thảo CS-DLCN-2026.12: 12 điều, 4 bảng, 5 khung lưu ý đầu trang', () => {
+    const doc = parseTerms(privacyDraft);
+    expect(termsVersion(doc)).toBe('CS-DLCN-2026.12');
+    expect(termsArticleCount(doc)).toBe(12);
+    expect(doc.notes).toHaveLength(5);
+    expect(doc.sections.flatMap(s => termsBlocks(s.clauses)).filter(b => b.kind === 'table')).toHaveLength(4);
   });
 });

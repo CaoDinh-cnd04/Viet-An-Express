@@ -69,7 +69,7 @@ export function ShipmentSection({ onShipmentInput, onTypeChange, docConverted }:
               required
               wide
               maxLength={RULES.contentMax}
-              placeholder="Tiếng Anh, ghi rõ từng loại hàng (vd: Soft dried mango, Cotton T-shirt, Dress)"
+              placeholder="Mô tả chi tiết hàng hóa"
               {...bind('goods.description')}
             />
           </FormGrid>

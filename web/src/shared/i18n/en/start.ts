@@ -71,8 +71,8 @@ export const start: Record<string, string> = {
   'Đăng nhập tài khoản khác': 'Sign in with another account',
   'Xin chào, {name}': 'Hello, {name}',
   'Bạn đang đăng nhập với mã khách hàng {code}.': 'You are signed in with customer code {code}.',
-  'Quên mật khẩu hoặc chưa có tài khoản? Liên hệ nhân viên kinh doanh Việt An để được cấp.':
-    'Forgot your password or have no account? Contact your Viet An sales representative.',
+  'Quên mật khẩu? Liên hệ CS Việt An để được đặt lại. Chưa có tài khoản? Liên hệ nhân viên kinh doanh để được cấp.':
+    'Forgot your password? Contact Viet An customer service to reset it. No account yet? Contact our sales representative.',
   'Đang kiểm tra đăng nhập…': 'Checking sign-in…',
   'Không kết nối được máy chủ': 'Cannot connect to the server',
   'Vui lòng kiểm tra mạng rồi thử lại.': 'Please check your network and try again.',
@@ -167,7 +167,18 @@ export const start: Record<string, string> = {
   'Chưa gán': 'Not assigned',
   'Gán nhân viên phụ trách': 'Assign account manager',
   'Đã gán nhân viên phụ trách': 'Account manager assigned',
-  'Không gán được nhân viên': 'Could not assign the staff member',
+  'Không gán được': 'Could not assign',
+  'Loại khách': 'Customer type',
+  'Sale tạm dừng tạo khách mới, mở lại lúc {date}. Cần gấp thì nhờ CS tạo giúp.':
+    'Sales staff cannot create new customers for now; this reopens on {date}. If urgent, ask CS to create it.',
+  'Sale đang tạm dừng tạo khách mới — nhờ CS tạo giúp': 'Sales staff cannot create new customers for now — ask CS to create it',
+  'Người gửi này là khách mới khác — sale đang tạm dừng tạo khách mới, nhờ CS tạo giúp':
+    'This sender is a different new customer — sales staff cannot create new customers for now, ask CS to create it',
+  'Gán loại khách': 'Assign customer type',
+  'Đã gán loại khách': 'Customer type assigned',
+  'Chọn loại khách': 'Choose a customer type',
+  'Chỉ gán được 1 lần. Muốn sửa, báo CS sửa trong CMS.': 'Can be assigned only once. To change it, ask CS to edit it in the CMS.',
+  'Không tải được danh sách loại khách': 'Could not load the customer types',
   'Có 2 cách: "Tạo đơn mới" điền mọi phần của đơn trên 1 trang, "Tạo đơn từ Excel" để tạo nhiều đơn một lần bằng file mẫu. Thông tin người gửi được điền sẵn theo tài khoản của bạn.': 'Two ways: "New order" fills in every part of the order on one page, "Create orders from Excel" creates many orders at once from the template file. Sender details are pre-filled from your account.',
   'Lần đầu vào các trang Tạo đơn, Đơn hàng của tôi, Hỗ trợ, MyTracking, Tài khoản nhân viên sẽ có hướng dẫn từng nút của trang đó; xem lại bằng nút dấu hỏi trên thanh trên cùng. Góp ý, báo lỗi: vào "Hỗ trợ & góp ý". Cần hỗ trợ ngay? Liên hệ qua Zalo 0866709826.': 'The first time you open Create order, My orders, Support, MyTracking or Staff accounts, a guide explains each button on that page; replay it with the question-mark button in the top bar. Feedback and bug reports: go to "Support & feedback". Need help now? Contact us on Zalo 0866709826.',
   'Hỗ trợ khai hàng': 'Declaration helpers',

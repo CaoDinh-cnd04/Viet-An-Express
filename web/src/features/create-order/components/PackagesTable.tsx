@@ -38,7 +38,7 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
   const service = { carrier, hub };
   const declaredPieces = useWatch({ control, name: 'shipment.pieces' });
   const isPack = useWatch({ control, name: 'shipment.type' }) !== 'DOC';
-  // Tuyến khai invoice riêng từng kiện (Chuyên tuyến Úc / EU / Canada…): nhắc ngay khi khai từ 2 kiện.
+  // Tuyến khai invoice riêng từng kiện (PER_PACKAGE_INVOICE_HUBS): nhắc ngay khi khai từ 2 kiện.
   const perPackageInvoice = isPack && isPerPackageInvoice(hub);
   const invoiceCount = invoicePackageCount(declaredPieces, packages);
   const summary = summarizePackages(packages, service);
@@ -154,7 +154,7 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
                       <input
                         aria-label={t('Mô tả mặt hàng dòng {n}', { n: i + 1 })}
                         aria-invalid={err(`packages.${i}.description`) ? true : undefined}
-                        placeholder={t('VD: Quần áo, mỹ phẩm, đồ gia dụng')}
+                        placeholder={t('Mô tả mặt hàng')}
                         className={cx(styles.cell, err(`packages.${i}.description`) && styles.cellInvalid)}
                         {...register(`packages.${i}.description`)}
                       />
@@ -212,7 +212,7 @@ export function PackagesTable({ onPackagesInput, children }: { onPackagesInput: 
             <dd>{summary.pieces}</dd>
             {showHint && (
               <span className={styles.callout} role="status">
-                <span>{t('Tuyến này khai invoice riêng từng kiện: {count} kiện = {count} invoice (Kiện 1/{count} … {count}/{count}) ở bước Invoice.', { count: invoiceCount })}</span>
+                <span>{t('Tuyến này mỗi kiện 1 bill: {count} kiện sẽ in {count} bill, mỗi kiện khai invoice riêng ở bước Invoice.', { count: invoiceCount })}</span>
                 <Button size="sm" variant="primary" onClick={() => setDismissedFor(invoiceCount)}>{t('Đã hiểu')}</Button>
               </span>
             )}

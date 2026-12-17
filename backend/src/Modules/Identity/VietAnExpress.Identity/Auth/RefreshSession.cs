@@ -37,7 +37,7 @@ internal sealed class RefreshSessionHandler(
             if (context is null) return Rejected("nhân viên Việt An đã khóa / xóa", claims.CustomerId, null);
             if (!JwtTokenService.FixedTimeEquals(sessions.VietAnStamp(context.Agent), claims.PasswordStamp))
                 return Rejected("mật khẩu nhân viên Việt An đã đổi (dbo.USERS.USER_PASSWORD) hoặc đã đăng nhập ở thiết bị khác", claims.CustomerId, null);
-            return sessions.Start(context.Agent, context.Customer, claims.IsPersistent, authTime);
+            return sessions.Start(context.Agent, context.Customer, claims.IsPersistent, authTime, claims.PendingNewCustomer);
         }
 
         if (claims.StaffId is { } staffId)

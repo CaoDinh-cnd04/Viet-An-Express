@@ -131,26 +131,25 @@ export function stateRequired(country: string | undefined, countryCode?: string)
 }
 
 /**
- * Tuyến khai invoice riêng từng kiện (mỗi kiện 1 invoice, số invoice = tổng số kiện).
- * Giá trị hub dạng "Hãng - Hub"; "Hãng - *" = mọi hub của hãng. Thêm tuyến mới: thêm 1 dòng ở đây —
- * backend không cần sửa (đơn có dòng hàng mang số kiện thì in mỗi kiện 1 invoice).
+ * Tuyến mỗi kiện 1 bill + 1 invoice (05/12/2026): khách khai invoice riêng từng kiện, lúc in backend tách đơn N kiện thành N bill.
+ * Giá trị hub dạng "Hãng - Hub"; "Hãng - *" = mọi hub của hãng. Thêm tuyến mới: thêm ở đây và ở backend Drafts/PackageBills.cs.
  */
 export const PER_PACKAGE_INVOICE_HUBS: readonly string[] = [
   'Chuyên tuyến - AU_AuPost',
-  'Chuyên tuyến - AU_Toll (T.Phẩm/M.Phẩm)',
-  'Chuyên tuyến - AU_Toll Vip (Hàng thường)',
   'Chuyên tuyến - EU',
-  'Chuyên tuyến - Canada'
+  'Chuyên tuyến - Canada',
+  'Chuyên tuyến - UK'
 ];
 
 /**
  * Tiền tệ invoice bắt buộc theo hub Chuyên tuyến (23/11/2026) — tên hub bỏ phần trong ngoặc, không phân biệt hoa thường:
- * Singapore (kể cả "Singapore (Tiết Kiệm)", "Sin (Đông Lạnh)") → SGD · Úc ("AU_AuPost", "AU_Toll…", "Australia") → AUD · EU → EUR.
+ * Singapore (kể cả "Singapore (Tiết Kiệm)", "Sin (Đông Lạnh)") → SGD · Úc ("AU_AuPost", "AU_Toll…", "Australia") → AUD · EU → EUR · UK (kể cả "UK (Express)") → GBP (05/12/2026).
  */
 const HUB_CURRENCY_RULES: ReadonlyArray<readonly [test: RegExp, currency: string]> = [
   [/^(singapore|sin)$/, 'SGD'],
   [/^(au_|australia$)/, 'AUD'],
-  [/^eu$/, 'EUR']
+  [/^eu$/, 'EUR'],
+  [/^uk$/, 'GBP']
 ];
 
 /** Tiền tệ invoice bắt buộc theo hub (HUB_CURRENCY_RULES); không có quy định → null (khách chọn tự do). Hàm thuần — có test. */

@@ -45,15 +45,15 @@ export function ServiceSection() {
       <SelectField
         label="Dịch vụ"
         required
-        placeholder="Chọn dịch vụ"
+        placeholder="Dịch vụ"
         options={carriers}
         {...bind('service.carrier', { onChange: () => setValue('service.hub', defaultHub(getValues('service.carrier'), code, catalog), { shouldDirty: true }) })}
         value={carrier ?? ''}
       />
       {/* value theo form (13/11/2026): mở nháp / chép đơn, form nạp giá trị khi danh sách hãng / hub còn trống (chưa có nước)
           → ô <select> không điều khiển hiện trống dù form vẫn giữ dịch vụ / hub, khách tưởng mất phải chọn lại. */}
-      <SelectField label="Hub" required placeholder="Chọn hub" options={hubs} {...bind('service.hub')} value={hub ?? ''} />
-      <TextField className={styles.serviceRef} label="Số tham chiếu" placeholder="Mã đơn hàng của bạn" {...bind('service.reference')} />
+      <SelectField label="Hub" required placeholder="Hub" options={hubs} {...bind('service.hub')} value={hub ?? ''} />
+      <TextField className={styles.serviceRef} label="Số tham chiếu" placeholder="Số tham chiếu" {...bind('service.reference')} />
     </div>
   );
 }

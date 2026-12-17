@@ -1,5 +1,6 @@
 ﻿using MediatR;
 using Microsoft.EntityFrameworkCore;
+using VietAnExpress.Customers.Contracts;
 using VietAnExpress.SharedKernel.Application;
 using VietAnExpress.SharedKernel.Results;
 using VietAnExpress.Shipments.Geo;
@@ -12,7 +13,7 @@ namespace VietAnExpress.Shipments.Drafts;
 /// <summary>Tạo (<see cref="Id"/> null) hoặc sửa đơn nháp từ form tạo đơn.</summary>
 internal sealed record SaveDraftCommand(long? Id, DraftInput Draft) : IRequest<Result<DraftDto>>;
 
-internal sealed class SaveDraftHandler(ShipmentsDbContext db, OrderAccess access, IGeoLookup geo, TimeProvider clock)
+internal sealed class SaveDraftHandler(ShipmentsDbContext db, OrderAccess access, IGeoLookup geo, TimeProvider clock, ICustomersApi customers)
     : IRequestHandler<SaveDraftCommand, Result<DraftDto>>
 {
     public async Task<Result<DraftDto>> Handle(SaveDraftCommand cmd, CancellationToken ct)
@@ -21,8 +22,14 @@ internal sealed class SaveDraftHandler(ShipmentsDbContext db, OrderAccess access
         if (payload is null) return OrderErrors.InvalidPayload;
         var writer = await access.WriterAsync(ct);
         if (writer.IsFailure) return writer.Error;
+        if (!ShipperTaxIdRule.Valid(payload.Shipper.TaxId, writer.Value.TaxCode))
+            return Error.Validation(ShipperTaxIdRule.Code, ShipperTaxIdRule.Message);
         if (await access.ExistingCustomerAsync(writer.Value.LegacyCustomerId, writer.Value.IsNew, payload.Shipper.Tel, ct) is { } exists)
             return exists;
+        // 1 khách mới = 1 người gửi (09/12/2026): người gửi khác thì nhân viên phải tạo khách mới riêng.
+        if (writer.Value.IsNew && await NewCustomerSender.HolderAsync(db, writer.Value, cmd.Id, ct) is { } holder
+            && customers.IsOtherSender(holder, NewCustomerSender.Of(payload.Shipper)))
+            return NewCustomerSender.OtherSender(holder);
 
         LegacyOrder? existing = null;
         if (cmd.Id is { } id)

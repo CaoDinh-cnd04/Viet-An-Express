@@ -6,6 +6,9 @@ export interface TermsClause {
   cells?: string[];
   /** Khung lưu ý "> …" nằm trong một điều. */
   note?: boolean;
+  /** Mục nhỏ "- …" (các dòng liền nhau là 1 danh sách, 16/12/2026); "- a) …" thì `label` = "a)". */
+  item?: boolean;
+  label?: string;
 }
 
 export interface TermsSection {
@@ -36,6 +39,7 @@ const GROUP = /^[A-Z]\.\s+\S/;
 const CLAUSE = /^(\d+\.\d+)\s+(.*)$/;
 const NOTE = /^>\s*(.*)$/;
 const TABLE_ROW = /^\|(.*)\|$/;
+const ITEM = /^-\s+(?:([a-zđ]\))\s+)?(.*)$/;
 const FOOTER = /^—\s*HẾT\s*—/;
 
 /**
@@ -75,8 +79,10 @@ export function parseTerms(source: string): TermsDocument {
     }
     const row = TABLE_ROW.exec(line);
     const note = NOTE.exec(line);
+    const item = ITEM.exec(line);
     const m = CLAUSE.exec(line);
     if (row) current.clauses.push({ no: '', text: '', cells: row[1]!.split('|').map(c => c.trim()) });
+    else if (item) current.clauses.push({ no: '', text: item[2]!, item: true, ...(item[1] ? { label: item[1] } : {}) });
     else if (note) current.clauses.push({ no: '', text: note[1]!, note: true });
     else current.clauses.push(m ? { no: m[1]!, text: m[2]! } : { no: '', text: line });
   }
@@ -140,14 +146,20 @@ export function termsChapterLabel(chapter: string): string {
 }
 
 /** Khối hiển thị của một điều: khoản / đoạn / khung lưu ý, hoặc bảng gộp từ các dòng "| … |" liền nhau (dòng đầu = tiêu đề cột). */
-export type TermsBlock = { kind: 'clause'; clause: TermsClause } | { kind: 'table'; head: string[]; rows: string[][] };
+export type TermsBlock =
+  | { kind: 'clause'; clause: TermsClause }
+  | { kind: 'table'; head: string[]; rows: string[][] }
+  | { kind: 'list'; items: TermsClause[] };
 
-/** Gộp các dòng bảng liền nhau trong một điều thành 1 bảng. Hàm thuần — có test. */
+/** Gộp các dòng bảng liền nhau thành 1 bảng, các mục nhỏ "- …" liền nhau thành 1 danh sách. Hàm thuần — có test. */
 export function termsBlocks(clauses: TermsClause[]): TermsBlock[] {
   const blocks: TermsBlock[] = [];
   for (const clause of clauses) {
     const last = blocks.at(-1);
-    if (!clause.cells) blocks.push({ kind: 'clause', clause });
+    if (clause.item) {
+      if (last?.kind === 'list') last.items.push(clause);
+      else blocks.push({ kind: 'list', items: [clause] });
+    } else if (!clause.cells) blocks.push({ kind: 'clause', clause });
     else if (last?.kind === 'table') last.rows.push(clause.cells);
     else blocks.push({ kind: 'table', head: clause.cells, rows: [] });
   }

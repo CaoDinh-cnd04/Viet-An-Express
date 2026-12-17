@@ -28,7 +28,7 @@ internal static class DraftStore
     /// </summary>
     public static async Task<bool> LockAsync(ShipmentsDbContext db, long id, CancellationToken ct) =>
         await db.Database.SqlQuery<int>(
-                $"SELECT COUNT(*) AS [Value] FROM dbo.MaVanDon WITH (UPDLOCK, ROWLOCK, HOLDLOCK) WHERE ID = {id} AND (Status = {LegacyOrder.DraftStatus} OR OrderNumber IS NULL)")
+                $"SELECT COUNT(*) AS [Value] FROM dbo.MaVanDon WITH (UPDLOCK, ROWLOCK, HOLDLOCK) WHERE ID = {id} AND OrderNumber IS NULL")
             .SingleAsync(ct) > 0;
 
     /// <summary>Xoá kiện / dòng hàng cũ của 1 đơn (sửa nháp ghi lại từ form, xoá nháp).</summary>

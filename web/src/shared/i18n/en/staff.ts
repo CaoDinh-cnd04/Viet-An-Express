@@ -91,7 +91,5 @@ export const staff: Readonly<Record<string, string>> = {
   'Đóng danh sách': 'Close list',
   'Khách mới chưa gán nhân viên kinh doanh — bấm "Gán nhân viên" ở khung Thông tin người gửi, chọn sale rồi tạo đơn.':
     'This new customer has no sales staff yet — click "Assign staff" in the Sender box, choose a sales person, then create the order.',
-  'Người được chọn sẽ in ở mục "NV kinh doanh" trên bill A4 của mọi đơn của khách này (cả khi in lại). Hãy chọn nhân viên kinh doanh (sale) phụ trách khách; chưa gán thì bill in tên người tạo khách.':
-    'The selected person is printed as "Sales staff" on the A4 bill of every order of this customer (reprints included). Choose the sales staff in charge of the customer; if not assigned, the bill shows whoever created the customer.',
   'Nhân viên phụ trách (sales / CS)': 'Account manager (sales / CS)',
 };

@@ -72,7 +72,7 @@ public class OrderScopeTests
         }
         Assert.Contains("[Customer_Staff_ID] =", await Where(User(StaffId)));
         Assert.DoesNotContain("[Customer_Staff_ID] =", await Where(User(null)));
-        Assert.Contains("[Status] = 0", await Where(User(null)));
+        Assert.Contains("[OrderNumber] IS NULL", await Where(User(null))); // chưa có số bill = chưa in (08/12/2026, trước theo Status 0)
     }
 
     [Theory]

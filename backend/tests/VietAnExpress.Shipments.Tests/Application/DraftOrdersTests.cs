@@ -10,12 +10,13 @@ public class DraftOrdersTests
     private static readonly LegacyCustomerRef Customer = new(201008, "SGB EXPRESS HN", "Đức Anh", "0977714964", null);
     private static readonly DateTime Today = new(2026, 10, 15);
 
-    private static OrderPayload Payload(string branch = "Hà Nội") => new()
+    private static OrderPayload Payload(string branch = "Hà Nội", string country = "Singapore", string countryCode = "SG") => new()
     {
-        Shipper = new() { Company = "SGB EXPRESS HN", Address = "241 Tân Xuân, HN", Branch = branch },
+        Shipper = new() { Company = "SGB EXPRESS HN", Contact = "Đức Anh", Tel = "0977714964", Address = "241 Tân Xuân, HN", Branch = branch },
         Service = new() { Carrier = "DHL", Hub = "DHL - Singapore", Reference = "PO-1001" },
         Shipment = new() { Type = "PACK" },
-        Receiver = new() { Company = "Jason Teo", Country = "Singapore", City = "SINGAPORE", Addr1 = "8 Bhamo Road" },
+        Receiver = new() { Company = "Jason Teo", Contact = "Jason", Tel = "+6591234567", Country = country, CountryCode = countryCode,
+            City = "SINGAPORE", Addr1 = "8 Bhamo Road", Addr2 = "#01-02" },
         Packages = [new() { Qty = "1", Weight = "2", Category = LegacyOrderFactory.MultiCategory, Description = "Watch strap" }]
     };
 
@@ -41,6 +42,16 @@ public class DraftOrdersTests
         var noAddress = DraftOrders.Build(Payload(), Customer, Today, null);
         noAddress.ConsigneeAddress1 = null;
         Assert.False(DraftOrders.IsReady(noAddress));
+    }
+
+    [Fact]
+    public void Thieu_bang_My_thi_khong_ghi_san_sang_in()
+    {
+        // 08/12/2026: bảng ghi "Sẵn sàng in" mà bấm In báo thiếu Tỉnh / bang — nay dùng chung kiểm tra của In.
+        var p = Payload(country: "United States", countryCode: "US");
+        var o = DraftOrders.Build(p, Customer, Today, null);
+        o.Id = 1;
+        Assert.Equal("draft", DraftOrders.ToDto(o, LegacyOrderFactory.PackageLines(p, 1), []).Stt);
     }
 
     [Fact]

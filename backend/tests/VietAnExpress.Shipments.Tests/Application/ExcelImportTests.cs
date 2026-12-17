@@ -47,6 +47,20 @@ public class ExcelImportTests
     }
 
     [Fact]
+    public void Excel_MST_CCCD_nguoi_gui_sai_dang_bao_loi_trong_thi_lay_ho_so()
+    {
+        Assert.Contains(Parse(c => c["shipper_tax"] = "ABC").Errors, e => e.StartsWith("Shipper_Tax:"));
+        var ok = Parse(c => c["shipper_tax"] = "nn- c1234567");
+        Assert.True(ok.IsValid, string.Join("; ", ok.Errors));
+        Assert.Equal("NN-C1234567", ok.Payload.Shipper.TaxId);
+        // Trống cột → MST hồ sơ khách (kể cả hồ sơ ghi dạng cũ) — không báo lỗi.
+        var legacy = Ctx with { Customer = Ctx.Customer with { TaxCode = "MST cũ" } };
+        var empty = Parse(ctx: legacy);
+        Assert.True(empty.IsValid, string.Join("; ", empty.Errors));
+        Assert.Equal("MST cũ", empty.Payload.Shipper.TaxId);
+    }
+
+    [Fact]
     public void Preview_Excel_tinh_tung_kien_va_khop_can_ghi_vao_don()
     {
         var r = Parse(c =>
@@ -289,7 +303,8 @@ public class ExcelImportTests
     [InlineData("Chuyên tuyến", "Sin (Đông Lạnh)", "", "SGD")]
     [InlineData("Chuyên tuyến", "AU_AuPost", "", "AUD")]
     [InlineData("Chuyên tuyến", "EU", "usd", "EUR")]
-    [InlineData("Chuyên tuyến", "UK", "", "USD")]
+    [InlineData("Chuyên tuyến", "UK", "usd", "GBP")]
+    [InlineData("Chuyên tuyến", "USA", "", "USD")]
     [InlineData("DHL", "DHL - Singapore", "", "USD")]
     public void Chuyen_tuyen_Singapore_Uc_EU_khoa_tien_te(string service, string hub, string fileCurrency, string expected)
     {
@@ -321,6 +336,17 @@ public class ExcelImportTests
         Assert.Contains(noHub.Errors, e => e.StartsWith("Thiếu HUB"));
     }
 
+    [Theory]
+    [InlineData("UK", "2", true)]
+    [InlineData("Chuyên tuyến - UK", "2", true)]
+    [InlineData("UK", "1", false)]
+    [InlineData("USA", "2", false)]
+    public void Tuyen_moi_kien_1_bill_don_nhieu_kien_bao_loi(string hub, string qty, bool error)
+    {
+        var row = Parse(c => { c["service"] = "Chuyên tuyến"; c["hub"] = hub; c["qty_pack_1"] = qty; foreach (var k in c.Keys.Where(k => k.StartsWith("qty_pack_") && k != "qty_pack_1").ToList()) c[k] = ""; }, Ctx);
+        Assert.Equal(error, row.Errors.Any(e => e.StartsWith("Tuyến này mỗi kiện 1 bill")));
+    }
+
     [Fact]
     public void Dich_vu_hub_phai_co_trong_danh_muc_va_lay_dung_chu()
     {
@@ -333,7 +359,12 @@ public class ExcelImportTests
         var badHub = Parse(c => { c["service"] = "Chuyên tuyến"; c["hub"] = "AU Toll"; }, ctx);
 
         Assert.True(ok.IsValid, string.Join("; ", ok.Errors));
-        Assert.Equal(("Chuyên tuyến", "USA"), (ok.Payload.Service.Carrier, ok.Payload.Service.Hub));
+        Assert.Equal(("Chuyên tuyến", "Chuyên tuyến - USA"), (ok.Payload.Service.Carrier, ok.Payload.Service.Hub));
+        // Hub chọn trên trang có sẵn tên hãng.
+        var page = Parse(c => { c["service"] = ""; c["hub"] = ""; }, ctx with { Service = "Chuyên tuyến", Hub = "Chuyên tuyến - USA" });
+        Assert.True(page.IsValid, string.Join("; ", page.Errors));
+        Assert.All(new[] { ok, page }, r => Assert.Equal("Chuyên tuyến|USA",
+            LegacyOrderFactory.ServiceName(r.Payload.Service.Hub, r.Payload.Service.Carrier)));
         Assert.Contains(badService.Errors, e => e.StartsWith("Dịch vụ"));
         Assert.Contains(badHub.Errors, e => e.StartsWith("HUB"));
     }
@@ -385,7 +416,7 @@ public class ExcelImportTests
 
         var noProfile = Ctx with { Customer = Ctx.Customer with { Address = null } };
         Assert.Contains(Parse(ctx: noProfile).Errors, e => e.StartsWith("Thiếu Shipper_Address"));
-        Assert.Contains(Parse(c => c["shipper_address"] = new string('x', 61)).Errors, e => e.StartsWith("Shipper_Address dài 61"));
+        Assert.Contains(Parse(c => c["shipper_address"] = new string('x', 501)).Errors, e => e.StartsWith("Shipper_Address dài 501"));
         Assert.Contains(Parse(c => c["shipper_email"] = "abc").Errors, e => e.StartsWith("Shipper_Email"));
     }
 

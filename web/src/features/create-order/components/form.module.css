@@ -1362,6 +1362,21 @@ section.cleanCard {
 }
 
 /* Khách mới gõ tên công ty trùng khách đã có (20/11/2026): báo đỏ dưới ô + nút "Tiếp tục khách này". */
+/* Lý do thu MST / CCCD, email + link Chính sách bảo mật — hiện khi đã điền 1 trong 2 ô (16/12/2026) */
+.privacyNotice {
+  grid-column: 1 / -1;
+  margin: calc(-1 * var(--space-1)) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.privacyNotice a {
+  color: var(--color-brand);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .sameNameError {
   margin: var(--space-1) 0 0;
   color: var(--color-danger);

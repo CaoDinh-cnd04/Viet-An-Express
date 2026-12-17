@@ -1,5 +1,5 @@
 /*
- * Đường dẫn 2 nấc trên thanh trên cùng (02/12/2026, kiểu C): "Quản trị" chữ xám › ô tên khách nền xanh nhạt + ▾.
+ * Đường dẫn 2 nấc trên thanh trên cùng (02/12/2026, kiểu C): "Quản trị" chữ xám › ô tên khách nền xanh nhạt · 2 nút.
  */
 .bar {
   display: flex;
@@ -49,16 +49,23 @@
   font: inherit;
   font-weight: 600;
   text-decoration: none;
-  cursor: pointer;
 }
 
-.current:hover {
+a.current:hover {
   border-color: var(--color-brand);
 }
 
-.current > svg {
+.actions {
+  display: flex;
   flex: none;
-  color: var(--color-text-muted);
+  gap: var(--space-2);
+}
+
+/* Màn hình hẹp: chữ "Quản trị" đầu dòng cũng về trang quản trị nên ẩn nút dài */
+@media (max-width: 900px) {
+  .back {
+    display: none;
+  }
 }
 
 .name {

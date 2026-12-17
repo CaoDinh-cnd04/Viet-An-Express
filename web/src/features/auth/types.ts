@@ -29,10 +29,17 @@ export interface SessionUser {
   agentName?: string | null;
   /** Khách mới nhân viên Việt An vừa tạo (TCustomer.CustomerSource "Portal - Khách mới"): người gửi để trống, sửa được, lưu đơn thì ghi vào hồ sơ. */
   newCustomer?: boolean;
+  /** Chỉ để hiện nhãn "Khách mới" (09/12/2026): CS chưa Update ở CMS hoặc còn thiếu ô bắt buộc — như ô "Khách mới" liên 2 bill. */
+  needsInfo?: boolean;
   /** Nhân viên Việt An là quản trị / CS — gán được nhân viên phụ trách cho khách mới. */
   canAssignManager?: boolean;
   /** Nhân viên Việt An vai trò Administrator — xem đơn không giới hạn thời gian (nhân viên khác 3 năm, khách 6 tháng). */
   isAdministrator?: boolean;
+  /**
+   * Khách mới chưa lưu (08/12/2026): bấm "Tạo khách mới" chưa tạo dòng TCustomer (customerId 0) — lưu nháp / in / gán lần đầu
+   * mới tạo (useEnsureCustomer) nên CustomerID đúng thứ tự tạo khách, không còn dòng trống.
+   */
+  pendingNewCustomer?: boolean;
   /** Khách mới chưa được gán người phụ trách (Staff_ID còn là người tạo). */
   managerPending?: boolean;
   /** Khách mới chưa gán và người tạo không phải sale (CS / quản trị tạo) → phải gán NV kinh doanh trước khi in bill. */
@@ -40,6 +47,12 @@ export interface SessionUser {
   /** Khách mới đã gán: người phụ trách (= NV kinh doanh in trên bill). */
   managerId?: number | null;
   managerName?: string | null;
+  /** Loại khách đã gán (TCustomer.CustomerTypeID, 0 = CN); null = chưa gán. */
+  customerTypeId?: number | null;
+  /** Khách / tài khoản con của khách loại FWD (tên loại ở CMS có "FWD") — ẩn ô "Bỏ qua invoice". */
+  forwarder?: boolean;
+  /** Sale đang bị tạm dừng tạo khách mới: giờ Việt Nam mở lại ('2026-12-07T11:00:00'); null = tạo được. */
+  newCustomerPausedUntil?: string | null;
   /** dbo.TCustomer.CustomerID của khách đang đăng nhập / làm thay (0 = nhân viên Việt An chưa chọn khách). */
   customerId?: number;
 }
@@ -63,11 +76,21 @@ export interface ActableCustomer {
   loginUserName?: string | null;
   /** Khách mới tạo trên portal, CS chưa hoàn thiện ở CMS. */
   isNew?: boolean;
+  /** Như SessionUser.needsInfo — hiện nhãn "Khách mới" cả khi CS đã Update mà còn thiếu ô bắt buộc. */
+  needsInfo?: boolean;
   /** Nhân viên phụ trách (TCustomer.Staff_ID → USERS). */
   managerId?: number | null;
   managerName?: string | null;
   /** Khách sale khác phụ trách (chỉ có khi tìm `all`): xem được để tránh tạo trùng, không làm thay được. */
   outOfScope?: boolean;
+  /** Loại khách đã gán; null = chưa gán. */
+  customerTypeId?: number | null;
+}
+
+/** Loại khách (Shop, CN, FWD…) — GET /auth/vietan/customer-types. */
+export interface CustomerType {
+  id: number;
+  name: string;
 }
 
 /** Nhân viên sales / CS để gán phụ trách khách mới — GET /auth/vietan/support-staff. */

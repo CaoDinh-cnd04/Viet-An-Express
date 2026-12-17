@@ -1,0 +1,170 @@
+CHÍNH SÁCH BẢO MẬT
+CÔNG TY TNHH DỊCH VỤ GIAO NHẬN QUỐC TẾ VIỆT AN (Viet An Express) — MST 0310278855 — Giấy phép bưu chính số 74/GP-BTTTT ngày 24/02/2025, phạm vi Quốc tế chiều đi
+Bản CS-DLCN-2026.12 (DỰ THẢO) · Hiệu lực từ [chờ duyệt] · Thay thế bản CS-DLCN-2026.09
+Chính sách này là thông báo về việc xử lý dữ liệu cá nhân của Việt An Express: thu thập dữ liệu nào, dùng để làm gì, chuyển cho ai, lưu bao lâu, bảo vệ thế nào và Quý khách có quyền gì. Chính sách được xây dựng theo Luật Bảo vệ dữ liệu cá nhân 2025, Luật Bưu chính 2010 về bảo đảm bí mật thông tin của người sử dụng dịch vụ bưu chính, và quy định về thủ tục hải quan đối với hàng hóa gửi qua dịch vụ chuyển phát nhanh quốc tế (Thông tư 191/2015/TT-BTC, được sửa đổi, bổ sung bởi Thông tư 29/2025/TT-BTC và Thông tư 142/2026/TT-BTC của Bộ Tài chính).
+> Không bán dữ liệu. Việt An Express không bán, không cho thuê, không trao đổi dữ liệu cá nhân cho bất kỳ bên nào.
+> Hàng hóa xuất khẩu phải định danh người gửi. Theo quy định hải quan, người gửi là tổ chức khai mã số thuế; người gửi là cá nhân khai số định danh cá nhân (số CCCD 12 số); người nước ngoài khai số hộ chiếu. Tài liệu, chứng từ không phải định danh.
+> Chuyển ra nước ngoài là bắt buộc. Không chuyển dữ liệu cho hải quan và đối tác phát nước đến thì không thể gửi hàng quốc tế.
+> Xử lý để thực hiện hợp đồng và nghĩa vụ pháp lý. Không phải dựa trên sự đồng ý — nên không thể rút lại phần dữ liệu bắt buộc.
+> Quyền của Quý khách: được biết · truy cập, nhận bản sao · chỉnh sửa · xóa · hạn chế xử lý · phản đối · rút lại đồng ý · khiếu nại, yêu cầu bồi thường.
+Điều 1. Phạm vi, bên kiểm soát dữ liệu và giải thích từ ngữ
+1.1 Chính sách này áp dụng cho toàn bộ dữ liệu cá nhân mà Việt An Express thu thập và xử lý trong quá trình cung ứng dịch vụ bưu chính, vận hành website và hệ thống trực tuyến, bao gồm cổng khách hàng trực tuyến (portal) dùng để tạo vận đơn, tra cứu hành trình và gửi yêu cầu hỗ trợ.
+1.2 Bên Kiểm soát và xử lý dữ liệu cá nhân là Công ty TNHH Dịch vụ Giao nhận Quốc tế Việt An, thông tin liên hệ ghi tại chân trang này.
+1.3 Chính sách là bộ phận không tách rời của Điều khoản dịch vụ, được dẫn chiếu tại khoản 38.6 của Điều khoản đó. Chính sách vẫn áp dụng cho dữ liệu đang lưu trữ sau khi hợp đồng dịch vụ chấm dứt.
+1.4 Trong chính sách này:
+- a) "Quý khách" là người gửi, người nhận, người liên hệ có tên trên vận đơn, chủ tài khoản và tài khoản con trên portal, và người liên hệ với Việt An Express qua website, điện thoại, email hoặc mạng xã hội.
+- b) "Bưu gửi" là tài liệu, chứng từ hoặc hàng hóa Việt An Express nhận để chuyển phát.
+- c) "Đại lý thu gom (FWD)" là doanh nghiệp gửi hàng của khách hàng của mình qua Việt An Express.
+- d) "Đối tác" là hãng hàng không, hãng chuyển phát quốc tế, đối tác phát tại nước đến và các bên cung cấp dịch vụ cho Việt An Express nêu tại Điều 4.
+- e) "Dữ liệu cá nhân cơ bản" và "dữ liệu cá nhân nhạy cảm" hiểu theo Luật Bảo vệ dữ liệu cá nhân.
+> Chính sách này viết cho ai? Cho người gửi, người nhận và người liên hệ có tên trên vận đơn. Người gửi có trách nhiệm thông báo nội dung chính sách này cho người nhận, theo khoản 38.4 Điều khoản dịch vụ.
+Điều 2. Dữ liệu thu thập
+2.1 Dữ liệu cá nhân Việt An Express thu thập:
+| Nhóm dữ liệu | Cụ thể | Bắt buộc | Vì sao cần |
+| Định danh người gửi | Họ tên, tên doanh nghiệp; mã số thuế (tổ chức) hoặc số định danh cá nhân — số CCCD 12 số (cá nhân) hoặc số hộ chiếu (người nước ngoài) | Có, với hàng hóa | Định danh chủ hàng, khai báo và xác thực với cơ quan Hải quan khi xuất khẩu |
+| Liên hệ người gửi | Địa chỉ, số điện thoại, email, số Zalo | Có | Liên hệ về đơn hàng, gửi thông báo trạng thái |
+| Định danh người nhận | Họ tên, tên tổ chức, địa chỉ, số điện thoại, email; mã số thuế hoặc mã số hải quan của người nhận (Tax ID, IOSS, EORI) khi nước đến yêu cầu | Có | Phát hàng, khai báo hải quan nhập khẩu tại nước đến |
+| Dữ liệu đơn hàng | Nội dung khai báo hàng hóa, trị giá, số kiện, trọng lượng, hành trình | Có | Thực hiện dịch vụ, làm thủ tục hải quan, tra cứu |
+| Dữ liệu thanh toán | Thông tin xuất hóa đơn, tài khoản ngân hàng, lịch sử giao dịch | Có | Lập hóa đơn, đối soát công nợ, hoàn tiền, nghĩa vụ kế toán |
+| Chứng cứ giao nhận | Chữ ký người nhận, ảnh chụp lúc giao hàng, ảnh vị trí để hàng | Có | Chứng minh đã phát, giải quyết khiếu nại |
+| Hình ảnh, video do khách cung cấp | Video khui hàng, ảnh hàng hư hỏng khi khiếu nại | Khi khiếu nại | Xác định thiệt hại, giải quyết khiếu nại |
+| Ảnh, video kiểm đếm | Ảnh 6 mặt kiện, ảnh hàng bên trong, video đóng kiện | Khi đăng ký | Theo dịch vụ kiểm đếm khách đăng ký |
+| Trao đổi với Việt An Express | Nội dung yêu cầu hỗ trợ, góp ý, tin nhắn, email và tệp đính kèm Quý khách gửi | Khi liên hệ | Trả lời, xử lý yêu cầu, nâng cao chất lượng dịch vụ |
+| Dữ liệu tài khoản | Tên đăng nhập, mật khẩu đã mã hóa, email nhận mã xác thực đăng nhập (OTP), lịch sử đăng nhập | Có | Bảo mật tài khoản, xác thực người đăng nhập, phát hiện truy cập trái phép |
+| Dữ liệu kỹ thuật | Địa chỉ IP, loại trình duyệt, thiết bị truy cập | Tự động | Bảo mật hệ thống, phòng chống gian lận |
+2.2 Giới hạn thu thập:
+- Không thu thập dữ liệu về sức khỏe, sinh trắc học, quan điểm chính trị, tôn giáo, đời sống tình dục hay dữ liệu định vị theo thời gian thực của Quý khách.
+- Chỉ thu số CCCD hoặc số hộ chiếu, không yêu cầu ảnh chụp giấy tờ tùy thân để tạo vận đơn.
+- Đối tác hoặc cơ quan hải quan yêu cầu bản sao giấy tờ để thông quan một lô hàng cụ thể thì Việt An Express báo Quý khách và chỉ dùng bản sao cho lô hàng đó.
+- Thông tin tài khoản ngân hàng chỉ dùng để thanh toán, hoàn tiền và đối soát; nếu pháp luật xếp loại dữ liệu này là dữ liệu nhạy cảm thì Việt An Express xử lý theo đúng yêu cầu dành cho dữ liệu nhạy cảm.
+2.3 Dữ liệu được thu thập từ ba nguồn:
+- Trực tiếp từ Quý khách khi đăng ký tài khoản, tạo vận đơn, liên hệ hoặc gửi yêu cầu.
+- Phát sinh trong quá trình cung ứng dịch vụ, như mốc hành trình, chữ ký người nhận.
+- Từ đối tác, như trạng thái phát, kết quả thông quan do đối tác nước đến cập nhật.
+> Dữ liệu của người nhận do người gửi cung cấp. Việt An Express không thu thập trực tiếp từ người nhận. Người gửi xác nhận có quyền cung cấp và đã thông báo cho người nhận về việc cung cấp dữ liệu này, theo khoản 38.4 Điều khoản dịch vụ; người gửi tự chịu trách nhiệm khi cung cấp dữ liệu của người khác không đúng quy định.
+2.4 Định danh người gửi khi khai báo hải quan. Đối với hàng hóa xuất khẩu gửi qua dịch vụ chuyển phát nhanh quốc tế, cơ quan Hải quan yêu cầu định danh người xuất khẩu:
+- a) Tổ chức: mã số thuế, kể cả mã số thuế đơn vị phụ thuộc dạng 10 số - 3 số.
+- b) Cá nhân là công dân Việt Nam: số định danh cá nhân, tức số căn cước công dân 12 chữ số — số này thay cho mã số thuế cá nhân.
+- c) Người nước ngoài không có mã số thuế và số định danh cá nhân: số hộ chiếu, ghi theo dạng "NN-" kèm số hộ chiếu.
+Tài liệu, chứng từ không phải định danh.
+2.5 Họ tên, mã số định danh và địa chỉ của người gửi trên vận đơn phải là của chính chủ hàng và khớp với nhau. Quý khách không khai mã số thuế, số CCCD hoặc số hộ chiếu của người khác khi chưa được người đó cho phép. Thiếu hoặc khai sai mã định danh có thể làm hàng chậm thông quan hoặc không gửi được; trách nhiệm về tính chính xác của thông tin khai báo thuộc về người gửi theo Điều khoản dịch vụ.
+2.6 Dữ liệu bắt buộc là dữ liệu không có thì Việt An Express không thể nhận, vận chuyển, thông quan hoặc phát bưu gửi. Quý khách không cung cấp đủ thì Việt An Express có quyền từ chối nhận bưu gửi, hoặc tạm giữ bưu gửi cho tới khi có đủ thông tin.
+Điều 3. Mục đích và cơ sở pháp lý của việc xử lý
+3.1 Dữ liệu cá nhân được xử lý cho các mục đích:
+- a) Cung ứng dịch vụ bưu chính — chấp nhận, vận chuyển và phát bưu gửi, cập nhật hành trình.
+- b) Làm thủ tục hải quan tại Việt Nam và tại nước đến, bao gồm định danh và xác thực điện tử người gửi với cơ quan Hải quan Việt Nam.
+- c) Lập hóa đơn, đối soát công nợ, thực hiện nghĩa vụ thuế và kế toán.
+- d) Giải quyết yêu cầu hỗ trợ, khiếu nại và bồi thường.
+- e) Bảo đảm an ninh hệ thống, an toàn bưu gửi và phòng chống gian lận, bao gồm xác thực đăng nhập bằng mã gửi qua email.
+- f) Gửi thông tin tiếp thị, khảo sát ý kiến — chỉ khi Quý khách đồng ý.
+3.2 Cơ sở pháp lý của việc xử lý:
+- Mục đích a, d: cần thiết để thực hiện hợp đồng theo yêu cầu của chính Quý khách.
+- Mục đích b, c: vừa để thực hiện hợp đồng, vừa để thực hiện nghĩa vụ pháp lý của Việt An Express theo pháp luật về hải quan, thuế, kế toán và bưu chính.
+- Mục đích e: nghĩa vụ pháp lý về an ninh bưu chính và lợi ích hợp pháp của Việt An Express trong việc bảo vệ hệ thống và mạng lưới vận chuyển.
+- Mục đích f: sự đồng ý của Quý khách.
+> Đây là điểm quan trọng cần hiểu đúng. Việc xử lý dữ liệu để thực hiện hợp đồng và nghĩa vụ pháp lý không dựa trên sự đồng ý, mà dựa trên chính việc Quý khách yêu cầu Việt An Express gửi hàng và trên quy định của pháp luật. Vì vậy Quý khách không thể rút lại phần dữ liệu bắt buộc này trong khi vẫn tiếp tục sử dụng dịch vụ — cũng như không thể yêu cầu gửi hàng mà không cho biết địa chỉ người nhận, hoặc xuất khẩu hàng hóa mà không định danh người gửi. Quyền rút lại sự đồng ý chỉ áp dụng cho hoạt động xử lý không bắt buộc, ví dụ nhận thông tin tiếp thị.
+3.3 Mã số thuế, số CCCD và số hộ chiếu chỉ được dùng cho các mục đích b và c nêu trên. Việt An Express không dùng các số này để tiếp thị, không cung cấp cho bên thứ ba ngoài danh sách tại Điều 4.
+3.4 Kiểm tra an ninh và sàng lọc theo quy định quốc tế:
+- Bưu gửi có thể được soi chiếu, kiểm tra nội dung và trị giá để bảo đảm không chứa hàng cấm, hàng hạn chế gửi và khớp với nội dung khai báo.
+- Hãng chuyển phát quốc tế và cơ quan chức năng các nước đối chiếu tên, địa chỉ người gửi, người nhận với danh sách tổ chức, cá nhân bị cấm vận hoặc bị hạn chế giao dịch (ví dụ danh sách của Liên Hợp Quốc, Liên minh châu Âu, Hoa Kỳ).
+- Bưu gửi nghi trùng tên có thể bị giữ lại để xác minh; Quý khách có thể được yêu cầu bổ sung giấy tờ chứng minh danh tính để giải phóng hàng.
+3.5 Việt An Express không dùng dữ liệu cá nhân để ra quyết định tự động có ảnh hưởng pháp lý tới Quý khách, và không thực hiện lập hồ sơ hành vi (profiling) cho mục đích tiếp thị. Nếu sau này áp dụng, Việt An Express sẽ thông báo trước và bảo đảm Quý khách có quyền yêu cầu người xem xét lại.
+Điều 4. Chuyển dữ liệu cho bên thứ ba
+4.1 Bên tiếp nhận dữ liệu cá nhân:
+| Bên tiếp nhận | Dữ liệu được chuyển | Trong nước / nước ngoài | Cơ sở |
+| Cơ quan Hải quan Việt Nam | Định danh người gửi (mã số thuế, số định danh cá nhân hoặc số hộ chiếu), người nhận, nội dung khai báo hàng hóa | Trong nước | Nghĩa vụ pháp lý |
+| Hãng hàng không, hãng chuyển phát quốc tế | Tên, địa chỉ, số điện thoại người gửi và người nhận, thông tin kiện hàng, invoice | Nước ngoài | Cần thiết để vận chuyển, thông quan |
+| Cơ quan hải quan nước đến | Định danh người nhận, nội dung và trị giá hàng hóa | Nước ngoài | Yêu cầu bắt buộc của nước đến |
+| Đối tác phát tại nước đến | Tên, địa chỉ, số điện thoại người nhận | Nước ngoài | Cần thiết để phát hàng |
+| Đơn vị xử lý hun trùng, kiểm dịch | Tên người gửi, người nhận, mô tả hàng hóa | Trong nước | Theo dịch vụ khách đăng ký |
+| Cơ quan cấp phép chuyên ngành, C/O | Thông tin doanh nghiệp, hàng hóa, nguyên liệu | Trong nước | Theo dịch vụ khách đăng ký |
+| Dịch vụ bản đồ, tra cứu địa chỉ và mã bưu chính | Phần địa chỉ, mã bưu chính, thành phố người nhận Quý khách đang nhập — không kèm tên, số điện thoại | Nước ngoài | Gợi ý và kiểm tra địa chỉ nhận cho đúng |
+| Đơn vị cung cấp hạ tầng công nghệ, email | Dữ liệu hệ thống được mã hóa; email gửi thông báo, mã OTP | Trong nước | Hợp đồng xử lý dữ liệu |
+| Kênh nhắn tin, mạng xã hội (Zalo, Facebook) | Nội dung Quý khách tự gửi qua kênh đó | Theo nhà cung cấp kênh | Quý khách chọn liên hệ qua kênh đó |
+| Cơ quan nhà nước có thẩm quyền | Theo phạm vi yêu cầu | Trong nước | Nghĩa vụ pháp lý |
+| Đại lý thu gom (FWD) | Chỉ dữ liệu đơn hàng do chính đại lý tạo | Trong nước | Quan hệ hợp đồng |
+Việt An Express không bán, không cho thuê, không trao đổi dữ liệu cá nhân với bên thứ ba cho mục đích tiếp thị. Danh sách trên là toàn bộ các bên có thể tiếp nhận dữ liệu.
+> Chuyển dữ liệu ra nước ngoài là bắt buộc để thực hiện dịch vụ quốc tế. Hàng đi nước ngoài thì cơ quan hải quan nước đến, hãng vận chuyển và đối tác phát tại nước đó phải có tên và địa chỉ người nhận, và thường phải có cả thông tin người gửi và nội dung hàng hóa. Không có việc chuyển dữ liệu này thì không thể thực hiện được bưu gửi quốc tế, theo khoản 38.3 Điều khoản dịch vụ.
+4.2 Số CCCD và số hộ chiếu của người gửi chỉ được chuyển cho cơ quan Hải quan Việt Nam và cơ quan nhà nước có thẩm quyền; Việt An Express không chuyển các số này ra nước ngoài, trừ khi hãng vận chuyển hoặc cơ quan hải quan nước đến bắt buộc phải có để thông quan lô hàng cụ thể.
+4.3 Việc chuyển dữ liệu ra nước ngoài được thực hiện trong phạm vi tối thiểu cần thiết cho từng mục đích. Việt An Express không chuyển dữ liệu vượt quá yêu cầu của bên tiếp nhận.
+4.4 Đối với bên xử lý dữ liệu thay Việt An Express — như đơn vị cung cấp hạ tầng công nghệ — Việt An Express ký hợp đồng xử lý dữ liệu, trong đó bên đó cam kết chỉ xử lý theo chỉ dẫn của Việt An Express và áp dụng biện pháp bảo vệ tương đương.
+4.5 Đại lý thu gom (FWD) chỉ được tiếp cận dữ liệu của các đơn hàng do chính đại lý tạo. Đại lý không được tiếp cận dữ liệu đơn hàng của đại lý khác hoặc của khách hàng trực tiếp. Đại lý là bên kiểm soát dữ liệu độc lập đối với khách hàng cuối của mình và chịu trách nhiệm riêng theo pháp luật, kể cả việc thu mã số thuế, số CCCD hoặc số hộ chiếu của chủ hàng để khai trên vận đơn.
+4.6 Việt An Express lập, lưu giữ và cập nhật hồ sơ đánh giá tác động chuyển dữ liệu cá nhân ra nước ngoài, thực hiện thủ tục với cơ quan chuyên trách bảo vệ dữ liệu cá nhân theo quy định của Luật Bảo vệ dữ liệu cá nhân, và chỉ chuyển dữ liệu cho bên nhận ở nước ngoài có nghĩa vụ bảo mật theo hợp đồng hoặc điều kiện dịch vụ của bên đó.
+Điều 5. Thời hạn lưu trữ
+5.1 Việt An Express bắt đầu xử lý dữ liệu từ khi nhận được dữ liệu và kết thúc khi đã đạt mục đích xử lý, trừ thời hạn lưu trữ bắt buộc dưới đây:
+| Loại dữ liệu | Thời hạn | Căn cứ |
+| Dữ liệu vận đơn, hành trình | 24 tháng | Phục vụ tra cứu, khiếu nại |
+| Bản quét vận đơn có chữ ký | 24 tháng | Chứng cứ hợp đồng |
+| Chứng cứ phát: chữ ký, ảnh giao hàng | 24 tháng | Chứng minh đã phát |
+| Ảnh, video kiểm đếm | 12 tháng | Theo dịch vụ đã đăng ký, có thể gia hạn |
+| Video khui hàng khách gửi khi khiếu nại | 12 tháng | Giải quyết khiếu nại |
+| Yêu cầu hỗ trợ, góp ý và trao đổi | 24 tháng | Theo dõi, giải quyết yêu cầu |
+| Hồ sơ hải quan, kể cả mã định danh người gửi đã khai | 05 năm | Pháp luật về hải quan |
+| Hồ sơ khiếu nại, bồi thường | 05 năm | Thời hiệu khởi kiện dân sự |
+| Chứng từ kế toán, hóa đơn | 10 năm | Pháp luật về kế toán |
+| Dữ liệu tài khoản đã đóng | 24 tháng sau khi đóng | Xử lý tranh chấp phát sinh sau |
+| Dữ liệu kỹ thuật, nhật ký truy cập | 12 tháng | An ninh hệ thống |
+| Dữ liệu xử lý dựa trên sự đồng ý | Đến khi Quý khách rút lại đồng ý | Sự đồng ý |
+Hết thời hạn lưu trữ, dữ liệu được xóa hoặc ẩn danh hóa. Dữ liệu đang là đối tượng của tranh chấp, khiếu nại hoặc yêu cầu của cơ quan nhà nước được lưu đến khi vụ việc kết thúc.
+5.2 Nhiều thời hạn tại bảng trên là thời hạn bắt buộc theo pháp luật về hải quan, kế toán và bưu chính. Trong thời hạn đó, Việt An Express không thể xóa dữ liệu ngay cả khi Quý khách yêu cầu — nghĩa vụ lưu trữ theo luật được ưu tiên.
+5.3 Hết thời hạn lưu trữ, dữ liệu được xóa vĩnh viễn hoặc ẩn danh hóa để không còn xác định được cá nhân cụ thể. Dữ liệu đã ẩn danh có thể được giữ lại phục vụ thống kê và cải thiện dịch vụ.
+5.4 Quý khách có thể yêu cầu gia hạn lưu trữ ảnh và video kiểm đếm theo Dịch vụ cân, đo, kiểm đếm và chụp ảnh hàng hóa, hoặc yêu cầu sao lục chứng từ theo Dịch vụ sao lục chứng từ trước khi hết thời hạn.
+Điều 6. Quyền của chủ thể dữ liệu
+6.1 Quyền của Quý khách và cách thực hiện:
+| Quyền | Nội dung | Cách thực hiện | Thời hạn xử lý |
+| Được biết | Biết dữ liệu nào đang được xử lý và xử lý như thế nào | Đọc chính sách này; yêu cầu giải thích thêm qua hotline | Ngay |
+| Truy cập, nhận bản sao | Xem và yêu cầu bản sao dữ liệu cá nhân của mình; xuất danh sách vận đơn của tài khoản | Xem, xuất trực tiếp trên portal; hoặc đơn đề nghị kèm giấy tờ tùy thân | 72 giờ |
+| Chỉnh sửa | Sửa dữ liệu sai, không chính xác | Sửa trực tiếp trên tài khoản, hoặc gửi đơn đề nghị | 72 giờ |
+| Xóa | Yêu cầu xóa dữ liệu không còn cần thiết | Đơn đề nghị kèm giấy tờ tùy thân | 72 giờ |
+| Hạn chế xử lý | Yêu cầu tạm dừng xử lý một phần dữ liệu | Đơn đề nghị nêu rõ phạm vi | 72 giờ |
+| Phản đối | Phản đối việc xử lý dựa trên lợi ích hợp pháp hoặc cho mục đích tiếp thị | Đơn đề nghị, hoặc bấm hủy đăng ký trong email | 72 giờ |
+| Rút lại sự đồng ý | Với hoạt động xử lý không bắt buộc, ví dụ nhận thông tin tiếp thị | Bỏ chọn trên tài khoản, hoặc bấm hủy đăng ký trong email | Ngay |
+| Khiếu nại, yêu cầu bồi thường | Khiếu nại về việc xử lý dữ liệu; yêu cầu bồi thường thiệt hại do vi phạm | Gửi bộ phận Chăm sóc khách hàng; hoặc cơ quan nhà nước có thẩm quyền, Tòa án | 30 ngày |
+6.2 Cách gửi yêu cầu: gửi đơn đề nghị tới Bộ phận Chăm sóc khách hàng qua email, hotline, mục Hỗ trợ trên portal hoặc trực tiếp tại điểm phục vụ, kèm giấy tờ tùy thân để Việt An Express xác minh Quý khách đúng là chủ thể dữ liệu.
+> Xác minh danh tính là bắt buộc. Việt An Express từ chối cung cấp hoặc thay đổi dữ liệu cho người không chứng minh được mình là chủ thể dữ liệu hoặc người được ủy quyền hợp pháp — kể cả khi họ cung cấp đúng số vận đơn. Đây là nghĩa vụ bảo mật theo Điều 12 Điều khoản dịch vụ và Luật Bưu chính.
+6.3 Mã định danh người gửi đã khai trên vận đơn đã cấp số và đã khai báo hải quan không thể xóa hay sửa trên hồ sơ hải quan đã nộp. Quý khách có thể yêu cầu sửa mã định danh lưu ở hồ sơ khách hàng để áp dụng cho các vận đơn sau.
+6.4 Việt An Express xử lý yêu cầu trong 72 giờ kể từ khi nhận đủ hồ sơ hợp lệ. Trường hợp không thể đáp ứng, Việt An Express trả lời bằng văn bản và nêu rõ lý do — thường là do nghĩa vụ lưu trữ bắt buộc theo pháp luật.
+6.5 Việc thực hiện các quyền này miễn phí. Trường hợp yêu cầu lặp lại nhiều lần một cách rõ ràng là quá mức, Việt An Express có thể thu phí hợp lý hoặc từ chối, kèm giải thích.
+6.6 Yêu cầu xóa, hạn chế xử lý hoặc phản đối đối với dữ liệu bắt buộc nêu tại khoản 2.6 có thể làm Việt An Express không tiếp tục cung ứng được dịch vụ cho các bưu gửi liên quan. Trường hợp đó, Việt An Express thông báo cho Quý khách trước khi thực hiện yêu cầu.
+Điều 7. Biện pháp bảo vệ dữ liệu
+7.1 Biện pháp kỹ thuật:
+- Mã hóa dữ liệu khi truyền qua mạng; mã hóa mật khẩu một chiều.
+- Xác thực đăng nhập bằng mã gửi qua email (OTP); tự đăng xuất khi không thao tác; giới hạn số lần đăng nhập sai.
+- Phân quyền truy cập theo vai trò; ghi nhật ký truy cập.
+- Sao lưu định kỳ; tường lửa và giám sát an ninh hệ thống.
+7.2 Biện pháp tổ chức:
+- Nhân viên chỉ được truy cập dữ liệu trong phạm vi công việc — nhân viên kinh doanh chỉ xem được dữ liệu của khách hàng mình phụ trách.
+- Nhân viên ký cam kết bảo mật và được đào tạo về bảo vệ dữ liệu.
+- Kiểm soát ra vào khu vực lưu trữ hồ sơ giấy.
+7.3 Khi xảy ra sự cố lộ, mất dữ liệu cá nhân, Việt An Express thông báo cho cơ quan chuyên trách bảo vệ dữ liệu cá nhân và cho chủ thể dữ liệu bị ảnh hưởng theo thời hạn và trình tự pháp luật quy định, đồng thời áp dụng ngay biện pháp khắc phục, hạn chế thiệt hại và lưu hồ sơ sự cố.
+7.4 Không có hệ thống nào an toàn tuyệt đối. Việt An Express cam kết áp dụng biện pháp phù hợp với mức độ rủi ro và thường xuyên rà soát, nhưng không chịu trách nhiệm đối với thiệt hại phát sinh do Quý khách tự làm lộ mật khẩu, mã xác thực, hoặc do sự kiện bất khả kháng.
+> Quý khách cũng có phần trách nhiệm. Vui lòng bảo mật mật khẩu tài khoản và mã xác thực gửi qua email, không chia sẻ tài khoản cho người khác, và thông báo ngay cho Việt An Express khi nghi ngờ tài khoản bị truy cập trái phép. Việt An Express không bao giờ hỏi mật khẩu hoặc mã xác thực qua điện thoại hoặc email.
+Điều 8. Dữ liệu cá nhân của trẻ em
+8.1 Dịch vụ và portal của Việt An Express dành cho người từ đủ 16 tuổi. Việt An Express không chủ động thu thập dữ liệu cá nhân của trẻ em dưới 16 tuổi, ngoài tên và địa chỉ của trẻ khi trẻ là người nhận bưu gửi do người gửi cung cấp.
+8.2 Trường hợp cần xử lý dữ liệu của trẻ em theo quy định, Việt An Express chỉ xử lý khi có sự đồng ý của cha, mẹ hoặc người giám hộ, và của chính trẻ em từ đủ 7 tuổi, trừ trường hợp pháp luật có quy định khác. Phát hiện dữ liệu của trẻ em được thu thập không đúng quy định, Việt An Express xóa dữ liệu đó.
+Điều 9. Nghĩa vụ của Quý khách
+9.1 Cung cấp dữ liệu đầy đủ, chính xác, hợp pháp và cập nhật khi có thay đổi; chịu trách nhiệm về thiệt hại phát sinh do khai thiếu, khai sai hoặc khai thông tin của người khác không được phép.
+9.2 Tôn trọng và bảo vệ dữ liệu cá nhân của người khác, kể cả dữ liệu của người nhận và dữ liệu Quý khách thấy được trên vận đơn, hành trình hoặc trên portal.
+9.3 Tự bảo vệ dữ liệu của mình: bảo mật tài khoản, đăng xuất khi dùng máy tính chung, thông báo ngay cho Việt An Express khi phát hiện dữ liệu bị lộ hoặc bị sử dụng trái phép.
+Điều 10. Cookie và công nghệ tương tự
+10.1 Website và hệ thống trực tuyến của Việt An Express sử dụng cookie cho ba mục đích:
+- Cookie bắt buộc: duy trì phiên đăng nhập, bảo mật.
+- Cookie chức năng: ghi nhớ tùy chọn ngôn ngữ, hiển thị.
+- Cookie phân tích: đo lượng truy cập để cải thiện website.
+10.2 Cookie bắt buộc không thể tắt vì hệ thống không hoạt động được nếu thiếu. Cookie chức năng và phân tích có thể tắt trong cài đặt trình duyệt hoặc trong bảng tùy chọn cookie trên website.
+10.3 Cổng khách hàng lưu tạm đơn đang tạo dở trên trình duyệt của Quý khách để không mất dữ liệu khi tải lại trang; bản lưu tạm được chuyển vào mục Đơn nháp của tài khoản và xóa khỏi trình duyệt khi Quý khách đăng xuất. Vui lòng đăng xuất khi dùng máy tính chung.
+10.4 Trang liên hệ có nhúng bản đồ của Google; khi Quý khách xem bản đồ, Google có thể đặt cookie theo chính sách riêng của Google.
+10.5 Trang tra cứu hành trình mang thương hiệu đại lý thu gom có thể chứa mã đo lường của chính đại lý đó (Google Analytics, Facebook Pixel). Việc thu thập dữ liệu qua các mã này thuộc trách nhiệm của đại lý, không thuộc trách nhiệm của Việt An Express.
+Điều 11. Khiếu nại và liên hệ
+11.1 Mọi thắc mắc và khiếu nại về việc xử lý dữ liệu cá nhân xin gửi tới Bộ phận Chăm sóc khách hàng Việt An Express qua hotline, email, mục Hỗ trợ trên portal hoặc trực tiếp tại điểm phục vụ. Thông tin liên hệ ghi tại chân trang này.
+11.2 Việt An Express trả lời khiếu nại về dữ liệu cá nhân trong thời hạn 30 ngày kể từ ngày nhận được khiếu nại.
+11.3 Trường hợp không đồng ý với kết quả giải quyết, Quý khách có quyền khiếu nại tới cơ quan chuyên trách bảo vệ dữ liệu cá nhân, tố cáo hoặc khởi kiện tại Tòa án theo quy định pháp luật.
+Điều 12. Thay đổi chính sách
+12.1 Việt An Express có thể sửa đổi chính sách này khi quy định pháp luật thay đổi hoặc khi thay đổi cách thức cung ứng dịch vụ.
+12.2 Cách công bố thay đổi:
+- Mọi thay đổi được công bố trên website trước khi áp dụng.
+- Thay đổi làm mở rộng đáng kể phạm vi xử lý dữ liệu được thông báo riêng tới Quý khách qua email đã đăng ký.
+- Thay đổi cần sự đồng ý của Quý khách thì Việt An Express xin lại sự đồng ý trước khi áp dụng.
+12.3 Mã phiên bản và ngày hiệu lực được ghi ở đầu trang này. Bản áp dụng cho mỗi bưu gửi là bản đang công bố tại thời điểm Việt An Express chấp nhận bưu gửi.
+12.4 Những nội dung chưa được quy định tại chính sách này thực hiện theo pháp luật về bảo vệ dữ liệu cá nhân và hướng dẫn của cơ quan nhà nước có thẩm quyền.
+— HẾT — Bản CS-DLCN-2026.12 (DỰ THẢO) · Hiệu lực từ [chờ duyệt] · Viet An Express

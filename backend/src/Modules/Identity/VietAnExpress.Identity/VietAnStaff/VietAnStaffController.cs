@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using VietAnExpress.Customers.Contracts;
 using VietAnExpress.Identity.Auth;
 using VietAnExpress.Identity.Contracts;
 using VietAnExpress.SharedKernel.Authorization;
@@ -83,8 +84,8 @@ internal sealed class VietAnStaffController(IOptions<JwtOptions> jwt) : ApiContr
     [HttpPost("customers/new")]
     [HasPermission(IdentityPermissions.ActForCustomer)]
     [ProducesResponseType<ApiResponse<SessionUserDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> CreateCustomer(CancellationToken ct) =>
-        SessionResponse(await Sender.Send(new CreateNewCustomerCommand(Request.Cookies[AuthCookies.Refresh]), ct), "Đã tạo khách mới — nhập thông tin người gửi");
+    public async Task<IActionResult> CreateCustomer([FromQuery] bool deferred, [FromQuery] string? phone, CancellationToken ct) =>
+        SessionResponse(await Sender.Send(new CreateNewCustomerCommand(Request.Cookies[AuthCookies.Refresh], deferred, phone), ct), "Đã tạo khách mới — nhập thông tin người gửi");
 
     /// <summary>Nhân viên sales / CS để gán phụ trách khách mới — chỉ quản trị / CS.</summary>
     [HttpGet("support-staff")]
@@ -99,6 +100,20 @@ internal sealed class VietAnStaffController(IOptions<JwtOptions> jwt) : ApiContr
     [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> AssignManager(long id, AssignManagerRequest body, CancellationToken ct) =>
         FromResult(await Sender.Send(new AssignCustomerManagerCommand(id, body.StaffId), ct), "Đã gán nhân viên phụ trách");
+
+    /// <summary>Loại khách (Shop, CN, FWD…) để gán cho khách mới.</summary>
+    [HttpGet("customer-types")]
+    [HasPermission(IdentityPermissions.ActForCustomer)]
+    [ProducesResponseType<ApiResponse<IReadOnlyList<CustomerTypeOption>>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CustomerTypes(CancellationToken ct) =>
+        FromResult(await Sender.Send(new ListCustomerTypesQuery(), ct));
+
+    /// <summary>Gán loại khách (TCustomer.CustomerTypeID) cho khách mới — mỗi khách 1 lần.</summary>
+    [HttpPut("customers/{id:long}/type")]
+    [HasPermission(IdentityPermissions.ActForCustomer)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AssignType(long id, AssignCustomerTypeRequest body, CancellationToken ct) =>
+        FromResult(await Sender.Send(new AssignCustomerTypeCommand(id, body.TypeId), ct), "Đã gán loại khách");
 
     private IActionResult SessionResponse(Result<AuthSession> result, string? message)
     {

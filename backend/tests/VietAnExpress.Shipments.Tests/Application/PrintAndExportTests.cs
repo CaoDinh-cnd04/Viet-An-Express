@@ -10,6 +10,16 @@ namespace VietAnExpress.Shipments.Tests.Application;
 public class OrderDocumentRendererTests
 {
     [Fact]
+    public void Tai_khoan_book_bill_cua_sale_bat_dau_bang_ba_dau_bang()
+    {
+        Assert.True(SalesBookingAccount.Is("=====< Thương HN>"));
+        Assert.True(SalesBookingAccount.Is("  ===(Lan Anh - Việt An Hà Nội)"));
+        Assert.False(SalesBookingAccount.Is("Hà Mạnh Sơn"));
+        Assert.False(SalesBookingAccount.Is("==A"));
+        Assert.False(SalesBookingAccount.Is(null));
+    }
+
+    [Fact]
     public void QR_van_don_chi_chua_so_bill_cho_CMS_quet()
     {
         // CMS quét nhận đơn đọc số bill thuần từ QR (11/11/2026 trả lại như cũ); link tracking chỉ ở số bill dưới QR.
@@ -32,11 +42,23 @@ public class OrderDocumentRendererTests
             Directory.CreateDirectory(output);
             var model = new OrderPrintModel(Order(), [new PrintItem("METAL SIGN LOGO", 1, "PCS", 8, null, "Vietnam")], [new PrintPackage(1, 32, 54, 23, 8)]);
             File.WriteAllText(Path.Combine(output, "bill-a4.html"), Render(PrintDocs.BillA4, model));
+            File.WriteAllText(Path.Combine(output, "bill-a4-khach-moi.html"), Render(PrintDocs.BillA4, model with { NewCustomer = true }));
             File.WriteAllText(Path.Combine(output, "label-a6.html"), Render(PrintDocs.LabelA6, model));
             File.WriteAllText(Path.Combine(output, "invoice.html"), Render(PrintDocs.Invoice, model));
             File.WriteAllText(Path.Combine(output, "qr.svg"), BillA4.BillQr(model.Bill));
             File.WriteAllText(Path.Combine(output, "qr-expected.txt"), model.Bill);
         }
+    }
+
+    [Fact]
+    public void Khach_moi_chi_ghi_chu_o_lien_2()
+    {
+        const string note = "<span class=\"new-cust\">";
+        var model = new OrderPrintModel(Order(), []) { NewCustomer = true };
+        var bill = Render(PrintDocs.BillA4, model);
+        Assert.Equal(1, bill.Split(note).Length - 1);
+        Assert.InRange(bill.IndexOf(note, StringComparison.Ordinal), bill.IndexOf("data-slip=\"2\"", StringComparison.Ordinal), bill.IndexOf("data-slip=\"3\"", StringComparison.Ordinal));
+        Assert.DoesNotContain(note, Render(PrintDocs.BillA4, model with { NewCustomer = false }));
     }
 
     [Fact]

@@ -17,8 +17,11 @@ internal sealed record IssuedToken(string Token, DateTimeOffset ExpiresAt);
 /// <param name="Id">Mã token (jti) — dùng để thu hồi khi đăng xuất.</param>
 /// <param name="AuthTime">Lần nhập mật khẩu gốc của phiên; null với token cấp trước khi có giới hạn phiên.</param>
 /// <param name="VietAnUserId">Có khi nhân viên Việt An (dbo.USERS.ID) đăng nhập; <see cref="CustomerId"/> = khách đang làm thay (0 = chưa chọn).</param>
+/// <param name="PendingNewCustomer">Nhân viên Việt An đang làm "khách mới chưa lưu" (08/12/2026): chưa có dòng TCustomer — dòng chỉ tạo
+/// lúc lưu nháp / in đầu tiên để CustomerID theo đúng thứ tự tạo khách.</param>
 internal sealed record RefreshClaims(long CustomerId, long? StaffId, string PasswordStamp, bool IsPersistent,
-    string Id = "", DateTimeOffset ExpiresAt = default, DateTimeOffset? AuthTime = null, int? VietAnUserId = null);
+    string Id = "", DateTimeOffset ExpiresAt = default, DateTimeOffset? AuthTime = null, int? VietAnUserId = null,
+    bool PendingNewCustomer = false);
 
 internal interface ITokenService
 {
@@ -33,7 +36,7 @@ internal interface ITokenService
     /// </summary>
     /// <param name="authTime">Lần nhập mật khẩu gốc (gia hạn phiên thì giữ nguyên); null = đăng nhập mới. Hạn token không vượt quá authTime + Jwt:MaxSessionDays.</param>
     IssuedToken CreateRefreshToken(long customerId, long? staffId, string passwordStamp, bool persistent, DateTimeOffset? authTime = null,
-        int? vietAnUserId = null);
+        int? vietAnUserId = null, bool pendingNewCustomer = false);
 
     /// <summary>Null nếu token sai chữ ký, hết hạn, quá giới hạn phiên, hoặc không phải refresh token.</summary>
     Task<RefreshClaims?> ReadRefreshTokenAsync(string token);
@@ -53,6 +56,7 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
     private const string StampClaim = "pst";
     private const string PersistentClaim = "rem";
     private const string AuthTimeClaim = "auth_time";
+    private const string PendingNewCustomerClaim = "pnc";
 
     private readonly JwtOptions _jwt = options.Value;
     private readonly JsonWebTokenHandler _handler = new();
@@ -77,7 +81,7 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
     }
 
     public IssuedToken CreateRefreshToken(long customerId, long? staffId, string passwordStamp, bool persistent, DateTimeOffset? authTime = null,
-        int? vietAnUserId = null)
+        int? vietAnUserId = null, bool pendingNewCustomer = false)
     {
         var now = clock.GetUtcNow();
         var since = authTime ?? now;
@@ -94,6 +98,7 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
         };
         if (staffId is { } sid) claims.Add(new Claim(VaClaimTypes.StaffId, sid.ToString(CultureInfo.InvariantCulture)));
         if (vietAnUserId is { } uid) claims.Add(new Claim(VaClaimTypes.VietAnUserId, uid.ToString(CultureInfo.InvariantCulture)));
+        if (pendingNewCustomer && vietAnUserId is not null && customerId == 0) claims.Add(new Claim(PendingNewCustomerClaim, "1"));
         return Create(claims, _jwt.RefreshAudience, expires);
     }
 
@@ -134,7 +139,8 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
         }
         var jwt = (JsonWebToken)result.SecurityToken;
         return new RefreshClaims(id, staffId, stamp, claims.FindFirst(PersistentClaim)?.Value == "1",
-            jwt.Id, new DateTimeOffset(jwt.ValidTo, TimeSpan.Zero), authTime, vietAnUserId);
+            jwt.Id, new DateTimeOffset(jwt.ValidTo, TimeSpan.Zero), authTime, vietAnUserId,
+            PendingNewCustomer: vietAnUserId is not null && id == 0 && claims.FindFirst(PendingNewCustomerClaim)?.Value == "1");
     }
 
     public string PasswordStamp(long customerId, string password, long? staffId = null)

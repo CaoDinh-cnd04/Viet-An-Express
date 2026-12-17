@@ -288,6 +288,20 @@ public class OrderQuerySqlServerTests(SqlServerQueryFixture fixture) : IClassFix
     }
 
     [Fact(Skip = "Set VIETAN_TEST_SQLSERVER to run disposable SQL Server integration tests", SkipUnless = nameof(SqlServerAvailable))]
+    public async Task Doc_khach_CMS_dang_gan_cho_bill()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateDb(new ReadCounter());
+        var reader = new CmsAssignedBillsReader(db, NullLogger<CmsAssignedBillsReader>.Instance);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE dbo.Orders (OrderNumber nvarchar(50) NOT NULL, CustomerID int NOT NULL)", ct);
+        await db.Database.ExecuteSqlRawAsync("INSERT dbo.Orders VALUES (N'6199859', 290953), (N'6199860', 1), (N'VN-ABC', 2)", ct);
+        var found = await reader.CustomerIdsAsync([6199859, 6190000], ct);
+        Assert.Equal(new KeyValuePair<long, long>(6199859, 290953), Assert.Single(found));
+        await tx.RollbackAsync(ct);
+    }
+
+    [Fact(Skip = "Set VIETAN_TEST_SQLSERVER to run disposable SQL Server integration tests", SkipUnless = nameof(SqlServerAvailable))]
     public async Task Dan_nhieu_bill_tim_dung_so_VA_ma_VA_va_ma_hang()
     {
         await using var db = fixture.CreateDb(new ReadCounter());
@@ -348,7 +362,7 @@ public sealed class SqlServerQueryFixture : IAsyncLifetime
                     SenderCountryId = 231, SenderEmail = "sender@example.test", GoodsValue = 123m
                 });
             }
-            rows.Add(new LegacyOrder { CustomerId = 43, OrderNumber = 99000043, BillConnect = "OTHER-CUSTOMER", ConsigneeName = "Other customer", Pieces = 999, WeightKg = 999 });
+            rows.Add(new LegacyOrder { CustomerId = 43, OrderNumber = 99000043, BillConnect = "OTHER-CUSTOMER", CreateDate = rows[0].CreateDate, ConsigneeName = "Other customer", Pieces = 999, WeightKg = 999 });
             schema.AddRange(rows);
             await schema.SaveChangesAsync();
             foreach (var row in rows.Where(o => o.Id % 3 == 0 || o.CustomerId == 43))

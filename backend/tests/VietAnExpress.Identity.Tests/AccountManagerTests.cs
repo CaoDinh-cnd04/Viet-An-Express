@@ -1,5 +1,6 @@
 using VietAnExpress.Customers.Contracts;
 using VietAnExpress.Customers.NewCustomers;
+using VietAnExpress.Customers.Profiles;
 using VietAnExpress.Customers.Shared;
 using VietAnExpress.Customers.VietAnUsers;
 using Xunit;
@@ -119,8 +120,49 @@ public class AccountManagerTests
         Assert.True(NewCustomerRules.IsSupportStaff(["CS"]));
         Assert.False(NewCustomerRules.IsSupportStaff(["Accounting", null]));
         Assert.True(NewCustomerRules.IsNew(null));
-        Assert.True(NewCustomerRules.IsNew("  "));
-        Assert.False(NewCustomerRules.IsNew("NGUYENTHIBICHLIEU"));
+        Assert.False(NewCustomerRules.IsNew(4)); // CS đã lưu hồ sơ ở CMS
+
+        // Cùng luật nhãn "Khách mới · Cần bổ sung" của CMS.
+        var now = new DateTime(2026, 12, 4);
+        LegacyCustomer Saved(string? email, int daysAgo, string? tel = "0866709826", string? congNo = "0", int? accountant = 1157)
+        {
+            var c = new LegacyCustomer();
+            void Set(string name, object? value) => typeof(LegacyCustomer).GetProperty(name)!.SetValue(c, value);
+            Set("Status", 1); Set("CustomerTypeId", 0); Set("Tel", tel); Set("Address1", "12 Nguyen Van Linh"); Set("Email", email);
+            Set("CongNo", congNo); Set("AccountingStaffId", accountant);
+            Set("RegDate", now.AddDays(-daysAgo));
+            return c;
+        }
+        Assert.False(NewCustomerRules.NeedsInfo(Saved("a@b.vn", 4, congNo: null, accountant: 0), now)); // khách trước 09/12/2026: chưa xét công nợ / NV kế toán
+        var later = new DateTime(2026, 12, 12);
+        LegacyCustomer New(string? congNo = "0", int? accountant = 1157)
+        {
+            var c = Saved("a@b.vn", 0, congNo: congNo, accountant: accountant);
+            typeof(LegacyCustomer).GetProperty("RegDate")!.SetValue(c, new DateTime(2026, 12, 9, 8, 0, 0));
+            return c;
+        }
+        Assert.True(NewCustomerRules.NeedsInfo(New(congNo: null), later)); // chưa chọn công nợ
+        Assert.True(NewCustomerRules.NeedsInfo(New(accountant: 0), later)); // chưa chọn NV kế toán
+        Assert.False(NewCustomerRules.NeedsInfo(New(congNo: "0"), later)); // "0" = Thu trước là đã chọn
+        // Sale tạo khách mới từ 17/12/2026: CongNo mặc định "0", in bill ghi SĐT / địa chỉ / loại khách — còn lại Status + NV kế toán.
+        var fresh = New(congNo: "0", accountant: null);
+        typeof(LegacyCustomer).GetProperty("Status")!.SetValue(fresh, null);
+        Assert.True(NewCustomerRules.NeedsInfo(fresh, later)); // CS chưa Update ở CMS → vẫn "Khách mới"
+        Assert.True(NewCustomerRules.NeedsInfo(New(congNo: "0", accountant: null), later)); // CS Update nhưng chưa chọn NV kế toán
+        Assert.False(NewCustomerRules.NeedsInfo(New(congNo: "0", accountant: 1157), later)); // CS Update + có NV kế toán → hết
+        Assert.False(NewCustomerRules.NeedsInfo(New(congNo: "0", accountant: null), new DateTime(2026, 12, 24))); // quá 14 ngày, thiếu kế toán không tính
+        Assert.False(NewCustomerRules.NeedsInfo(Saved(null, 4), now)); // thiếu email không tính (10/12/2026)
+        Assert.True(NewCustomerRules.NeedsInfo(Saved("a@b.vn", 4, tel: " "), now)); // không có Phone lẫn Tel
+        var phoneOnly = Saved("a@b.vn", 4, tel: null);
+        typeof(LegacyCustomer).GetProperty("Phone")!.SetValue(phoneOnly, "0362457507");
+        Assert.False(NewCustomerRules.NeedsInfo(phoneOnly, now)); // có Phone là đủ
+        Assert.False(NewCustomerRules.NeedsInfo(Saved("a@b.vn", 4), now)); // đủ thông tin
+        Assert.True(NewCustomerRules.NeedsInfo(Saved("a@b.vn", 14, tel: " "), now)); // trong 14 ngày
+        Assert.False(NewCustomerRules.NeedsInfo(Saved("a@b.vn", 15, tel: " "), now)); // quá 14 ngày
+        Assert.True(NewCustomerRules.NeedsInfo(new LegacyCustomer(), now)); // CS chưa lưu lần nào
+        var full = Saved("a@b.vn", 4);
+        typeof(LegacyCustomer).GetProperty("Status")!.SetValue(full, null);
+        Assert.True(NewCustomerRules.NeedsInfo(full, now)); // đủ ô nhưng CS chưa Update ở CMS → vẫn khách mới (08/12/2026)
 
         var clean = NewCustomerRules.Clean(new NewCustomerInfo("  ABC  ", "", null, new string('x', 300), " 0312 ", "a@b.vn"));
         Assert.Equal("ABC", clean.CompanyName);
@@ -130,10 +172,43 @@ public class AccountManagerTests
     }
 
     [Theory]
+    [InlineData("Nguyễn Thuý An", "NGUYENTHUYAN")]
+    [InlineData("Đặng Hải Đăng", "DANGHAIDANG")]
+    [InlineData("MIF Work-shop", "MIFWORKSHOP")]
+    [InlineData("Công ty TNHH Trà Kim Điền", "CONGTYTNHHTRAKIMDIEN")]
+    [InlineData("CNV ENGINEERING CO., LTD", "CNVENGINEERINGCOLTD")]
+    [InlineData("王小明", "")]
+    public void Ma_khach_moi_theo_ten_nguoi_gui(string name, string code) => Assert.Equal(code, NewCustomerRules.CodeOf(name));
+
+    [Fact]
+    public void Ma_khach_moi_trung_thi_them_so_dien_thoai_che_giua_roi_toi_CustomerID()
+    {
+        Assert.Equal(["NGUYENVANA", "NGUYENVANA036****309", "NGUYENVANA77"], NewCustomerRules.CodeCandidates("Nguyễn Văn A", "+84 36 786 9309", 77));
+        Assert.Equal(["KH77"], NewCustomerRules.CodeCandidates("王小明", "0367869309", 77));
+    }
+
+    [Fact]
+    public void Ten_khach_moi_trung_thi_them_so_dien_thoai_che_giua_nhu_CS_dat()
+    {
+        Assert.Equal(["Nguyễn Văn A", "Nguyễn Văn A 036****309", "Nguyễn Văn A 77"], NewCustomerRules.NameCandidates("Nguyễn Văn A", "0367869309", 77));
+        Assert.All(NewCustomerRules.NameCandidates(new string('a', 250), "0367869309", 290941), n => Assert.True(n.Length <= 250));
+        Assert.Equal("Nguyễn Văn A", NewCustomerRules.PlainName("Nguyễn Văn A 036****309"));
+        Assert.Equal("Shop 123", NewCustomerRules.PlainName("Shop 123"));
+    }
+
+    [Theory]
     [InlineData("0909 123 456", "0909 123 456")]
     [InlineData("+84 28 3948 3949", "+84 28 3948 3949")]
     [InlineData("01/01/1987", null)]
     [InlineData("123", null)]
     [InlineData(" ", null)]
     public void Chi_nhan_gia_tri_giong_so_dien_thoai(string value, string? expected) => Assert.Equal(expected, CustomersApi.Phone(value));
+
+    [Theory]
+    [InlineData("Sale", 10, true)]
+    [InlineData("Sale", 11, false)]
+    [InlineData("CS", 10, false)]
+    [InlineData("Accounting", 10, false)]
+    public void Tam_dung_tao_khach_moi_chi_sale_toi_11h_thu_hai(string role, int hour, bool paused) =>
+        Assert.Equal(paused, NewCustomerRules.PausedUntil([role, "ALL"], new DateTime(2026, 12, 7, hour, 0, 0)) is not null);
 }

@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Text.RegularExpressions;
+using VietAnExpress.Shipments.Drafts;
 using VietAnExpress.Shipments.OrderData;
 using VietAnExpress.Shipments.Shared;
 
@@ -16,7 +17,7 @@ internal static partial class ExcelOrderParser
     /// <summary>Mô tả hàng — như ô "Mô tả hàng hóa" của form tạo đơn (cột MaVanDon.Ten_hang, RULES.contentMax); mẫu cũ ghi 50.</summary>
     public const int DescriptionMax = 150;
     /// <summary>Địa chỉ lấy hàng người gửi — như form tạo đơn (RULES.shipperAddressMax).</summary>
-    public const int ShipperAddressMax = 60;
+    public const int ShipperAddressMax = 500;
 
     /// <summary>Hình thức xuất khẩu như ô chọn của form (EXPORT_TYPES): GIFT / SAMPLE / OTHER.</summary>
     private static readonly string[] ExportTypes = ["GIFT", "SAMPLE", "OTHER"];
@@ -107,6 +108,8 @@ internal static partial class ExcelOrderParser
         // dòng ghi cột Service / HUB thì theo dòng, không ghi thì theo ô chọn trên trang. Tên phải có trong danh mục hệ thống cũ
         // (MaVanDon.Dich_Vu = "Hãng|Hub" được proc in bill / CMS khớp đúng chữ) — ghi khác hoa thường thì lấy đúng chữ danh mục.
         var (service, hub) = row["service"].Length > 0 ? (row["service"], row["hub"]) : (ctx.Service, ctx.Hub);
+        // Ô chọn trên trang gửi "DHL - VN", cột HUB / danh mục chỉ ghi "VN" → bỏ tên hãng để so với danh mục.
+        if (service.Length > 0 && hub.StartsWith($"{service} - ", StringComparison.OrdinalIgnoreCase)) hub = hub[(service.Length + 3)..].Trim();
         if (service.Length == 0) errors.Add("Thiếu dịch vụ — chọn Dịch vụ / Hub trên trang hoặc ghi cột Service / HUB");
         else if (hub.Length == 0) errors.Add($"Thiếu HUB cho dịch vụ {service}");
         else if (ctx.Catalog is { Count: > 0 } catalog)
@@ -117,6 +120,8 @@ internal static partial class ExcelOrderParser
                 errors.Add($"HUB \"{hub}\" không có trong dịch vụ {carrier.Carrier}");
             else (service, hub) = (carrier.Carrier, found.Name);
         }
+        // Đơn giữ hub dạng "Hãng - Hub" như form tạo đơn — Dich_Vu mới ra "Hãng|Hub" (05/12/2026, trước chỉ có tên hub).
+        if (service.Length > 0 && hub.Length > 0) hub = $"{service} - {hub}";
 
         // Chuyên tuyến Singapore / Úc / EU khai invoice bằng SGD / AUD / EUR (23/11/2026, như form tạo đơn) — file ghi khác thì đổi và cảnh báo.
         var lockedCurrency = HubCurrencyRule.For(service, hub);
@@ -201,7 +206,7 @@ internal static partial class ExcelOrderParser
             Shipper = new OrderPayload.ShipperPart
             {
                 Company = shipperCompany, Contact = shipperContact, Tel = shipperTel,
-                Address = shipperAddress, TaxId = Coalesce(row["shipper_tax"], ctx.Customer.TaxCode), Email = shipperEmail, Country = "Vietnam",
+                Address = shipperAddress, TaxId = Coalesce(ShipperTaxIdRule.Normalize(row["shipper_tax"]), ctx.Customer.TaxCode), Email = shipperEmail, Country = "Vietnam",
                 Branch = ctx.Branch
             },
             Service = new OrderPayload.ServicePart { Carrier = service, Hub = hub, Reference = row["ref_no"] },
@@ -222,9 +227,16 @@ internal static partial class ExcelOrderParser
             }
         };
 
+        // Tuyến mỗi kiện 1 bill (05/12/2026): file Excel không khai mặt hàng theo từng kiện nên mỗi kiện phải là 1 đơn riêng.
+        if (!isDoc && pieces > 1 && PackageBills.Applies(LegacyOrderFactory.ServiceName(hub, service)))
+            errors.Add("Tuyến này mỗi kiện 1 bill — tách mỗi kiện thành 1 đơn (STT riêng, Qty_Pack = 1)");
+
         // IOSS / EORI (nước EU): cùng quy tắc với form tạo đơn.
         foreach (var e in new ReceiverTaxValidator().Validate(payload.Receiver).Errors)
             errors.Add($"{(e.PropertyName == nameof(OrderPayload.ReceiverPart.IossNo) ? "Cnee_IOSS" : "Cnee_EORI")}: {e.ErrorMessage}");
+        // MST / CCCD người gửi (16/12/2026): cùng quy tắc với form tạo đơn; trống cột thì lấy MST hồ sơ — giữ nguyên.
+        if (!ShipperTaxIdRule.Valid(payload.Shipper.TaxId, ctx.Customer.TaxCode))
+            errors.Add($"Shipper_Tax: {ShipperTaxIdRule.Message}");
 
         return new ImportedRow(row.Line, payload, errors.Distinct().ToList(), warnings)
         {

@@ -1,12 +1,14 @@
+import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, getErrorMessage, http, isNotImplemented, waitForPendingRefresh } from '@/shared/api/http';
 import { markLogin } from '@/shared/lib/login-mark';
+import { clearNewCustomerAutosave } from '@/shared/lib/new-customer-autosave';
 import { useToast } from '@/shared/ui';
 import { runBeforeIdleLogout } from './lib/idle';
 import { rememberLoginKind } from './lib/login-kind';
 import { can } from './lib/permissions';
 import { isVietAnAgent, STAFF_LOGIN_PATH } from './lib/session';
-import type { ActableCustomer, LoginRequest, OtpChallenge, OtpKind, Session, SessionUser, SupportStaff } from './types';
+import type { ActableCustomer, CustomerType, LoginRequest, OtpChallenge, OtpKind, Session, SessionUser, SupportStaff } from './types';
 
 export const sessionKey = ['session'] as const;
 
@@ -146,6 +148,7 @@ export function useActAsCustomer() {
     mutationFn: (customerId: number) => http.post<{ data: SessionUser }>('/auth/vietan/act-as', { customerId }),
     onSuccess: res => {
       qc.clear();
+      clearNewCustomerAutosave();
       const session: Session = { status: 'authenticated', user: res.data };
       qc.setQueryData(sessionKey, session);
     },
@@ -154,21 +157,49 @@ export function useActAsCustomer() {
 }
 
 /**
- * Tạo khách mới (khách lần đầu gửi): backend tạo dòng TCustomer tạm và cấp phiên làm thay khách đó — như chọn khách,
- * xóa dữ liệu đã tải của khách trước.
+ * Tạo khách mới (khách lần đầu gửi): phiên "khách mới chưa lưu" (08/12/2026) — chưa tạo dòng TCustomer, lưu nháp / in / gán lần đầu
+ * mới tạo (useEnsureCustomer). Như chọn khách: xóa dữ liệu đã tải của khách trước.
  */
 export function useCreateNewCustomer() {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: () => http.post<{ data: SessionUser }>('/auth/vietan/customers/new'),
+    mutationFn: () => http.post<{ data: SessionUser }>('/auth/vietan/customers/new?deferred=true'),
     onSuccess: res => {
       qc.clear();
+      clearNewCustomerAutosave();
       const session: Session = { status: 'authenticated', user: res.data };
       qc.setQueryData(sessionKey, session);
     },
     onError: e => toast.show(getErrorMessage(e, 'Không tạo được khách mới'), 'error')
   });
+}
+
+/** Lần tạo khách đang chạy — nhiều thao tác cùng lúc (lưu nháp + tự lưu) chỉ tạo 1 dòng. */
+let creatingCustomer: Promise<number> | null = null;
+
+/**
+ * Khách mới chưa lưu → tạo dòng TCustomer ngay trước lần ghi đầu tiên (lưu nháp, gán NV kinh doanh / loại khách) và đổi phiên sang khách
+ * đó — không xóa dữ liệu đã tải, đơn đang điền giữ nguyên (khóa tự lưu của khách mới không theo ID). Trả CustomerID đang làm.
+ * `senderPhone`: SĐT người gửi của đơn sắp lưu — trùng khách đã có thì lỗi CUSTOMER_EXISTS, không tạo dòng.
+ */
+export function useEnsureCustomer() {
+  const qc = useQueryClient();
+  return useCallback(async (senderPhone?: string): Promise<number> => {
+    const session = qc.getQueryData<Session>(sessionKey);
+    const user = session?.status === 'authenticated' ? session.user : null;
+    if (!user?.pendingNewCustomer) return user?.customerId ?? 0;
+    // Kèm SĐT người gửi: trùng khách đã có thì backend báo CUSTOMER_EXISTS, không tạo dòng.
+    const phone = senderPhone?.trim();
+    creatingCustomer ??= http.post<{ data: SessionUser }>(`/auth/vietan/customers/new${phone ? `?phone=${encodeURIComponent(phone)}` : ''}`)
+      .then(res => {
+        const next: Session = { status: 'authenticated', user: res.data };
+        qc.setQueryData(sessionKey, next);
+        return res.data.customerId ?? 0;
+      })
+      .finally(() => { creatingCustomer = null; });
+    return creatingCustomer;
+  }, [qc]);
 }
 
 /** Nhân viên sales / CS để gán phụ trách khách mới — chỉ quản trị / CS gọi (`enabled`). */
@@ -181,20 +212,38 @@ export function useSupportStaff(enabled: boolean) {
   });
 }
 
-/** Gán nhân viên phụ trách cho khách mới (TCustomer.Staff_ID) rồi tải lại danh sách khách và phiên. */
+/** Loại khách để gán cho khách mới — chỉ nhân viên Việt An gọi (`enabled`). */
+export function useCustomerTypes(enabled: boolean) {
+  return useQuery({
+    queryKey: ['vietan-customer-types'],
+    queryFn: () => http.get<{ data: CustomerType[] }>('/auth/vietan/customer-types').then(r => r.data),
+    enabled,
+    staleTime: 5 * 60_000
+  });
+}
+
+/**
+ * Gán cho khách mới rồi tải lại danh sách khách và phiên: nhân viên phụ trách (TCustomer.Staff_ID — quản trị / CS) và / hoặc
+ * loại khách (TCustomer.CustomerTypeID — mỗi khách 1 lần nên gán sau cùng).
+ */
 export function useAssignManager() {
   const qc = useQueryClient();
   const toast = useToast();
+  const ensureCustomer = useEnsureCustomer();
   return useMutation({
-    mutationFn: (body: { customerId: number; staffId: number }) =>
-      http.put<{ message?: string }>(`/auth/vietan/customers/${body.customerId}/manager`, { staffId: body.staffId }),
-    onSuccess: () => {
-      toast.show('Đã gán nhân viên phụ trách', 'success');
+    mutationFn: async ({ customerId: given, senderPhone, staffId, typeId }: { customerId: number; senderPhone?: string; staffId?: number; typeId?: number }) => {
+      // Khách mới chưa lưu (customerId 0): gán lần đầu thì tạo khách trước — kèm SĐT người gửi đang điền để chặn trùng khách đã có.
+      const customerId = given > 0 ? given : await ensureCustomer(senderPhone);
+      if (staffId !== undefined) await http.put(`/auth/vietan/customers/${customerId}/manager`, { staffId });
+      if (typeId !== undefined) await http.put(`/auth/vietan/customers/${customerId}/type`, { typeId });
+    },
+    onSuccess: (_data, { staffId }) => toast.show(staffId === undefined ? 'Đã gán loại khách' : 'Đã gán nhân viên phụ trách', 'success'),
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['vietan-customers'] });
       // Thanh "đang làm thay" đọc cờ chưa gán từ phiên.
       void qc.invalidateQueries({ queryKey: sessionKey });
     },
-    onError: e => toast.show(getErrorMessage(e, 'Không gán được nhân viên'), 'error')
+    onError: e => toast.show(getErrorMessage(e, 'Không gán được'), 'error')
   });
 }
 
@@ -206,7 +255,7 @@ export function useAssignManager() {
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (options?: { idle?: boolean; next?: string }) => {
+    mutationFn: async (options?: { idle?: boolean; next?: string; loginPath?: string }) => {
       // Bấm Đăng xuất: chạy việc trang đã đăng ký như lúc tự đăng xuất (Tạo đơn: lưu đơn đang làm vào nháp, 27/11/2026).
       // Tự đăng xuất đã chạy ở IdleLogout trước khi gọi.
       if (!options?.idle) await runBeforeIdleLogout();
@@ -214,9 +263,9 @@ export function useLogout() {
       return http.post<{ message: string }>('/auth/logout').catch(() => undefined);
     },
     onSettled: (_data, _error, options) => {
-      // Nhân viên Việt An đăng xuất → về link đăng nhập nhân viên.
+      // Nhân viên Việt An đăng xuất → về link đăng nhập nhân viên; `loginPath` = ở lại đúng form đang mở ("Đăng nhập tài khoản khác").
       const before = qc.getQueryData<Session>(sessionKey);
-      const login = before?.status === 'authenticated' && isVietAnAgent(before.user) ? STAFF_LOGIN_PATH : '/login';
+      const login = options?.loginPath ?? (before?.status === 'authenticated' && isVietAnAgent(before.user) ? STAFF_LOGIN_PATH : '/login');
       qc.clear();
       const session: Session = { status: 'anonymous' };
       qc.setQueryData(sessionKey, session);

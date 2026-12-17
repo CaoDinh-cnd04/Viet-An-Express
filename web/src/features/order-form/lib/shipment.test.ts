@@ -133,6 +133,17 @@ describe('createOrderSchema', () => {
     expect(v.invoice.items).toHaveLength(1); // form vẫn giữ dòng đã khai, bỏ tích là hiện lại
   });
 
+  it('MST / CCCD: sai dạng báo lỗi, đúng hồ sơ cũ thì để nguyên; MST hồ sơ không gửi backend', () => {
+    const v = valid();
+    v.shipper.taxId = 'HJHAKUSDNMDSI';
+    expect(createOrderSchema.safeParse(v).success).toBe(false);
+    v.shipper.profileTaxId = 'HJHAKUSDNMDSI';
+    expect(createOrderSchema.safeParse(v).success).toBe(true);
+    const payload = buildDraftPayload(v, 'draft').payload as { shipper: Record<string, unknown> };
+    expect(payload.shipper.taxId).toBe('HJHAKUSDNMDSI');
+    expect(payload.shipper).not.toHaveProperty('profileTaxId');
+  });
+
   it('cân/kiện bỏ trống hoặc 0 được; đã nhập thì phải là số ≥ 0', () => {
     const v = valid();
     for (const weight of ['', '0', '1.5']) {

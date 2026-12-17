@@ -22,6 +22,12 @@ export const PACKAGE_CATEGORY = false;
  */
 export const DUTY_TERMS_ENABLED = true;
 
+/**
+ * Bắt buộc ô MST / CCCD người gửi với hàng hóa (PACK) — Thông tư 142/2026/TT-BTC; chứng từ (DOC) không cần.
+ * 16/12/2026 chờ quản lý / CS chốt: tạm false (không bắt nhập, chỉ kiểm tra định dạng khi có nhập).
+ */
+export const SHIPPER_TAX_ID_REQUIRED = false;
+
 /** Ô Chi nhánh gửi ở form tạo đơn (23/11/2026 ẩn tạm). Tắt thì không hiện, không bắt chọn — chi nhánh không có cột lưu ở MaVanDon. */
 export const BRANCH_ENABLED = false;
 
@@ -40,7 +46,8 @@ export const RULES = {
   volumetricDivisor: 5000,
   /** Đơn giá invoice: tối đa 2 chữ số sau dấu chấm (chuẩn khai báo quốc tế). */
   priceDecimals: 2,
-  shipperAddressMax: 60,
+  /** Địa chỉ lấy hàng — độ dài cột dbo.MaVanDon (SenderAddress, nvarchar 500); 09/12/2026 bỏ mức 60. */
+  shipperAddressMax: 500,
   /** Mô tả tổng quan hàng hóa (content) — độ dài cột dbo.MaVanDon.Ten_hang. */
   contentMax: 150,
   /** Tên shipper gốc (FWD) — độ dài cột dbo.MaVanDon.Ten_Khach_Cua_FWD. */

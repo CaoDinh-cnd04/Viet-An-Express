@@ -1,0 +1,92 @@
+using System.Globalization;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using VietAnExpress.Identity.Contracts;
+using VietAnExpress.Shipments.DeletedOrders;
+using VietAnExpress.Shipments.OrderData;
+using VietAnExpress.Shipments.Shared;
+
+namespace VietAnExpress.Shipments.OpenApi;
+
+/// <summary>Body hủy đơn (6.10).</summary>
+internal sealed record OpenApiCancelRequest(string? Reason);
+
+/// <summary>
+/// POST /open/v1/shipments/{billCode}/cancel — đơn đã cấp bill: tạo yêu cầu hủy gửi CS (TContact, như nút "Yêu cầu xóa đơn" của portal);
+/// CS xóa đơn ở "Đơn đã xóa" → CANCELLED, trả lời rồi đóng yêu cầu mà đơn còn → REJECTED. Hủy 1 bill = hủy cả đơn.
+/// </summary>
+internal sealed record CancelOpenApiShipmentCommand(OpenApiKey Key, string BillCode, OpenApiCancelRequest Body) : IRequest<OpenApiOutcome>;
+
+internal sealed class CancelOpenApiShipmentHandler(
+    OpenApiDbContext odb, ShipmentsDbContext db, IOrderCancelRequests cancels, IWarehouseOrders warehouse, TimeProvider clock)
+    : IRequestHandler<CancelOpenApiShipmentCommand, OpenApiOutcome>
+{
+    private static readonly OpenApiOutcome Missing = OpenApiOutcome.Fail(OpenApiResult.NotFound, "Không có bill này trong tài khoản");
+
+    public async Task<OpenApiOutcome> Handle(CancelOpenApiShipmentCommand cmd, CancellationToken ct)
+    {
+        if (OpenApiCancelRules.Reason(cmd.Body.Reason) is { } invalid) return invalid;
+        var bill = cmd.BillCode.Trim();
+        if (cmd.Key.IsTest) return await SandboxAsync(cmd.Key, bill, cmd.Body.Reason!.Trim(), ct);
+
+        var row = await odb.Shipments.Include(s => s.Bills)
+            .FirstOrDefaultAsync(s => s.ClientId == cmd.Key.ClientId && s.Bills.Any(b => b.BillCode == bill), ct);
+        if (row is null) return Missing;
+        var ids = row.Bills.Select(b => (long)b.MaVanDonId).ToList();
+        var orders = await db.LegacyOrders.IgnoreQueryFilters().AsNoTracking()
+            .Where(o => ids.Contains(o.Id) && o.CustomerId == cmd.Key.CustomerId).ToListAsync(ct);
+        await OpenApiShipmentStore.SyncAsync(odb, db, cancels, row, orders.FirstOrDefault(o => o.Id == row.MaVanDonId), cmd.Key.CustomerId,
+            clock.GetUtcNow().UtcDateTime, ct);
+        if (row.Status == ApiShipment.Cancelled) return OpenApiCancelRules.AlreadyCancelled;
+        if (row.CancelStatus == OpenApiShipmentStore.CancelPending) return OpenApiCancelRules.Pending;
+
+        // Chỉ đơn chưa đi: chưa có ngày gửi / POD (như xóa đơn ở portal) và kho chưa nhận vào dbo.Orders.
+        foreach (var order in orders)
+        {
+            if (!DeletedOrderRules.IsWaiting(order) || (order.OrderNumber is { } number && await warehouse.ReceivedAsync(number, ct)))
+                return OpenApiOutcome.Fail(OpenApiResult.AlreadyShipped, "Việt An đã nhận hàng / đơn đang đi — không hủy được qua API, liên hệ CS");
+        }
+
+        var bills = row.Bills.OrderBy(b => b.PackageNo).Select(b => b.BillCode).ToList();
+        var reason = cmd.Body.Reason!.Trim() + (bills.Count > 1 ? $" (hủy cả đơn {bills.Count} bill: {string.Join(", ", bills)})" : "");
+        var request = await cancels.CreateAsync(bills[0], reason, ct);
+        if (request is null) return OpenApiOutcome.Fail(OpenApiResult.InternalError, "Không tạo được yêu cầu hủy — thử lại hoặc liên hệ CS");
+        row.CancelStatus = OpenApiShipmentStore.CancelPending;
+        row.CancelContactId = request.Id;
+        await odb.SaveChangesAsync(ct);
+        return OpenApiOutcome.Ok(new { id = row.Id, billCodes = bills, result = "CANCEL_REQUESTED", requestNo = request.RequestNo }, shipmentId: row.Id);
+    }
+
+    private async Task<OpenApiOutcome> SandboxAsync(OpenApiKey key, string bill, string reason, CancellationToken ct)
+    {
+        var row = await odb.SandboxShipments.FirstOrDefaultAsync(s => s.ClientId == key.ClientId && s.BillCode == bill.Split('-', 2)[0], ct);
+        if (row is null || row.Status == ApiShipment.Draft) return Missing;
+        if (row.Status == ApiShipment.Cancelled) return OpenApiCancelRules.AlreadyCancelled;
+        if (row.CancelStatus == OpenApiShipmentStore.CancelPending) return OpenApiCancelRules.Pending;
+        if (row.TrackingStatus is >= 2 and <= 4)
+            return OpenApiOutcome.Fail(OpenApiResult.AlreadyShipped, "Việt An đã nhận hàng / đơn đang đi — không hủy được qua API, liên hệ CS");
+        var now = clock.GetUtcNow().UtcDateTime;
+        row.CancelStatus = OpenApiShipmentStore.CancelPending;
+        row.TrackingStatus = 5;
+        row.UpdatedAt = now;
+        SandboxEvents.Write(row, [.. SandboxEvents.Read(row), new SandboxEvent(now, "CANCEL_REQUESTED", reason, null)]);
+        await odb.SaveChangesAsync(ct);
+        var perPackage = OpenApiShipmentStore.Decompress(row.Payload) is { Service: { } s } && Drafts.PackageBills.Applies($"{s.Carrier}|{s.Hub}");
+        return OpenApiOutcome.Ok(new
+        {
+            id = row.Id, billCodes = OpenApiShipmentStore.SandboxBills(row, perPackage), result = "CANCEL_REQUESTED",
+            requestNo = "TEST-" + row.Id.ToString(CultureInfo.InvariantCulture)
+        });
+    }
+}
+
+internal static class OpenApiCancelRules
+{
+    public static readonly OpenApiOutcome AlreadyCancelled = OpenApiOutcome.Fail(OpenApiResult.AlreadyCancelled, "Đơn đã hủy");
+    public static readonly OpenApiOutcome Pending = OpenApiOutcome.Fail(OpenApiResult.CancelPending, "Đơn đã có yêu cầu hủy đang chờ CS");
+
+    public static OpenApiOutcome? Reason(string? reason) =>
+        string.IsNullOrWhiteSpace(reason) ? OpenApiOutcome.Invalid([new("reason", "REQUIRED", "Bắt buộc")])
+        : reason.Trim().Length > 500 ? OpenApiOutcome.Invalid([new("reason", "TOO_LONG", "Tối đa 500 ký tự")])
+        : null;
+}

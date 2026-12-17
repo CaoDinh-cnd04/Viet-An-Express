@@ -31,6 +31,18 @@ public class LegacyCountryLookupTests
         Assert.Equal(expected, LegacyCountryLookup.FindId(Countries, code, name));
 
     [Fact]
+    public void Form_country_names_follow_legacy_table_by_code()
+    {
+        VietAnExpress.Shipments.Geo.CountryInfo[] world = [new("TR", "Türkiye", "+90"), new("KR", "South Korea", "+82"), new("FR", "France", "+33"), new("US", "United States", "+1")];
+        LegacyCountryRow[] legacy = [new(217, "TR", "Turkey"), new(197, "kr ", " Korea, South "), new(1, "US", "United States"), new(2, "US", "Other")];
+
+        var list = LegacyCountryLookup.WithLegacyNames(world, legacy);
+
+        Assert.Equal(["France", "Korea, South", "Turkey", "United States"], list.Select(c => c.Name));
+        Assert.Equal("+90", list.Single(c => c.Code == "TR").DialCode);
+    }
+
+    [Fact]
     public void Ambiguous_codes_are_not_assigned_an_arbitrary_ID()
     {
         LegacyCountryRow[] countries = [new(1, "US", "United States"), new(2, "US", "Other")];

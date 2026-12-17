@@ -13,6 +13,8 @@ internal static class OrderErrors
     public static readonly Error DraftNotFound = Error.NotFound("DRAFT_NOT_FOUND", "Không tìm thấy đơn nháp");
     public static readonly Error SalesNotAssigned = Error.BusinessRule("SALES_NOT_ASSIGNED",
         "Khách mới chưa gán nhân viên kinh doanh — bấm \"Gán nhân viên\" ở khung Thông tin người gửi, chọn sale rồi in lại");
+    public static readonly Error NewCustomerPaused = Error.BusinessRule("NEW_CUSTOMER_PAUSED",
+        "Người gửi này là khách mới khác — sale đang tạm dừng tạo khách mới, nhờ CS tạo giúp");
     public static readonly Error DraftChanged = Error.Conflict("DRAFT_CHANGED",
         "Đơn này vừa được in hoặc xóa ở nơi khác — vui lòng tải lại danh sách");
     public static readonly Error TermsNotAccepted =
@@ -21,10 +23,7 @@ internal static class OrderErrors
         Error.BusinessRule("DRAFT_INVALID_PAYLOAD", "Dữ liệu đơn nháp không đọc được — vui lòng mở đơn và lưu lại");
     public static readonly Error CustomerNotFound = Error.BusinessRule("CUSTOMER_NOT_FOUND",
         "Không tìm thấy hồ sơ khách hàng — vui lòng liên hệ nhân viên kinh doanh Việt An");
-    public static Error CustomerExists(string? code, string name, string? manager) => Error.BusinessRule("CUSTOMER_EXISTS",
-        $"Số điện thoại người gửi đã có ở khách \"{name}\"{(string.IsNullOrWhiteSpace(code) ? "" : $" ({code})")}" +
-        $"{(string.IsNullOrWhiteSpace(manager) ? "" : $", phụ trách: {manager}")} — không tạo khách mới trùng. " +
-        "Khách của bạn thì chọn \"Tiếp tục khách này\"; khách do sale khác phụ trách thì nhờ sale đó hoặc CS tạo đơn");
+    public static Error CustomerExists(string? code, string name, string? manager) => DuplicateCustomerErrors.Exists(code, name, manager);
     public static readonly Error CustomerRequired =Error.Forbidden("ORDER_CUSTOMER_REQUIRED",
         "Vui lòng đăng nhập bằng tài khoản khách hàng để tạo đơn");
 }
@@ -196,8 +195,10 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers, Ti
             query = query.Where(o => o.CustomerId == scope.CustomerId || cms.Contains(o.Id));
         else
             query = query.Where(o => o.CustomerId == scope.CustomerId);
+        // Customer_Staff_ID là tài khoản con chỉ khi khách tự tạo (CreateUser 0): CRM / phần mềm cũ cho nhân viên tạo bill ghi vào cột này
+        // mã nhân viên phụ trách (USERS.ID — 08/12/2026), trùng số với ID tài khoản con thì tài khoản con thấy nhầm bill đó.
         return scope.StaffId is { } staffId
-            ? query.Where(o => o.CustomerStaffId == staffId)
+            ? query.Where(o => o.CustomerStaffId == staffId && (o.CreateUser == null || o.CreateUser == 0))
             : query;
     }
 
@@ -231,6 +232,15 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers, Ti
     }
 
     /// <summary>
+    /// Như <see cref="WriterAsync"/> nhưng chỉ để xem trước (không ghi): nhân viên Việt An đang làm khách mới chưa lưu
+    /// (chưa có dòng TCustomer — 08/12/2026) thì dùng khách mới trống, ID 0.
+    /// </summary>
+    public Task<Result<LegacyCustomerRef>> PreviewWriterAsync(CancellationToken ct) =>
+        user.CustomerId is null && user.VietAnUserId is not null
+            ? Task.FromResult(Result.Success(new LegacyCustomerRef(0, "", null, null, null, IsNew: true)))
+            : WriterAsync(ct);
+
+    /// <summary>
     /// Khách mới mà số điện thoại người gửi trùng khách đã có (kể cả dòng khách mới sale khác tạo hôm trước) → không cho tạo khách mới
     /// (20/11/2026, người dùng chốt: không xét tên — khách cá nhân hay để tên thường). Khách đã có / SĐT không trùng → null.
     /// </summary>
@@ -244,11 +254,36 @@ internal sealed class OrderAccess(ICurrentUser user, ICustomersApi customers, Ti
     /// Khách mới (nút "Tạo khách mới" của nhân viên Việt An): người gửi của bill vừa in → hồ sơ dbo.TCustomer, để CS hoàn thiện ở CMS.
     /// Khách không phải khách mới / đã được CS hoàn thiện (hết đánh dấu khách mới) thì module Customers bỏ qua.
     /// </summary>
-    public async Task FillNewCustomerAsync(long customerId, OrderPayload payload, CancellationToken ct)
+    public async Task<string?> FillNewCustomerAsync(long customerId, OrderPayload payload, CancellationToken ct)
     {
         var s = payload.Shipper;
-        await customers.FillNewCustomerAsync(customerId,
+        return await customers.FillNewCustomerAsync(customerId,
             new NewCustomerInfo(s.Company, s.Contact, s.Tel, s.Address, s.TaxId, s.Email), VietAnUserId, ct);
+    }
+
+    /// <summary>
+    /// Nhân viên đang làm 1 khách mới nhưng in bill cho người gửi khác → dòng khách mới riêng cho người đó (03/12/2026 — trước các bill
+    /// dùng chung 1 dòng TCustomer, tên người in sau đè người in trước nên PM tìm không ra khách). Cùng người → null.
+    /// </summary>
+    public async Task<long?> SplitNewCustomerAsync(CustomerSummary current, string? name, string? phone, string? address, CancellationToken ct) =>
+        VietAnUserId > 0 ? await customers.SplitNewCustomerAsync(current, new NewCustomerInfo(name, null, phone, address, null, null), VietAnUserId, ct) : null;
+
+    /// <summary>
+    /// Nháp nhân viên lưu lúc khách còn là khách mới (tên khách trên đơn = tên người gửi), nay CS đã hoàn thiện hồ sơ khách đó thành tên khác
+    /// → vẫn phải xét như khách mới, không thì bill của người khác bị gắn vào khách vừa hoàn thiện. CS chỉ thêm đuôi vào tên
+    /// ("Nguyễn Văn A 036****309") thì vẫn là khách đó. Hàm thuần — có test.
+    /// </summary>
+    public static bool DraftedAsNewCustomer(CustomerSummary owner, string? orderCustomerName, string? senderName, int? createdBy)
+    {
+        var name = orderCustomerName?.Trim() ?? "";
+        return !owner.IsNew && createdBy > 0 && name.Length > 0 && string.Equals(name, senderName?.Trim(), StringComparison.OrdinalIgnoreCase)
+            && !owner.CompanyName.StartsWith(name, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Dòng khách mới tách ra giữ nguyên nhân viên phụ trách của khách mới đang làm.</summary>
+    public async Task KeepManagerAsync(long customerId, CustomerSummary current, CancellationToken ct)
+    {
+        if (current.ManagerId is { } managerId) await customers.AssignNewCustomerManagerAsync(customerId, managerId, VietAnUserId, ct);
     }
 }
 

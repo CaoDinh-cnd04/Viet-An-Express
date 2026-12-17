@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { Button, Modal } from '@/shared/ui';
-import privacySource from '../content/bao-ve-du-lieu-ca-nhan.txt?raw';
+import privacyInForce from '../content/bao-ve-du-lieu-ca-nhan.txt?raw';
+import privacyDraft from '../content/bao-ve-du-lieu-ca-nhan-du-thao.txt?raw';
 import source from '../content/dieu-khoan-dich-vu.txt?raw';
 import { parseTerms, termsBlocks, termsSectionId, type TermsDocument } from '../lib/parse-terms';
 import styles from './TermsDialog.module.css';
@@ -11,8 +12,14 @@ import docStyles from './TermsFullView.module.css';
 /** Văn bản điều khoản (đọc 1 lần khi tải module). Sửa nội dung: sửa file content/dieu-khoan-dich-vu.txt. */
 export const TERMS = parseTerms(source);
 
+/**
+ * Dự thảo CS-DLCN-2026.12 (16/12/2026, chờ người dùng / quản lý duyệt): chỉ hiện khi chạy dev (npm run dev) để đọc thử;
+ * bản build vẫn là 2026.09. Duyệt xong: chép dự thảo đè content/bao-ve-du-lieu-ca-nhan.txt, xóa file dự thảo và công tắc này.
+ */
+const PRIVACY_DRAFT_PREVIEW = import.meta.env.DEV;
+
 /** Chính sách bảo vệ dữ liệu cá nhân CS-DLCN-2026.09 (27/11/2026, Điều khoản dịch vụ khoản 38.6). Sửa nội dung: content/bao-ve-du-lieu-ca-nhan.txt. */
-export const PRIVACY = parseTerms(privacySource);
+export const PRIVACY = parseTerms(PRIVACY_DRAFT_PREVIEW ? privacyDraft : privacyInForce);
 
 interface TermsDialogProps {
   open: boolean;
@@ -56,6 +63,15 @@ export function TermsDocumentView({ doc = TERMS }: { doc?: TermsDocument }) {
                   </tbody>
                 </table>
               </div>
+            ) : b.kind === 'list' ? (
+              <ul key={j} className={docStyles.list}>
+                {b.items.map((it, k) => (
+                  <li key={k} className={it.label ? docStyles.labeled : undefined}>
+                    {it.label && <b className={docStyles.label}>{it.label}</b>}
+                    {it.text}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p key={j} className={b.clause.note ? docStyles.note : docStyles.clause}>
                 {b.clause.no && <b>{b.clause.no} </b>}

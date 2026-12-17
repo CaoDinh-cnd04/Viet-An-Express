@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { defaultHub } from '@/shared/config/domain';
+import { NEW_CUSTOMER_AUTOSAVE_PREFIX } from '@/shared/lib/new-customer-autosave';
 import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { useToast } from '@/shared/ui';
 import { useDrafts } from '@/features/drafts';
@@ -15,11 +16,15 @@ import { defaultValues, useServiceCatalog, type CreateOrderValues } from '@/feat
  * cùng tab sẽ không thấy đơn đang điền dở (kèm người gửi) của tài khoản trước. Nhân viên Việt An làm thay khách: thêm tiền tố "va:"
  * (không trùng tài khoản con cùng tên) và đổi khách là đổi khóa — không hiện nhầm đơn dở của khách trước.
  */
-export function autosaveKey(user?: { customerCode: string; customerId?: number; userName?: string; accountType?: string } | null): string {
+export function autosaveKey(user?: { customerCode: string; customerId?: number; userName?: string; accountType?: string; newCustomer?: boolean } | null): string {
   if (!user) return 'va.createOrder.autosave';
   const who = `${user.accountType === 'vietan' ? 'va:' : ''}${user.userName ?? ''}`;
-  // Khách mới chưa có mã (CustomerCode NULL): theo ID khách — trước đây mọi khách mới dùng chung khóa, tạo khách mới khác lại mở nhầm đơn copy của khách trước.
-  const customer = user.customerCode || (user.customerId ? `id${user.customerId}` : '');
+  // Khách mới: khóa chung theo nhân viên (08/12/2026) — CustomerID chỉ có lúc lưu nháp / in đầu tiên, theo ID / mã thì khóa đổi giữa lúc
+  // đang nhập đơn. Đổi khách / tạo khách mới khác thì xóa khóa này (clearNewCustomerAutosave) nên không mở nhầm đơn của khách mới trước.
+  if (user.newCustomer) return `${NEW_CUSTOMER_AUTOSAVE_PREFIX}${who}`;
+  // Theo CustomerID (08/12/2026): mã khách CMS có thể trùng (LEHAIDANG của 2 người khác nhau) → trước theo mã thì nhân viên đổi giữa 2 khách
+  // trùng mã sẽ mở nhầm đơn đang điền của người kia. Không có ID mới dùng mã.
+  const customer = user.customerId ? `id${user.customerId}` : user.customerCode;
   return `va.createOrder.autosave:${customer}:${who}`;
 }
 

@@ -8,7 +8,7 @@ import { Button, Icon, LinkButton, Notice, TextField } from '@/shared/ui';
 import { isOtpChallenge, useLogin, useLogout, useSession, useSetOtpEmail, useVietAnLogin } from '../api';
 import type { OtpChallenge } from '../types';
 import { IDLE_TIMEOUT_MS } from '../lib/idle';
-import { CHOOSE_CUSTOMER_PATH, isVietAnAgent, safeNextPath } from '../lib/session';
+import { CHOOSE_CUSTOMER_PATH, isVietAnAgent, safeNextPath, STAFF_LOGIN_PATH } from '../lib/session';
 import { OtpEmailStep } from './OtpEmailStep';
 import { OtpStep } from './OtpStep';
 import styles from './LoginForm.module.css';
@@ -76,7 +76,7 @@ export function LoginForm({ autoFocus, next: nextPath, staff }: { autoFocus?: bo
         <LinkButton to={next} variant="primary" className={styles.full}>
           {t('Vào portal')}
         </LinkButton>
-        <Button variant="ghost" className={styles.full} disabled={logout.isPending} onClick={() => logout.mutate()}>
+        <Button variant="ghost" className={styles.full} disabled={logout.isPending} onClick={() => logout.mutate({ loginPath: staff ? STAFF_LOGIN_PATH : '/login' })}>
           {t('Đăng nhập tài khoản khác')}
         </Button>
       </div>
@@ -164,7 +164,7 @@ export function LoginForm({ autoFocus, next: nextPath, staff }: { autoFocus?: bo
       <p className={styles.foot}>
         {t(mode === 'vietan'
           ? 'Dùng tài khoản nhân viên trên phần mềm Việt An. Mã OTP sẽ gửi tới email của bạn; xác nhận xong thì chọn khách để tạo đơn giúp.'
-          : 'Quên mật khẩu hoặc chưa có tài khoản? Liên hệ nhân viên kinh doanh Việt An để được cấp.')}
+          : 'Quên mật khẩu? Liên hệ CS Việt An để được đặt lại. Chưa có tài khoản? Liên hệ nhân viên kinh doanh để được cấp.')}
       </p>
     </form>
   );

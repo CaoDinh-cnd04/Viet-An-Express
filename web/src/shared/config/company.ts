@@ -6,6 +6,8 @@ export const COMPANY = {
   fullName: 'Công ty TNHH Dịch vụ Giao nhận Quốc tế Việt An',
   taxCode: '0310278855',
   postalLicense: '74/GP-BTTTT',
+  /** Hồ sơ "Đã thông báo" website TMĐT với Bộ Công Thương (online.gov.vn) — logo ở chân trang (11/12/2026). */
+  moitNoticeUrl: 'https://online.gov.vn/nen-tang/262e2484-d151-47b0-b93f-1c42467fcdae',
   foundedYear: 2010,
   copyrightFrom: 2013,
   address: 'Số 14 Sam Sơn, phường Tân Sơn Nhất, TP. Hồ Chí Minh',

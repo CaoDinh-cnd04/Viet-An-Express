@@ -19,7 +19,9 @@ export const PERMISSIONS = {
   /** Nhân viên Việt An: Hỗ trợ & góp ý thành trang quản lý yêu cầu của khách mình phụ trách. */
   manageSupport: 'vietan.troubles',
   /** Nhân viên Việt An: xem đơn của mọi khách mình phụ trách (trang /orders/managed), có cả khi chưa chọn khách. */
-  managedOrders: 'vietan.orders'
+  managedOrders: 'vietan.orders',
+  /** Nhân viên Việt An vai trò CS / Administrator: cập nhật POD lên hành trình (09/12/2026). */
+  pod: 'vietan.pod'
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

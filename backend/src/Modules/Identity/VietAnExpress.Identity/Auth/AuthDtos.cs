@@ -32,7 +32,13 @@ internal sealed record SessionUserDto(
     bool SalesPending = false,
     int? ManagerId = null,
     string? ManagerName = null,
-    bool IsAdministrator = false);
+    bool IsAdministrator = false,
+    int? CustomerTypeId = null,
+    DateTime? NewCustomerPausedUntil = null,
+    bool Forwarder = false,
+    bool PendingNewCustomer = false,
+    // Chỉ để hiện nhãn "Khách mới" (09/12/2026): như ô liên 2 bill — CS chưa Update ở CMS hoặc còn thiếu ô bắt buộc (NewCustomerRules.NeedsInfo).
+    bool NeedsInfo = false);
 
 /// <summary>
 /// Loại tài khoản: "customer" = tài khoản chính của khách (admin), "staff" = tài khoản con của nhân viên,

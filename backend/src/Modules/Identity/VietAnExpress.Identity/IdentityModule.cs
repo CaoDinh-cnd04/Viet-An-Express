@@ -56,6 +56,8 @@ public static class IdentityModule
         services.AddSingleton<VietAnOtpStore>();
         services.AddScoped<VietAnOtpMailer>();
         services.AddSingleton<VietAnSessionRegistry>();
+        services.AddScoped<IOrderCancelRequests, Support.OrderCancelRequests>();
+        services.AddScoped<IOpenApiSupportRequests, Support.OpenApiSupportRequests>();
         // OTP đăng nhập của khách — mặc định tắt (CustomerOtp:Mode = off), bật "email-only" trong cấu hình.
         services.AddOptions<CustomerOtpOptions>().Bind(configuration.GetSection(CustomerOtpOptions.Section));
         services.AddSingleton<CustomerOtpStore>();

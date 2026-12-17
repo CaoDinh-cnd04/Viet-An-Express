@@ -64,8 +64,8 @@ internal sealed record DraftDto(
     /// <summary>Nhân viên Việt An tạo giúp khách (MaVanDon.CreateUser &gt; 0).</summary>
     bool CreatedByVietAn = false);
 
-/// <summary>POST /drafts/:id/print — frontend đọc message + billCode.</summary>
-internal sealed record PrintDraftResponse(string Message, string BillCode)
+/// <summary>POST /drafts/:id/print — frontend đọc message + billCodes (tuyến mỗi kiện 1 bill thì nhiều mã; billCode = mã đầu).</summary>
+internal sealed record PrintDraftResponse(string Message, string BillCode, IReadOnlyList<string> BillCodes)
 {
     public bool Success => true;
 }

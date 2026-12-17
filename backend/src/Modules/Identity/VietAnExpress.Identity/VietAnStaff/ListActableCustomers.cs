@@ -61,7 +61,7 @@ internal sealed class ListActableCustomersHandler(ICustomersApi customers, IShip
             // Cột "Phụ trách" hiện USER_NAME (tên đăng nhập CMS, không trùng) — FIRST_NAME + LAST_NAME của CMS hay lặp tên (06/11/2026).
             var m = c.ManagerPending ? null : managers.GetValueOrDefault(c.Id);
             return new ActableCustomerDto(c.Id, c.Code, c.CompanyName, c.Phone, c.Address, c.LoginUserName, c.IsNew, m?.Id, m?.UserName,
-                OutOfScope(c.Id));
+                OutOfScope(c.Id), c.CustomerTypeId, c.NeedsInfo);
         }).ToList();
     }
 }

@@ -27,8 +27,15 @@ internal static partial class HsLookupRules
         ["US"] = ["US"],
         ["GB"] = ["GB", "UK"],
         ["UK"] = ["GB", "UK"],
-        ["AU"] = ["AU"]
+        ["AU"] = ["AU"],
+        [InternationalCountry] = [InternationalCountry]
     };
+
+    /// <summary>
+    /// "Quốc tế" (03/12/2026): mã HS 6 số dùng chung cho nước không có biểu thuế riêng — dòng CountryCode = "ALL" của
+    /// dbo.Catalog_HsCode (WCO HS 2022 + UN Comtrade). Chỉ có danh mục, không có mặt hàng đã xác minh.
+    /// </summary>
+    public const string InternationalCountry = "ALL";
 
     /// <summary>Null = không tra (nước không hỗ trợ hoặc từ khóa quá ngắn) → trả danh sách rỗng.</summary>
     public static HsLookupFilter? Parse(string? country, string? search, string? mode)
@@ -37,7 +44,8 @@ internal static partial class HsLookupRules
         var q = search?.Trim() ?? "";
         if (q.Length < MinSearchLength) return null;
 
-        var verifiedOnly = !string.Equals(mode?.Trim(), "catalog", StringComparison.OrdinalIgnoreCase);
+        var verifiedOnly = !string.Equals(mode?.Trim(), "catalog", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(country.Trim(), InternationalCountry, StringComparison.OrdinalIgnoreCase);
         // "0804.50", "0804 50 00" → tìm theo mã; còn lại tìm theo chữ.
         if (q.All(c => char.IsAsciiDigit(c) || c is '.' or ' ' or '-'))
         {

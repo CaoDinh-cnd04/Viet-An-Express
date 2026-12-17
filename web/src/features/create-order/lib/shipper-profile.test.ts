@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultValues } from '@/features/order-form';
-import { shipperFromProfile } from './shipper-profile';
+import { leftoverFields, shipperFromProfile } from './shipper-profile';
 
 const profile = {
   companyName: 'SCS CO., LTD',
@@ -37,8 +37,20 @@ describe('shipperFromProfile', () => {
       contactName: null,
       phone: 'anh Tuấn',
       email: 'khong-phai-email',
-      address: 'A'.repeat(80)
+      address: 'A'.repeat(520)
     });
-    expect(fill).toEqual({ company: 'SCS', address: 'A'.repeat(60) });
+    expect(fill).toEqual({ company: 'SCS', address: 'A'.repeat(500) });
+  });
+});
+
+describe('leftoverFields (khách mới)', () => {
+  const a = { companyName: 'Nguyễn Văn A', contactName: 'A', phone: '0907884828', address: '1 Lê Lợi', taxCode: '0790', email: 'a@a.vn' };
+  const base = { ...defaultValues().shipper, company: 'B', contact: 'B', tel: '0901112223', address: '1 Lê Lợi', taxId: '0790', email: 'a@a.vn' };
+  it('đổi sang SĐT người khác: xóa ô còn nguyên của người trước, giữ ô đã sửa', () => {
+    expect(leftoverFields(base, a)).toEqual(['address', 'taxId', 'email']);
+  });
+  it('cùng SĐT (kể cả dạng +84) hoặc hồ sơ chưa có SĐT: giữ nguyên', () => {
+    expect(leftoverFields({ ...base, tel: '+84 907 884 828' }, a)).toEqual([]);
+    expect(leftoverFields(base, { ...a, phone: null })).toEqual([]);
   });
 });

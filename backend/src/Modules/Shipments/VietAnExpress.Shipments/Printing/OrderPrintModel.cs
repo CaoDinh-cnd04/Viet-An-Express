@@ -34,6 +34,9 @@ internal sealed record OrderPrintModel(LegacyOrder Order, IReadOnlyList<PrintIte
     /// <summary>Tên ngắn trên shipping mark: USERS.LAST_NAME, in dạng [Thúy Kiều (Sale)] như hệ thống cũ; LAST_NAME trống thì FIRST_NAME, chỉ là phần trong ngoặc thì FIRST_NAME + LAST_NAME (19/11/2026).</summary>
     public string? SalesShortName { get; init; }
 
+    /// <summary>Khách mới còn thiếu hồ sơ theo nhãn của CMS lúc in — liên 2 bill A4 in ô "Khách mới" (04/12/2026).</summary>
+    public bool NewCustomer { get; init; }
+
     /// <summary>Logo riêng của khách (data URL) thay logo Việt An trên shipping mark; null = dùng logo Việt An.</summary>
     public string? ShippingMarkLogo { get; init; }
 
@@ -57,7 +60,10 @@ internal sealed record OrderPrintModel(LegacyOrder Order, IReadOnlyList<PrintIte
 
     public IReadOnlyList<PrintPackage> Packages => PackageLines ?? [];
 
-    public string Bill => LegacyOrderView.BillOf(Order);
+    public string Bill => BillOverride ?? LegacyOrderView.BillOf(Order);
+
+    /// <summary>Số bill in thay số của MaVanDon — đơn khóa thử Open API ("T0000012") không có dòng MaVanDon.</summary>
+    public string? BillOverride { get; init; }
 
     /// <summary>Tổng số kiện / cân thực: theo dòng kiện nếu có, không thì theo dbo.MaVanDon.</summary>
     public int TotalPieces => Packages.Count > 0 ? Packages.Sum(p => p.Qty) : Order.Pieces ?? 1;

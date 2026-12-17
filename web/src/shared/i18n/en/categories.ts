@@ -51,7 +51,6 @@ export const categories: Record<string, string> = {
   // Invoice: hình thức chịu thuế, tên hàng VN bắt buộc, ô nhiều dòng
   'Hình thức chịu thuế': 'Duty terms',
   'Hình thức xuất khẩu khác': 'Other export reason',
-  'VD: Personal effects, Return goods': 'E.g. Personal effects, Return goods',
   'Nhập hình thức xuất khẩu': 'Enter the export reason',
   'Chọn hình thức chịu thuế': 'Select duty terms',
   'DDU — người nhận chịu thuế': 'DDU — receiver pays duties',
@@ -64,7 +63,6 @@ export const categories: Record<string, string> = {
 
   // Số kiện phải khớp tổng SL các dòng kiện
   'Số lượng kiện chưa khớp': 'Piece count does not match',
-  'VD: Quần áo, mỹ phẩm, đồ gia dụng': 'e.g. Clothing, cosmetics, household items',
   'Bấm để sửa thông tin người gửi': 'Click to edit shipper details',
   // Thông tin đơn hàng: mô tả tổng quan (PACK), chứng từ mặc định Document
   'Nhập mô tả chi tiết hàng hóa': 'Describe the goods in detail',
@@ -113,6 +111,5 @@ export const categories: Record<string, string> = {
   'Xóa khỏi thư viện': 'Remove from library',
   'Tìm nhóm hàng…': 'Search categories…',
   'Không có nhóm phù hợp.': 'No matching categories.',
-  'Tiếng Anh, ghi rõ từng loại hàng (vd: Soft dried mango, Cotton T-shirt, Dress)': 'In English, list each kind of goods (e.g. Soft dried mango, Cotton T-shirt, Dress)',
   'Ghi mô tả bằng tiếng Anh, không dấu (vd: Soft dried mango)': 'Write the description in English without accents (e.g. Soft dried mango)',
 };

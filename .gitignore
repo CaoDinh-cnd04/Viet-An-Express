@@ -1,6 +1,7 @@
 # ---------- Frontend (web/) ----------
 node_modules/
 web/dist/
+web/dist-dev-portal/
 *.local
 *.tsbuildinfo
 

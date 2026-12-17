@@ -117,11 +117,12 @@ describe('hubCurrency', () => {
     expect(hubCurrency('Chuyên tuyến - AU_Toll (T.Phẩm/M.Phẩm)')).toBe('AUD');
     expect(hubCurrency('Chuyên tuyến - AU_Toll Vip (Hàng thường)')).toBe('AUD');
     expect(hubCurrency('Chuyên tuyến - EU')).toBe('EUR');
+    expect(hubCurrency('Chuyên tuyến - UK')).toBe('GBP');
+    expect(hubCurrency('Chuyên tuyến - UK (Express)')).toBe('GBP');
   });
 
   it('hub khác không bắt tiền tệ', () => {
     expect(hubCurrency('DHL - Singapore')).toBeNull();
-    expect(hubCurrency('Chuyên tuyến - UK')).toBeNull();
     expect(hubCurrency(undefined)).toBeNull();
   });
 });

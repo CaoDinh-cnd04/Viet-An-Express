@@ -24,12 +24,12 @@ export function usePrintDocuments() {
   // Trang "Đơn các khách hàng": tab in gọi /vietan/orders/print (đơn của khách khác khách đang chọn).
   const managed = useOrdersSource() === 'managed';
   return useCallback(
-    async (bills: readonly string[] | (() => Promise<readonly string[]>), doc: PrintDoc | readonly PrintDoc[], options?: { duty?: string }) => {
+    async (bills: readonly string[] | (() => Promise<readonly string[]>), doc: PrintDoc | readonly PrintDoc[], options?: { duty?: string; managed?: boolean }) => {
       if (Array.isArray(bills) && bills.length === 0) return;
       const id = uuid();
       const docs = typeof doc === 'string' ? doc : doc.join(',');
       // Hình thức chịu thuế (lúc tạo đơn) đi kèm lệnh in — backend in lên invoice, không lưu.
-      const duty = { ...(options?.duty ? { duty: options.duty } : {}), ...(managed ? { managed: true as const } : {}) };
+      const duty = { ...(options?.duty ? { duty: options.duty } : {}), ...(managed || options?.managed ? { managed: true as const } : {}) };
       if (Array.isArray(bills)) writePrintJob(id, { bills: [...bills], doc: docs, ...duty });
       window.open(`${import.meta.env.BASE_URL}print/${id}`, '_blank', 'noopener');
       if (Array.isArray(bills)) return;

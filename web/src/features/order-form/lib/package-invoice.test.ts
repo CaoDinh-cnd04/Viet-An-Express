@@ -11,11 +11,12 @@ const blank = (pkg = '') => ({ ...emptyInvoiceItem(), package: pkg });
 const pkgs = (items: InvoiceItemValues[]) => items.map(i => i.package);
 
 describe('isPerPackageInvoice', () => {
-  it('Chuyên tuyến Úc / EU / Canada khai invoice riêng từng kiện, tuyến khác thì không', () => {
+  it('Chuyên tuyến AU_AuPost / EU / Canada / UK khai invoice riêng từng kiện, tuyến khác thì không', () => {
     expect(isPerPackageInvoice('Chuyên tuyến - AU_AuPost')).toBe(true);
-    expect(isPerPackageInvoice('Chuyên tuyến - AU_Toll Vip (Hàng thường)')).toBe(true);
+    expect(isPerPackageInvoice('Chuyên tuyến - AU_Toll Vip (Hàng thường)')).toBe(false);
     expect(isPerPackageInvoice('Chuyên tuyến - EU')).toBe(true);
     expect(isPerPackageInvoice('Chuyên tuyến - Canada')).toBe(true);
+    expect(isPerPackageInvoice('Chuyên tuyến - UK')).toBe(true);
     expect(isPerPackageInvoice('Chuyên tuyến - Singapore')).toBe(false);
     expect(isPerPackageInvoice('SEA - Australia')).toBe(false);
     expect(isPerPackageInvoice('')).toBe(false);

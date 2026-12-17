@@ -9,8 +9,11 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc",
-    "lint": "eslint src",
-    "test": "vitest run"
+    "lint": "eslint src dev-portal",
+    "test": "vitest run",
+    "dev:devportal": "vite --config dev-portal/vite.config.ts",
+    "build:devportal": "tsc -p dev-portal && vite build --config dev-portal/vite.config.ts",
+    "typecheck:devportal": "tsc -p dev-portal"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

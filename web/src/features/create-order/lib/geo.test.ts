@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { addressQuery, canAutofill, findCountry, normalizePostal, pickedPostalCode, postalOptions, shouldResetAddress, suggestionFields, type Country, type PostalSuggestion } from './geo';
+import { addressQuery, canAutofill, findCountry, normalizePostal, pickedPostalCode, postalOptions, repairCountryText, shouldResetAddress, suggestionFields, type Country, type PostalSuggestion } from './geo';
 
 const countries: Country[] = [
   { code: 'US', name: 'United States', dialCode: '+1' },
   { code: 'VN', name: 'Vietnam', dialCode: '+84' },
   { code: 'GB', name: 'United Kingdom', dialCode: '+44' }
 ];
+
+describe('repairCountryText', () => {
+  const list: Country[] = [...countries, { code: 'CN', name: 'China', dialCode: '+86' }, { code: 'NE', name: 'Niger', dialCode: '+227' }, { code: 'NG', name: 'Nigeria', dialCode: '+234' }];
+  it('bỏ chữ bộ gõ dính sau tên nước đã chọn', () => {
+    expect(repairCountryText(list, 'United Statesun')).toBe('United States');
+    expect(repairCountryText(list, 'Chinachin')).toBe('China');
+    expect(repairCountryText(list, 'Nigerianig')).toBe('Nigeria');
+  });
+  it('tên đúng, chữ đang gõ dở, chữ lạ → không đổi', () => {
+    expect(repairCountryText(list, 'China')).toBeNull();
+    expect(repairCountryText(list, 'Chi')).toBeNull();
+    expect(repairCountryText(list, 'Chinax')).toBeNull();
+    expect(repairCountryText(list, '')).toBeNull();
+  });
+});
 
 describe('findCountry', () => {
   it('khớp tên không phân biệt hoa thường, bỏ khoảng trắng thừa', () => {

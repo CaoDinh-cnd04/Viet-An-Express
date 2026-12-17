@@ -348,7 +348,9 @@ public class AuthHandlerTests
         var changed = await f.ChangePassword.Handle(new ChangePasswordCommand(IdentityFixture.Password, "MatKhauMoi9", other.RefreshToken), Ct);
 
         Assert.True(changed.IsSuccess);
-        Assert.Equal("MatKhauMoi9", f.StoredPassword());      // hệ thống cũ đọc được
+        Assert.True(BCrypt.Net.BCrypt.Verify("MatKhauMoi9", f.StoredPassword())); // lưu BCrypt
+        Assert.True((await f.Login.Handle(new LoginCommand(IdentityFixture.UserName, "MatKhauMoi9", false), Ct)).IsSuccess);
+        Assert.False((await f.Login.Handle(new LoginCommand(IdentityFixture.UserName, f.StoredPassword(), false), Ct)).IsSuccess); // gõ chuỗi băm không vào được
         Assert.True(changed.Value.IsPersistent);                // giữ kiểu phiên đang dùng
         Assert.Equal(AuthErrors.SessionExpired, (await f.Refresh.Handle(new RefreshSessionCommand(other.RefreshToken), Ct)).Error);
         Assert.True((await f.Refresh.Handle(new RefreshSessionCommand(changed.Value.RefreshToken), Ct)).IsSuccess);

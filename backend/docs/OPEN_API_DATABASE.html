@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database Open API — `vietan_openapi`</title>
+<style>
+:root{--brand:#0b4d39;--brand-soft:#dcefe8;--brand-softer:#eef7f3;--text:#1f2a26;--muted:#5b6b65;--line:#dde3e0;--bg:#fff;--code-bg:#f5f7f6}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;font:15px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--text);background:var(--bg)}
+.top{position:sticky;top:0;z-index:2;height:48px;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--line);background:#fff}
+.top b{color:var(--brand)}
+.top span{color:var(--muted);font-size:13px}
+.wrap{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav{position:sticky;top:48px;height:calc(100vh - 48px);overflow:auto;border-right:1px solid var(--line);padding:12px 0;font-size:14px}
+nav input{display:block;width:calc(100% - 24px);margin:0 12px 8px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;font:inherit}
+nav a{display:block;padding:4px 16px;color:var(--text);text-decoration:none;border-left:3px solid transparent}
+nav a.l3{padding-left:30px;color:var(--muted);font-size:13px}
+nav a:hover{background:var(--brand-softer)}
+nav a.on{border-left-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
+main{padding:24px 40px 80px;max-width:1080px}
+h1{font-size:26px;margin:0 0 16px;color:var(--brand)}
+h2{font-size:21px;margin:40px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--brand)}
+h3{font-size:17px;margin:28px 0 8px}
+h4{font-size:15px;margin:20px 0 6px;color:var(--muted)}
+hr{display:none}
+a{color:var(--brand)}
+code{font:13px/1.5 Consolas,"Cascadia Mono",monospace;background:var(--code-bg);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.table{overflow-x:auto;margin:8px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--brand-softer);font-weight:600;white-space:nowrap}
+td:first-child code{white-space:nowrap}
+.code{border:1px solid var(--line);border-radius:4px;margin:8px 0 16px;background:var(--code-bg)}
+.code-bar{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.copy{font:inherit;font-size:12px;padding:2px 10px;min-height:24px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--text);cursor:pointer}
+.copy:hover{border-color:var(--brand);color:var(--brand)}
+.copy:focus-visible,nav a:focus-visible,nav input:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+pre{margin:0;padding:10px 12px;overflow-x:auto}
+pre code{background:none;border:0;padding:0}
+.note{border-left:3px solid var(--brand);background:var(--brand-softer);padding:8px 12px;margin:8px 0 16px}
+.er{border:1px solid var(--line);border-radius:4px;padding:8px;margin:8px 0 16px;overflow-x:auto}.er svg{display:block;min-width:900px;width:100%;height:auto;font-family:Consolas,"Cascadia Mono",monospace}.er .box{fill:#fff;stroke:#b9c7c1}.er .head{fill:var(--brand)}.er .tname{fill:#fff;font:600 13px "Segoe UI",system-ui,sans-serif}.er .col{font-size:12px;fill:var(--text)}.er .pk{font-size:12px;fill:var(--brand);font-weight:700}.er .type{font-size:11.5px;fill:var(--muted)}.er .key{font-size:10.5px;fill:var(--brand);font-weight:700}.er .ext{fill:#fbf7ea;stroke:#c9b26a;stroke-dasharray:5 3}.er .ext-t{fill:#6b5414}.er .rel{fill:none;stroke:var(--brand);stroke-width:1.5}.er .rel-x{fill:none;stroke:#8a6d1f;stroke-width:1.3;stroke-dasharray:5 3}.er .lbl{font:11px "Segoe UI",system-ui,sans-serif;fill:var(--muted)}.er-legend{font-size:13px;color:var(--muted);margin:6px 4px 0}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);max-height:40vh}main{padding:16px}}
+@media print{.top,nav{display:none}.wrap{display:block}main{max-width:none;padding:0}.copy{display:none}h2{break-before:page}}
+</style>
+</head>
+<body>
+<header class="top"><b>Việt An Express</b><span>Thiết kế database vietan_openapi</span></header>
+<div class="wrap">
+<nav aria-label="Mục lục"><input type="search" placeholder="Lọc mục lục…" aria-label="Lọc mục lục">
+<a class="l2" href="#1-nguyên-tắc">1. Nguyên tắc</a>
+<a class="l2" href="#2-sơ-đồ">2. Sơ đồ</a>
+<a class="l2" href="#3-bảng">3. Bảng</a>
+<a class="l3" href="#31-apiclient--khách-được-bật-open-api-1-dòng--khách">3.1 ApiClient — khách được bật Open API (1 dòng / khách)</a>
+<a class="l3" href="#32-apicredential--khóa-giữ-lịch-sử-thu-hồi">3.2 ApiCredential — khóa (giữ lịch sử thu hồi)</a>
+<a class="l3" href="#33-apiclientip--ip-được-phép-không-có-dòng--mọi-ip">3.3 ApiClientIp — IP được phép (không có dòng = mọi IP)</a>
+<a class="l3" href="#34-apishipment--đơn-tạo-qua-api-1-dòng--reference">3.4 ApiShipment — đơn tạo qua API (1 dòng / reference)</a>
+<a class="l3" href="#35-apishipmentbill--các-bill-của-đơn-n-bill-khi-hub-mỗi-kiện-1-bill">3.5 ApiShipmentBill — các bill của đơn (N bill khi hub mỗi kiện 1 bill)</a>
+<a class="l3" href="#35b-apisandboxshipment--đơn-gửi-bằng-khóa-thử">3.5b ApiSandboxShipment — đơn gửi bằng khóa thử</a>
+<a class="l3" href="#36-apirequestlog--nhật-ký-request-chỉ-thêm-nén-page">3.6 ApiRequestLog — nhật ký request (chỉ thêm, nén PAGE)</a>
+<a class="l3" href="#37-danh-mục">3.7 Danh mục</a>
+<a class="l2" href="#4-đường-đọc--ghi-nóng-và-index">4. Đường đọc / ghi nóng và index</a>
+<a class="l2" href="#5-script-tạo-dự-thảo">5. Script tạo (dự thảo)</a>
+<a class="l2" href="#6-ghi-chú-làm">6. Ghi chú làm</a>
+</nav>
+<main>
+<h1>Database Open API — <code>vietan_openapi</code></h1>
+<p>Thiết kế dữ liệu cho Open API khách kết nối tạo bill (tài liệu API: <code>web/docs/OPEN_API.md</code>, nội bộ: <code>web/docs/API_CONTRACT.md</code> §9). Dự thảo 17/12/2026 — chưa tạo.</p>
+<h2 id="1-nguyên-tắc">1. Nguyên tắc</h2>
+<div class="table"><table><thead><tr><th>Mục</th><th>Quy ước</th></tr></thead><tbody><tr><td>Phạm vi</td><td><code>vietan_openapi</code> chỉ giữ dữ liệu <strong>riêng của Open API</strong>: khách được bật, khóa, IP, đơn tạo qua API, nhật ký. <strong>Vận đơn vẫn ghi <code>vietanexpress.dbo.MaVanDon</code></strong> + 2 bảng chi tiết — phần mềm cũ, CMS, in bill, kho, tracking đọc ở đó. <code>vietanexpress</code> không thêm bảng / cột nào</td></tr><tr><td>Liên kết sang <code>vietanexpress</code></td><td>Chỉ lưu khóa (<code>CustomerId</code>, <code>MaVanDonId</code>, <code>ContactId</code>), <strong>không FK chéo database</strong> (SQL Server không hỗ trợ). Toàn vẹn do code bảo đảm; không join chéo database trên đường request</td></tr><tr><td>Tên</td><td>Bảng PascalCase số ít, tiếng Anh (<code>ApiClient</code>); khóa chính <code>Id</code>; khóa ngoại <code>&lt;Bảng&gt;Id</code>; index <code>IX_&lt;Bảng&gt;_&lt;Cột&gt;</code>, unique <code>UX_…</code>, check <code>CK_…</code></td></tr><tr><td>Kiểu dữ liệu</td><td>Hẹp nhất đủ dùng: trạng thái <code>tinyint</code> + <code>CHECK</code>; chuỗi ASCII (mã, IP, mã bill) <code>varchar</code>; chỉ chữ có tiếng Việt mới <code>nvarchar</code>; thời gian <code>datetime2(0)</code> (giây) / <code>datetime2(3)</code> (nhật ký); không dùng <code>datetime</code>, <code>nvarchar(max)</code></td></tr><tr><td>Giờ</td><td><strong>UTC</strong> toàn bộ (<code>SYSUTCDATETIME()</code>); API đổi sang <code>+07:00</code> khi trả</td></tr><tr><td>Cập nhật đồng thời</td><td>Bảng sửa được có <code>RowVer rowversion</code>; đổi trạng thái bằng <code>UPDATE … WHERE Status = @cũ</code> (không đọc rồi ghi)</td></tr><tr><td>Không lưu</td><td>Body request / response (dữ liệu cá nhân, tốn chỗ — đơn đã có ở <code>MaVanDon</code>); nonce và bộ đếm tần suất (bộ nhớ backend, 10 phút)</td></tr><tr><td>Collation</td><td>Trùng <code>vietanexpress</code></td></tr><tr><td>Sandbox</td><td><strong>Trong chính database này</strong> (17/12/2026): khóa thử <code>ApiCredential.IsTest = 1</code> + bảng <code>ApiSandboxShipment</code>. Đơn gửi bằng khóa thử không ghi <code>MaVanDon</code>, không qua kho / CMS</td></tr></tbody></table></div>
+<h2 id="2-sơ-đồ">2. Sơ đồ</h2>
+<div class="er"><svg viewBox="0 0 1050 920" role="img" aria-label="Sơ đồ quan hệ bảng database vietan_openapi">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b4d39"/></marker>
+<marker id="ax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a6d1f"/></marker></defs>
+<g><rect x="20" y="20" width="300" height="230" rx="4" class="box"/><rect x="20" y="20" width="300" height="26" rx="4" class="head"/><rect x="20" y="42" width="300" height="4" class="head"/><text x="30" y="37" class="tname">ApiCredential</text><text x="30" y="60" class="pk">Id</text><text x="152" y="60" class="type">int identity</text><text x="310" y="60" class="key" text-anchor="end">PK</text><text x="30" y="78" class="col">ClientId</text><text x="152" y="78" class="type">int</text><text x="310" y="78" class="key" text-anchor="end">FK</text><text x="30" y="96" class="col">SecretCipher</text><text x="152" y="96" class="type">varbinary(256)</text><text x="30" y="114" class="col">SecretLast4</text><text x="152" y="114" class="type">char(4)</text><text x="30" y="132" class="col">IsTest</text><text x="152" y="132" class="type">bit</text><text x="310" y="132" class="key" text-anchor="end">UQ</text><text x="30" y="150" class="col">Status</text><text x="152" y="150" class="type">tinyint</text><text x="30" y="168" class="col">CreatedBy</text><text x="152" y="168" class="type">int</text><text x="30" y="186" class="col">CreatedAt</text><text x="152" y="186" class="type">datetime2(0)</text><text x="30" y="204" class="col">RevokedBy</text><text x="152" y="204" class="type">int null</text><text x="30" y="222" class="col">RevokedAt</text><text x="152" y="222" class="type">datetime2(0) null</text><text x="30" y="240" class="col">LastUsedAt</text><text x="152" y="240" class="type">datetime2(0) null</text></g><g><rect x="370" y="20" width="300" height="266" rx="4" class="box"/><rect x="370" y="20" width="300" height="26" rx="4" class="head"/><rect x="370" y="42" width="300" height="4" class="head"/><text x="380" y="37" class="tname">ApiClient</text><text x="380" y="60" class="pk">Id</text><text x="502" y="60" class="type">int identity</text><text x="660" y="60" class="key" text-anchor="end">PK</text><text x="380" y="78" class="col">CustomerId</text><text x="502" y="78" class="type">int</text><text x="660" y="78" class="key" text-anchor="end">UQ</text><text x="380" y="96" class="col">Account</text><text x="502" y="96" class="type">varchar(20)</text><text x="660" y="96" class="key" text-anchor="end">UQ</text><text x="380" y="114" class="col">Status</text><text x="502" y="114" class="type">tinyint</text><text x="380" y="132" class="col">IssueBill</text><text x="502" y="132" class="type">bit</text><text x="380" y="150" class="col">RatePerMinute</text><text x="502" y="150" class="type">smallint</text><text x="380" y="168" class="col">AgreementNo</text><text x="502" y="168" class="type">nvarchar(100)</text><text x="380" y="186" class="col">AgreementDate</text><text x="502" y="186" class="type">date</text><text x="380" y="204" class="col">CreatedBy</text><text x="502" y="204" class="type">int</text><text x="380" y="222" class="col">CreatedAt</text><text x="502" y="222" class="type">datetime2(0)</text><text x="380" y="240" class="col">UpdatedBy</text><text x="502" y="240" class="type">int null</text><text x="380" y="258" class="col">UpdatedAt</text><text x="502" y="258" class="type">datetime2(0) null</text><text x="380" y="276" class="col">RowVer</text><text x="502" y="276" class="type">rowversion</text></g><g><rect x="720" y="20" width="300" height="104" rx="4" class="box"/><rect x="720" y="20" width="300" height="26" rx="4" class="head"/><rect x="720" y="42" width="300" height="4" class="head"/><text x="730" y="37" class="tname">ApiClientIp</text><text x="730" y="60" class="pk">ClientId</text><text x="852" y="60" class="type">int</text><text x="1010" y="60" class="key" text-anchor="end">PK FK</text><text x="730" y="78" class="pk">Cidr</text><text x="852" y="78" class="type">varchar(43)</text><text x="1010" y="78" class="key" text-anchor="end">PK</text><text x="730" y="96" class="col">Note</text><text x="852" y="96" class="type">nvarchar(100) null</text><text x="730" y="114" class="col">CreatedAt</text><text x="852" y="114" class="type">datetime2(0)</text></g><g><rect x="20" y="320" width="300" height="266" rx="4" class="box"/><rect x="20" y="320" width="300" height="26" rx="4" class="head"/><rect x="20" y="342" width="300" height="4" class="head"/><text x="30" y="337" class="tname">ApiRequestLog</text><text x="30" y="360" class="pk">Id</text><text x="152" y="360" class="type">bigint identity</text><text x="310" y="360" class="key" text-anchor="end">PK</text><text x="30" y="378" class="col">RequestId</text><text x="152" y="378" class="type">uniqueidentifier</text><text x="310" y="378" class="key" text-anchor="end">IX</text><text x="30" y="396" class="col">At</text><text x="152" y="396" class="type">datetime2(3)</text><text x="30" y="414" class="col">ClientId</text><text x="152" y="414" class="type">int null</text><text x="310" y="414" class="key" text-anchor="end">IX</text><text x="30" y="432" class="col">IsTest</text><text x="152" y="432" class="type">bit</text><text x="30" y="450" class="col">EndpointId</text><text x="152" y="450" class="type">tinyint</text><text x="310" y="450" class="key" text-anchor="end">FK</text><text x="30" y="468" class="col">ResultCodeId</text><text x="152" y="468" class="type">tinyint</text><text x="310" y="468" class="key" text-anchor="end">FK</text><text x="30" y="486" class="col">HttpStatus</text><text x="152" y="486" class="type">smallint</text><text x="30" y="504" class="col">DurationMs</text><text x="152" y="504" class="type">int</text><text x="30" y="522" class="col">ClientIp</text><text x="152" y="522" class="type">varbinary(16)</text><text x="30" y="540" class="col">ShipmentId</text><text x="152" y="540" class="type">int null</text><text x="30" y="558" class="col">ItemCount</text><text x="152" y="558" class="type">smallint null</text><text x="30" y="576" class="col">ErrorDetail</text><text x="152" y="576" class="type">nvarchar(1000) null</text></g><g><rect x="370" y="320" width="300" height="266" rx="4" class="box"/><rect x="370" y="320" width="300" height="26" rx="4" class="head"/><rect x="370" y="342" width="300" height="4" class="head"/><text x="380" y="337" class="tname">ApiShipment</text><text x="380" y="360" class="pk">Id</text><text x="502" y="360" class="type">int identity</text><text x="660" y="360" class="key" text-anchor="end">PK</text><text x="380" y="378" class="col">ClientId</text><text x="502" y="378" class="type">int</text><text x="660" y="378" class="key" text-anchor="end">FK UQ</text><text x="380" y="396" class="col">Reference</text><text x="502" y="396" class="type">nvarchar(50)</text><text x="660" y="396" class="key" text-anchor="end">UQ</text><text x="380" y="414" class="col">ContentHash</text><text x="502" y="414" class="type">binary(32)</text><text x="380" y="432" class="col">MaVanDonId</text><text x="502" y="432" class="type">int null</text><text x="380" y="450" class="col">Status</text><text x="502" y="450" class="type">tinyint</text><text x="380" y="468" class="col">CancelStatus</text><text x="502" y="468" class="type">tinyint null</text><text x="380" y="486" class="col">CancelContactId</text><text x="502" y="486" class="type">int null</text><text x="380" y="504" class="col">CredentialId</text><text x="502" y="504" class="type">int</text><text x="660" y="504" class="key" text-anchor="end">FK</text><text x="380" y="522" class="col">CreatedAt</text><text x="502" y="522" class="type">datetime2(0)</text><text x="380" y="540" class="col">IssuedAt</text><text x="502" y="540" class="type">datetime2(0) null</text><text x="380" y="558" class="col">CancelledAt</text><text x="502" y="558" class="type">datetime2(0) null</text><text x="380" y="576" class="col">RowVer</text><text x="502" y="576" class="type">rowversion</text></g><g><rect x="720" y="320" width="300" height="104" rx="4" class="box"/><rect x="720" y="320" width="300" height="26" rx="4" class="head"/><rect x="720" y="342" width="300" height="4" class="head"/><text x="730" y="337" class="tname">ApiShipmentBill</text><text x="730" y="360" class="pk">ShipmentId</text><text x="852" y="360" class="type">int</text><text x="1010" y="360" class="key" text-anchor="end">PK FK</text><text x="730" y="378" class="pk">PackageNo</text><text x="852" y="378" class="type">smallint</text><text x="1010" y="378" class="key" text-anchor="end">PK</text><text x="730" y="396" class="col">BillCode</text><text x="852" y="396" class="type">varchar(20)</text><text x="1010" y="396" class="key" text-anchor="end">UQ</text><text x="730" y="414" class="col">MaVanDonId</text><text x="852" y="414" class="type">int</text></g><g><rect x="20" y="630" width="145" height="68" rx="4" class="box"/><rect x="20" y="630" width="145" height="26" rx="4" class="head"/><rect x="20" y="652" width="145" height="4" class="head"/><text x="30" y="647" class="tname">ApiEndpoint</text><text x="30" y="670" class="pk">Id</text><text x="82" y="670" class="type">tinyint</text><text x="30" y="688" class="col">Code</text><text x="82" y="688" class="type">varchar(40)</text></g><g><rect x="175" y="630" width="145" height="86" rx="4" class="box"/><rect x="175" y="630" width="145" height="26" rx="4" class="head"/><rect x="175" y="652" width="145" height="4" class="head"/><text x="185" y="647" class="tname">ApiResultCode</text><text x="185" y="670" class="pk">Id</text><text x="237" y="670" class="type">tinyint</text><text x="185" y="688" class="col">Code</text><text x="237" y="688" class="type">varchar(40)</text><text x="185" y="706" class="col">HttpStatus</text><text x="237" y="706" class="type">smallint</text></g><g><rect x="720" y="640" width="300" height="266" rx="4" class="box"/><rect x="720" y="640" width="300" height="26" rx="4" class="head"/><rect x="720" y="662" width="300" height="4" class="head"/><text x="730" y="657" class="tname">ApiSandboxShipment</text><text x="730" y="680" class="pk">Id</text><text x="852" y="680" class="type">int identity</text><text x="1010" y="680" class="key" text-anchor="end">PK</text><text x="730" y="698" class="col">ClientId</text><text x="852" y="698" class="type">int</text><text x="1010" y="698" class="key" text-anchor="end">FK UQ</text><text x="730" y="716" class="col">Reference</text><text x="852" y="716" class="type">nvarchar(50)</text><text x="1010" y="716" class="key" text-anchor="end">UQ</text><text x="730" y="734" class="col">ContentHash</text><text x="852" y="734" class="type">binary(32)</text><text x="730" y="752" class="col">BillCode</text><text x="852" y="752" class="type">'T'+Id (tính)</text><text x="1010" y="752" class="key" text-anchor="end">UQ</text><text x="730" y="770" class="col">Pieces</text><text x="852" y="770" class="type">smallint</text><text x="730" y="788" class="col">Status</text><text x="852" y="788" class="type">tinyint</text><text x="730" y="806" class="col">TrackingStatus</text><text x="852" y="806" class="type">tinyint</text><text x="730" y="824" class="col">CancelStatus</text><text x="852" y="824" class="type">tinyint null</text><text x="730" y="842" class="col">Payload</text><text x="852" y="842" class="type">varbinary(max) nén</text><text x="730" y="860" class="col">Events</text><text x="852" y="860" class="type">varbinary(max) null</text><text x="730" y="878" class="col">CreatedAt</text><text x="852" y="878" class="type">datetime2(0)</text><text x="1010" y="878" class="key" text-anchor="end">IX</text><text x="730" y="896" class="col">UpdatedAt</text><text x="852" y="896" class="type">datetime2(0) null</text></g><g><rect x="720" y="150" width="300" height="44" rx="4" class="ext"/><text x="730" y="168" class="tname ext-t">vietanexpress.dbo.TCustomer</text><text x="730" y="185" class="type">CustomerID</text></g><g><rect x="720" y="460" width="300" height="44" rx="4" class="ext"/><text x="730" y="478" class="tname ext-t">vietanexpress.dbo.MaVanDon</text><text x="730" y="495" class="type">ID · OrderNumber</text></g><g><rect x="720" y="560" width="300" height="44" rx="4" class="ext"/><text x="730" y="578" class="tname ext-t">vietanexpress.dbo.TContact</text><text x="730" y="595" class="type">ID (yêu cầu hủy)</text></g><path d="M370,62 H322" class="rel" marker-end="url(#a)"/><text x="330" y="56" class="lbl">1 : N</text><path d="M670,62 H718" class="rel" marker-end="url(#a)"/><text x="678" y="56" class="lbl">1 : N</text><path d="M520,288 V318" class="rel" marker-end="url(#a)"/><text x="526" y="304" class="lbl">1 : N</text><path d="M670,352 H718" class="rel" marker-end="url(#a)"/><text x="678" y="346" class="lbl">1 : N</text><path d="M320,210 H345 V560 H368" class="rel" marker-end="url(#a)"/><text x="349" y="300" class="lbl">CredentialId</text><path d="M90,590 V628" class="rel" marker-end="url(#a)"/><text x="96" y="612" class="lbl">N : 1</text><path d="M250,590 V628" class="rel" marker-end="url(#a)"/><text x="256" y="612" class="lbl">N : 1</text><path d="M670,250 H1032 V700 H1022" class="rel" marker-end="url(#a)"/><text x="900" y="244" class="lbl">1 : N (đơn khóa thử)</text><path d="M670,98 H700 V172 H718" class="rel-x" marker-end="url(#ax)"/><text x="706" y="142" class="lbl">CustomerId</text><path d="M670,410 H700 V482 H718" class="rel-x" marker-end="url(#ax)"/><text x="706" y="448" class="lbl">MaVanDonId</text><path d="M870,426 V458" class="rel-x" marker-end="url(#ax)"/><path d="M670,446 H688 V582 H718" class="rel-x" marker-end="url(#ax)"/><text x="560" y="604" class="lbl">CancelContactId</text></svg>
+<p class="er-legend"><b>PK</b> khóa chính · <b>FK</b> khóa ngoại · <b>UQ</b> duy nhất · <b>IX</b> có index · Đường liền: khóa ngoại trong <code>vietan_openapi</code> · Đường đứt (vàng): chỉ lưu mã trỏ sang <code>vietanexpress</code>, không có FK chéo database</p></div>
+<h2 id="3-bảng">3. Bảng</h2>
+<h3 id="31-apiclient--khách-được-bật-open-api-1-dòng--khách">3.1 <code>ApiClient</code> — khách được bật Open API (1 dòng / khách)</h3>
+<div class="table"><table><thead><tr><th>Cột</th><th>Kiểu</th><th>Null</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>Id</code></td><td>int identity</td><td></td><td>PK</td></tr><tr><td><code>CustomerId</code></td><td>int</td><td></td><td><code>TCustomer.CustomerID</code>, <strong>unique</strong></td></tr><tr><td><code>Account</code></td><td>varchar(20)</td><td></td><td><code>apiAccount</code> gửi ở header (<code>VA</code> + CustomerId), <strong>unique</strong></td></tr><tr><td><code>Status</code></td><td>tinyint</td><td></td><td>1 hoạt động · 2 tạm khóa</td></tr><tr><td><code>IssueBill</code></td><td>bit</td><td></td><td>1 cấp bill luôn · 0 lưu chờ CS duyệt</td></tr><tr><td><code>RatePerMinute</code></td><td>smallint</td><td></td><td>Mặc định 120</td></tr><tr><td><code>AgreementNo</code></td><td>nvarchar(100)</td><td></td><td>Số thỏa thuận đã ký — bắt buộc khi bật</td></tr><tr><td><code>AgreementDate</code></td><td>date</td><td></td><td></td></tr><tr><td><code>CreatedBy</code> / <code>UpdatedBy</code></td><td>int</td><td>/ có</td><td><code>USERS.ID</code></td></tr><tr><td><code>CreatedAt</code> / <code>UpdatedAt</code></td><td>datetime2(0)</td><td>/ có</td><td></td></tr><tr><td><code>RowVer</code></td><td>rowversion</td><td></td><td></td></tr></tbody></table></div>
+<h3 id="32-apicredential--khóa-giữ-lịch-sử-thu-hồi">3.2 <code>ApiCredential</code> — khóa (giữ lịch sử thu hồi)</h3>
+<div class="table"><table><thead><tr><th>Cột</th><th>Kiểu</th><th>Null</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>Id</code></td><td>int identity</td><td></td><td>PK</td></tr><tr><td><code>ClientId</code></td><td>int</td><td></td><td>FK <code>ApiClient</code></td></tr><tr><td><code>SecretCipher</code></td><td>varbinary(256)</td><td></td><td>Secret <strong>mã hóa</strong> (Data Protection) — HMAC cần secret gốc nên không băm</td></tr><tr><td><code>SecretLast4</code></td><td>char(4)</td><td></td><td>Hiện cho khách / NV</td></tr><tr><td><code>IsTest</code></td><td>bit</td><td></td><td>1 khóa thử (sandbox) · 0 khóa thật</td></tr><tr><td><code>Status</code></td><td>tinyint</td><td></td><td>1 hoạt động · 0 đã thu hồi</td></tr><tr><td><code>CreatedBy</code> / <code>CreatedAt</code></td><td>int / datetime2(0)</td><td></td><td></td></tr><tr><td><code>RevokedBy</code> / <code>RevokedAt</code></td><td>int / datetime2(0)</td><td>có</td><td></td></tr><tr><td><code>LastUsedAt</code></td><td>datetime2(0)</td><td>có</td><td>Ghi <strong>tối đa 5 phút / lần</strong> (không ghi mỗi request — tránh điểm nóng)</td></tr></tbody></table></div>
+<p>Unique có lọc <code>(ClientId, IsTest) WHERE Status = 1</code> → mỗi khách tối đa 1 khóa thật + 1 khóa thử hoạt động; cấp lại = thu hồi rồi thêm dòng mới trong 1 transaction.</p>
+<h3 id="33-apiclientip--ip-được-phép-không-có-dòng--mọi-ip">3.3 <code>ApiClientIp</code> — IP được phép (không có dòng = mọi IP)</h3>
+<div class="table"><table><thead><tr><th>Cột</th><th>Kiểu</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>ClientId</code></td><td>int</td><td>FK, PK (<code>ClientId</code>, <code>Cidr</code>)</td></tr><tr><td><code>Cidr</code></td><td>varchar(43)</td><td><code>203.0.113.10/32</code>, IPv6 tối đa 43 ký tự</td></tr><tr><td><code>Note</code></td><td>nvarchar(100) null</td><td></td></tr><tr><td><code>CreatedAt</code></td><td>datetime2(0)</td><td></td></tr></tbody></table></div>
+<p>Tách bảng thay vì chuỗi <code>"ip1,ip2"</code>: sửa / xóa từng IP, không phải tách chuỗi mỗi request (danh sách nạp vào bộ nhớ cùng khóa).</p>
+<h3 id="34-apishipment--đơn-tạo-qua-api-1-dòng--reference">3.4 <code>ApiShipment</code> — đơn tạo qua API (1 dòng / <code>reference</code>)</h3>
+<div class="table"><table><thead><tr><th>Cột</th><th>Kiểu</th><th>Null</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>Id</code></td><td>int identity</td><td></td><td>PK — là <code>id</code> trả cho khách</td></tr><tr><td><code>ClientId</code></td><td>int</td><td></td><td>FK</td></tr><tr><td><code>Reference</code></td><td>nvarchar(50)</td><td></td><td>Mã đơn của khách. <strong>Unique (<code>ClientId</code>, <code>Reference</code>) vĩnh viễn</strong>, kể cả đã hủy</td></tr><tr><td><code>ContentHash</code></td><td>binary(32)</td><td></td><td>SHA-256 các trường "cùng nội dung" (OPEN_API.md §5.4) đã chuẩn hóa → so trùng / <code>REFERENCE_CONFLICT</code> không cần đọc <code>MaVanDon</code></td></tr><tr><td><code>MaVanDonId</code></td><td>int</td><td>có</td><td>Dòng <code>MaVanDon</code> gốc lúc tạo (null khi đang tạo)</td></tr><tr><td><code>Status</code></td><td>tinyint</td><td></td><td>0 DRAFT · 1 ISSUED · 2 CANCELLED · 9 đang tạo (chưa ghi xong <code>MaVanDon</code>)</td></tr><tr><td><code>CancelStatus</code></td><td>tinyint</td><td>có</td><td>null chưa yêu cầu · 1 PENDING · 2 REJECTED · 3 APPROVED</td></tr><tr><td><code>CancelContactId</code></td><td>int</td><td>có</td><td><code>TContact.ID</code> của yêu cầu hủy gần nhất</td></tr><tr><td><code>CredentialId</code></td><td>int</td><td></td><td>FK <code>ApiCredential</code> — khóa nào tạo</td></tr><tr><td><code>CreatedAt</code></td><td>datetime2(0)</td><td></td><td></td></tr><tr><td><code>IssuedAt</code> / <code>CancelledAt</code></td><td>datetime2(0)</td><td>có</td><td></td></tr><tr><td><code>RowVer</code></td><td>rowversion</td><td></td><td></td></tr></tbody></table></div>
+<p><code>Status</code> / <code>CancelStatus</code> là bản sao trạng thái để trả nhanh; nguồn gốc vẫn là <code>MaVanDon.Status</code> và <code>TContact.Status</code>. Đồng bộ lại khi đọc đơn (<code>GET /shipments</code>) và bằng tác vụ nền 15 phút cho đơn <code>DRAFT</code> / <code>PENDING</code> (CS duyệt / xóa ở portal hay phần mềm cũ).</p>
+<h3 id="35-apishipmentbill--các-bill-của-đơn-n-bill-khi-hub-mỗi-kiện-1-bill">3.5 <code>ApiShipmentBill</code> — các bill của đơn (N bill khi hub mỗi kiện 1 bill)</h3>
+<div class="table"><table><thead><tr><th>Cột</th><th>Kiểu</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>ShipmentId</code></td><td>int</td><td>FK, PK (<code>ShipmentId</code>, <code>PackageNo</code>)</td></tr><tr><td><code>PackageNo</code></td><td>smallint</td><td>1..N (bill thường: 1)</td></tr><tr><td><code>BillCode</code></td><td>varchar(20)</td><td><code>MaVanDon.OrderNumber</code>, <strong>unique</strong> — tra <code>GET /shipments/{billCode}</code>, tracking batch, hủy</td></tr><tr><td><code>MaVanDonId</code></td><td>int</td><td>Dòng <code>MaVanDon</code> của bill</td></tr></tbody></table></div>
+<p>Chỉ thêm dòng khi cấp bill (đơn <code>DRAFT</code> chưa có dòng). Hủy 1 bill → tìm <code>ShipmentId</code> qua <code>BillCode</code> → hủy mọi dòng cùng đơn.</p>
+<h3 id="35b-apisandboxshipment--đơn-gửi-bằng-khóa-thử">3.5b <code>ApiSandboxShipment</code> — đơn gửi bằng khóa thử</h3>
+<div class="table"><table><thead><tr><th>Cột</th><th>Kiểu</th><th>Null</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>Id</code></td><td>int identity</td><td></td><td>PK — <code>id</code> trả cho khách</td></tr><tr><td><code>ClientId</code></td><td>int</td><td></td><td>FK <code>ApiClient</code> (xóa khách thì xóa theo)</td></tr><tr><td><code>Reference</code></td><td>nvarchar(50)</td><td></td><td>Unique (<code>ClientId</code>, <code>Reference</code>) — riêng với đơn thật, khách thử không chiếm mã đơn thật</td></tr><tr><td><code>ContentHash</code></td><td>binary(32)</td><td></td><td>Như <code>ApiShipment</code></td></tr><tr><td><code>BillCode</code></td><td>cột tính, lưu sẵn</td><td></td><td><code>T</code> + 7 số theo <code>Id</code> (<code>T0000001</code>) — không bao giờ trùng bill thật, unique</td></tr><tr><td><code>Pieces</code></td><td>smallint</td><td></td><td>Số kiện</td></tr><tr><td><code>Status</code></td><td>tinyint</td><td></td><td>0 DRAFT · 1 ISSUED · 2 CANCELLED</td></tr><tr><td><code>TrackingStatus</code></td><td>tinyint</td><td></td><td>1 CREATED · 2 RECEIVED · 3 IN_TRANSIT · 4 DELIVERED · 5 CANCEL_REQUESTED · 6 CANCELLED</td></tr><tr><td><code>CancelStatus</code></td><td>tinyint</td><td>có</td><td>Như <code>ApiShipment</code></td></tr><tr><td><code>Payload</code></td><td>varbinary(max)</td><td></td><td><code>COMPRESS(JSON body)</code> — để trả lại khi xem đơn, in nhãn thử</td></tr><tr><td><code>Events</code></td><td>varbinary(max)</td><td>có</td><td><code>COMPRESS(JSON mảng sự kiện)</code> do API giả lập hành trình thêm</td></tr><tr><td><code>CreatedAt</code> / <code>UpdatedAt</code></td><td>datetime2(0)</td><td>/ có</td><td></td></tr></tbody></table></div>
+<p>Một bảng duy nhất cho sandbox: đơn thử không cần chuẩn hóa ra kiện / hàng / bill riêng vì không ai báo cáo trên đó. Đơn thử nhiều kiện ở hub mỗi kiện 1 bill: <code>billCodes</code> = <code>BillCode</code> + <code>-1..N</code> (<code>T0000001-1</code>). <strong>Tự xóa sau 30 ngày</strong> (tác vụ đêm theo <code>IX_ApiSandboxShipment_CreatedAt</code>).</p>
+<h3 id="36-apirequestlog--nhật-ký-request-chỉ-thêm-nén-page">3.6 <code>ApiRequestLog</code> — nhật ký request (chỉ thêm, nén PAGE)</h3>
+<div class="table"><table><thead><tr><th>Cột</th><th>Kiểu</th><th>Null</th><th>Mô tả</th></tr></thead><tbody><tr><td><code>Id</code></td><td>bigint identity</td><td></td><td>PK clustered (tăng dần = theo giờ, thêm cuối không phân mảnh)</td></tr><tr><td><code>RequestId</code></td><td>uniqueidentifier</td><td></td><td><code>requestId</code> trả khách</td></tr><tr><td><code>At</code></td><td>datetime2(3)</td><td></td><td></td></tr><tr><td><code>ClientId</code></td><td>int</td><td>có</td><td>null khi sai tài khoản</td></tr><tr><td><code>IsTest</code></td><td>bit</td><td></td><td>Request bằng khóa thử</td></tr><tr><td><code>EndpointId</code></td><td>tinyint</td><td></td><td>FK <code>ApiEndpoint</code></td></tr><tr><td><code>ResultCodeId</code></td><td>tinyint</td><td></td><td>FK <code>ApiResultCode</code></td></tr><tr><td><code>HttpStatus</code></td><td>smallint</td><td></td><td></td></tr><tr><td><code>DurationMs</code></td><td>int</td><td></td><td></td></tr><tr><td><code>ClientIp</code></td><td>varbinary(16)</td><td></td><td>IP dạng byte (4 / 16)</td></tr><tr><td><code>ShipmentId</code></td><td>int</td><td>có</td><td>Đơn liên quan (tạo / hủy / xem 1 đơn)</td></tr><tr><td><code>ItemCount</code></td><td>smallint</td><td>có</td><td>Số đơn / bill trong batch</td></tr><tr><td><code>ErrorDetail</code></td><td>nvarchar(1000)</td><td>có</td><td>Chỉ khi lỗi: tóm tắt <code>errors[]</code> (không chứa dữ liệu cá nhân)</td></tr></tbody></table></div>
+<p>Mỗi dòng ~70 byte → 1 triệu request ≈ 70 MB trước nén. Giữ <strong>180 ngày</strong>, tác vụ đêm xóa theo lô 5.000 dòng.</p>
+<h3 id="37-danh-mục">3.7 Danh mục</h3>
+<div class="table"><table><thead><tr><th>Bảng</th><th>Cột</th></tr></thead><tbody><tr><td><code>ApiEndpoint</code></td><td><code>Id</code> tinyint PK, <code>Code</code> varchar(40) unique (<code>shipments.create</code>, <code>labels.create</code>…)</td></tr><tr><td><code>ApiResultCode</code></td><td><code>Id</code> tinyint PK, <code>Code</code> varchar(40) unique (<code>SUCCESS</code>, <code>VALIDATION_ERROR</code>…), <code>HttpStatus</code> smallint</td></tr></tbody></table></div>
+<p>Nạp sẵn bằng script; nhật ký lưu số 1 byte thay vì chuỗi 20–40 byte mỗi dòng.</p>
+<h2 id="4-đường-đọc--ghi-nóng-và-index">4. Đường đọc / ghi nóng và index</h2>
+<div class="table"><table><thead><tr><th>Việc</th><th>Truy vấn</th><th>Index</th></tr></thead><tbody><tr><td>Xác thực mỗi request</td><td><code>ApiClient</code> theo <code>Account</code> + khóa hoạt động + IP</td><td><code>UX_ApiClient_Account</code>; <strong>đệm bộ nhớ 1 phút</strong>, thu hồi / khóa thì xóa đệm ngay</td></tr><tr><td>Tạo đơn — kiểm trùng</td><td><code>ApiShipment</code> theo (<code>ClientId</code>, <code>Reference</code>)</td><td><code>UX_ApiShipment_Client_Reference</code> INCLUDE (<code>ContentHash</code>, <code>Status</code>) — trả đơn cũ không cần đọc thêm</td></tr><tr><td>Tạo đồng thời</td><td><code>sp_getapplock</code> khóa <code>openapi:{ClientId}:{Reference}</code> trong transaction</td><td></td></tr><tr><td>Xem / hủy / nhãn theo bill</td><td><code>ApiShipmentBill</code> theo <code>BillCode</code></td><td><code>UX_ApiShipmentBill_BillCode</code></td></tr><tr><td>Đồng bộ trạng thái nền</td><td>Đơn <code>Status</code> 0 / 9 và đơn <code>CancelStatus = 1</code></td><td>2 index có lọc <code>IX_ApiShipment_Draft</code>, <code>IX_ApiShipment_CancelPending</code> (index lọc không nhận <code>OR</code>)</td></tr><tr><td>CS tra nhật ký khách</td><td><code>ApiRequestLog</code> theo <code>ClientId</code>, giờ</td><td><code>IX_ApiRequestLog_Client_At</code> (<code>ClientId</code>, <code>At</code> DESC)</td></tr><tr><td>Tra theo <code>requestId</code></td><td></td><td><code>IX_ApiRequestLog_RequestId</code></td></tr></tbody></table></div>
+<h2 id="5-script-tạo-dự-thảo">5. Script tạo (dự thảo)</h2>
+<p>Nguồn: <code>backend/scripts/create-vietan-openapi.sql</code> (đã chạy trên laptop 17/12/2026).</p>
+<div class="code"><div class="code-bar"><span>sql</span><button type="button" class="copy">Chép</button></div><pre><code>/*
+  Tạo database Open API `vietan_openapi` (thiết kế: backend/docs/OPEN_API_DATABASE.md).
+  Laptop: chạy cả file. Máy chủ: dev chạy; đổi COLLATE cho trùng collation của database vietanexpress trên máy chủ.
+  Chỉ 1 database API; sandbox = khóa IsTest + bảng ApiSandboxShipment trong chính database này (17/12/2026).
+  Chạy lại khi bảng đã có: script dừng, không xóa dữ liệu.
+*/
+IF DB_ID(N'vietan_openapi') IS NULL
+    CREATE DATABASE vietan_openapi COLLATE SQL_Latin1_General_CP1_CI_AS;
+GO
+-- SQL Express mặc định AUTO_CLOSE ON: database đóng khi rảnh, request đầu chậm.
+ALTER DATABASE vietan_openapi SET AUTO_CLOSE OFF;
+GO
+USE vietan_openapi;
+GO
+IF OBJECT_ID(N'dbo.ApiClient') IS NOT NULL
+BEGIN
+    RAISERROR(N'vietan_openapi đã có bảng — bỏ qua.', 10, 1);
+    SET NOEXEC ON;
+END
+GO
+SET XACT_ABORT ON;
+BEGIN TRAN;
+
+CREATE TABLE dbo.ApiClient (
+    Id             int IDENTITY(1,1) NOT NULL CONSTRAINT PK_ApiClient PRIMARY KEY,
+    CustomerId     int           NOT NULL,
+    Account        varchar(20)   NOT NULL,
+    Status         tinyint       NOT NULL CONSTRAINT DF_ApiClient_Status DEFAULT (1),
+    IssueBill      bit           NOT NULL CONSTRAINT DF_ApiClient_IssueBill DEFAULT (1),
+    RatePerMinute  smallint      NOT NULL CONSTRAINT DF_ApiClient_Rate DEFAULT (120),
+    AgreementNo    nvarchar(100) NOT NULL,
+    AgreementDate  date          NOT NULL,
+    CreatedBy      int           NOT NULL,
+    CreatedAt      datetime2(0)  NOT NULL CONSTRAINT DF_ApiClient_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    UpdatedBy      int           NULL,
+    UpdatedAt      datetime2(0)  NULL,
+    RowVer         rowversion    NOT NULL,
+    CONSTRAINT UX_ApiClient_CustomerId UNIQUE (CustomerId),
+    CONSTRAINT UX_ApiClient_Account UNIQUE (Account),
+    CONSTRAINT CK_ApiClient_Status CHECK (Status IN (1, 2)),
+    CONSTRAINT CK_ApiClient_Rate CHECK (RatePerMinute BETWEEN 1 AND 6000)
+);
+
+CREATE TABLE dbo.ApiCredential (
+    Id            int IDENTITY(1,1) NOT NULL CONSTRAINT PK_ApiCredential PRIMARY KEY,
+    ClientId      int            NOT NULL CONSTRAINT FK_ApiCredential_Client REFERENCES dbo.ApiClient (Id),
+    SecretCipher  varbinary(256) NOT NULL,
+    SecretLast4   char(4)        NOT NULL,
+    IsTest        bit            NOT NULL CONSTRAINT DF_ApiCredential_IsTest DEFAULT (0),
+    Status        tinyint        NOT NULL CONSTRAINT DF_ApiCredential_Status DEFAULT (1),
+    CreatedBy     int            NOT NULL,
+    CreatedAt     datetime2(0)   NOT NULL CONSTRAINT DF_ApiCredential_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    RevokedBy     int            NULL,
+    RevokedAt     datetime2(0)   NULL,
+    LastUsedAt    datetime2(0)   NULL,
+    CONSTRAINT CK_ApiCredential_Status CHECK (Status IN (0, 1)),
+    CONSTRAINT CK_ApiCredential_Revoked CHECK ((Status = 1 AND RevokedAt IS NULL) OR (Status = 0 AND RevokedAt IS NOT NULL))
+);
+CREATE UNIQUE INDEX UX_ApiCredential_Active ON dbo.ApiCredential (ClientId, IsTest) WHERE Status = 1;
+
+CREATE TABLE dbo.ApiClientIp (
+    ClientId   int           NOT NULL CONSTRAINT FK_ApiClientIp_Client REFERENCES dbo.ApiClient (Id) ON DELETE CASCADE,
+    Cidr       varchar(43)   NOT NULL,
+    Note       nvarchar(100) NULL,
+    CreatedAt  datetime2(0)  NOT NULL CONSTRAINT DF_ApiClientIp_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT PK_ApiClientIp PRIMARY KEY (ClientId, Cidr)
+);
+
+CREATE TABLE dbo.ApiShipment (
+    Id               int IDENTITY(1,1) NOT NULL CONSTRAINT PK_ApiShipment PRIMARY KEY,
+    ClientId         int           NOT NULL CONSTRAINT FK_ApiShipment_Client REFERENCES dbo.ApiClient (Id),
+    Reference        nvarchar(50)  NOT NULL,
+    ContentHash      binary(32)    NOT NULL,
+    MaVanDonId       int           NULL,
+    Status           tinyint       NOT NULL,
+    CancelStatus     tinyint       NULL,
+    CancelContactId  int           NULL,
+    CredentialId     int           NOT NULL CONSTRAINT FK_ApiShipment_Credential REFERENCES dbo.ApiCredential (Id),
+    CreatedAt        datetime2(0)  NOT NULL CONSTRAINT DF_ApiShipment_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    IssuedAt         datetime2(0)  NULL,
+    CancelledAt      datetime2(0)  NULL,
+    RowVer           rowversion    NOT NULL,
+    CONSTRAINT CK_ApiShipment_Status CHECK (Status IN (0, 1, 2, 9)),
+    CONSTRAINT CK_ApiShipment_MaVanDon CHECK (Status = 9 OR MaVanDonId IS NOT NULL),
+    CONSTRAINT CK_ApiShipment_CancelStatus CHECK (CancelStatus IS NULL OR CancelStatus IN (1, 2, 3))
+);
+CREATE UNIQUE INDEX UX_ApiShipment_Client_Reference ON dbo.ApiShipment (ClientId, Reference) INCLUDE (ContentHash, Status);
+CREATE INDEX IX_ApiShipment_Draft ON dbo.ApiShipment (Id) INCLUDE (MaVanDonId) WHERE Status IN (0, 9);
+CREATE INDEX IX_ApiShipment_CancelPending ON dbo.ApiShipment (Id) INCLUDE (CancelContactId) WHERE CancelStatus = 1;
+
+CREATE TABLE dbo.ApiShipmentBill (
+    ShipmentId  int          NOT NULL CONSTRAINT FK_ApiShipmentBill_Shipment REFERENCES dbo.ApiShipment (Id),
+    PackageNo   smallint     NOT NULL,
+    BillCode    varchar(20)  NOT NULL,
+    MaVanDonId  int          NOT NULL,
+    CONSTRAINT PK_ApiShipmentBill PRIMARY KEY (ShipmentId, PackageNo),
+    CONSTRAINT UX_ApiShipmentBill_BillCode UNIQUE (BillCode),
+    CONSTRAINT CK_ApiShipmentBill_PackageNo CHECK (PackageNo &gt;= 1)
+);
+
+-- Đơn tạo bằng khóa thử: không ghi vietanexpress.MaVanDon, giữ trọn trong bảng này; tự xóa sau 30 ngày.
+CREATE TABLE dbo.ApiSandboxShipment (
+    Id              int IDENTITY(1,1) NOT NULL CONSTRAINT PK_ApiSandboxShipment PRIMARY KEY,
+    ClientId        int            NOT NULL CONSTRAINT FK_ApiSandboxShipment_Client REFERENCES dbo.ApiClient (Id) ON DELETE CASCADE,
+    Reference       nvarchar(50)   NOT NULL,
+    ContentHash     binary(32)     NOT NULL,
+    BillCode        AS ('T' + RIGHT('000000' + CAST(Id AS varchar(10)), 7)) PERSISTED,
+    Pieces          smallint       NOT NULL,
+    Status          tinyint        NOT NULL,
+    TrackingStatus  tinyint        NOT NULL CONSTRAINT DF_ApiSandboxShipment_Tracking DEFAULT (1),
+    CancelStatus    tinyint        NULL,
+    Payload         varbinary(max) NOT NULL,
+    Events          varbinary(max) NULL,
+    CreatedAt       datetime2(0)   NOT NULL CONSTRAINT DF_ApiSandboxShipment_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    UpdatedAt       datetime2(0)   NULL,
+    CONSTRAINT CK_ApiSandboxShipment_Status CHECK (Status IN (0, 1, 2)),
+    CONSTRAINT CK_ApiSandboxShipment_Tracking CHECK (TrackingStatus BETWEEN 1 AND 6),
+    CONSTRAINT CK_ApiSandboxShipment_CancelStatus CHECK (CancelStatus IS NULL OR CancelStatus IN (1, 2, 3)),
+    CONSTRAINT CK_ApiSandboxShipment_Pieces CHECK (Pieces &gt;= 1)
+);
+CREATE UNIQUE INDEX UX_ApiSandboxShipment_Client_Reference ON dbo.ApiSandboxShipment (ClientId, Reference) INCLUDE (ContentHash, Status);
+CREATE UNIQUE INDEX UX_ApiSandboxShipment_BillCode ON dbo.ApiSandboxShipment (BillCode);
+CREATE INDEX IX_ApiSandboxShipment_CreatedAt ON dbo.ApiSandboxShipment (CreatedAt);
+
+CREATE TABLE dbo.ApiEndpoint (
+    Id    tinyint     NOT NULL CONSTRAINT PK_ApiEndpoint PRIMARY KEY,
+    Code  varchar(40) NOT NULL CONSTRAINT UX_ApiEndpoint_Code UNIQUE
+);
+
+CREATE TABLE dbo.ApiResultCode (
+    Id          tinyint     NOT NULL CONSTRAINT PK_ApiResultCode PRIMARY KEY,
+    Code        varchar(40) NOT NULL CONSTRAINT UX_ApiResultCode_Code UNIQUE,
+    HttpStatus  smallint    NOT NULL
+);
+
+CREATE TABLE dbo.ApiRequestLog (
+    Id            bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_ApiRequestLog PRIMARY KEY,
+    RequestId     uniqueidentifier NOT NULL,
+    At            datetime2(3)     NOT NULL,
+    ClientId      int              NULL,
+    IsTest        bit              NOT NULL,
+    EndpointId    tinyint          NOT NULL CONSTRAINT FK_ApiRequestLog_Endpoint REFERENCES dbo.ApiEndpoint (Id),
+    ResultCodeId  tinyint          NOT NULL CONSTRAINT FK_ApiRequestLog_Result REFERENCES dbo.ApiResultCode (Id),
+    HttpStatus    smallint         NOT NULL,
+    DurationMs    int              NOT NULL,
+    ClientIp      varbinary(16)    NOT NULL,
+    ShipmentId    int              NULL,
+    ItemCount     smallint         NULL,
+    ErrorDetail   nvarchar(1000)   NULL
+) WITH (DATA_COMPRESSION = PAGE);
+CREATE INDEX IX_ApiRequestLog_Client_At ON dbo.ApiRequestLog (ClientId, At DESC) WITH (DATA_COMPRESSION = PAGE);
+CREATE INDEX IX_ApiRequestLog_RequestId ON dbo.ApiRequestLog (RequestId) WITH (DATA_COMPRESSION = PAGE);
+
+-- Danh mục endpoint (Id cố định, code backend dùng hằng số trùng).
+INSERT dbo.ApiEndpoint (Id, Code) VALUES
+ (0, 'unknown'), (1, 'ping'), (2, 'services.list'), (3, 'countries.list'), (4, 'postal.lookup'),
+ (5, 'shipments.create'), (6, 'shipments.batch'), (7, 'shipments.get'), (8, 'labels.create'), (9, 'labels.view'),
+ (10, 'tracking.get'), (11, 'tracking.batch'), (12, 'shipments.cancel'), (13, 'shipments.draft.cancel'), (14, 'sandbox.events');
+
+-- Mã kết quả (OPEN_API.md mục 7).
+INSERT dbo.ApiResultCode (Id, Code, HttpStatus) VALUES
+ (1, 'SUCCESS', 200), (2, 'VALIDATION_ERROR', 400), (3, 'INVALID_JSON', 400), (4, 'DUPLICATE_IN_BATCH', 400),
+ (5, 'ACCOUNT_INVALID', 401), (6, 'SIGNATURE_INVALID', 401), (7, 'TIMESTAMP_EXPIRED', 401), (8, 'NONCE_REUSED', 401),
+ (9, 'IP_NOT_ALLOWED', 403), (10, 'API_DISABLED', 403), (11, 'NOT_FOUND', 404),
+ (12, 'REFERENCE_CONFLICT', 409), (13, 'ALREADY_SHIPPED', 409), (14, 'CANCEL_PENDING', 409), (15, 'ALREADY_CANCELLED', 409), (16, 'NOT_ISSUED', 409),
+ (17, 'PAYLOAD_TOO_LARGE', 413),
+ (18, 'SERVICE_NOT_FOUND', 422), (19, 'SERVICE_NOT_AVAILABLE', 422), (20, 'POSTCODE_NOT_SERVED', 422), (21, 'CURRENCY_MISMATCH', 422),
+ (22, 'INVOICE_REQUIRED', 422), (23, 'PACKAGE_NO_REQUIRED', 422), (24, 'SHIPPER_PROFILE_INCOMPLETE', 422),
+ (25, 'RATE_LIMITED', 429), (26, 'INTERNAL_ERROR', 500), (27, 'SERVICE_UNAVAILABLE', 503);
+
+COMMIT;
+GO
+SET NOEXEC OFF;
+GO</code></pre></div>
+<p><code>ApiRequestLog.ClientId</code> / <code>ShipmentId</code> cố ý không FK: nhật ký ghi cả request sai tài khoản và không được chặn khi xóa dữ liệu khác; FK trên bảng ghi nhiều nhất cũng làm chậm insert.</p>
+<h2 id="6-ghi-chú-làm">6. Ghi chú làm</h2>
+<ul><li>Backend: <code>OpenApiDbContext</code> riêng (module Shipments, thư mục <code>OpenApi/</code>), chuỗi kết nối <code>ConnectionStrings:OpenApi</code> (user-secrets / web.config). Migration EF sinh script; <strong>máy chủ do dev chạy</strong> (không tự áp).</li><li>Tạo đơn: <code>MaVanDon</code> (DbContext cũ) và <code>ApiShipment</code> (DbContext mới) ở 2 database → không chung transaction. Thứ tự: giữ <code>sp_getapplock</code> → thêm <code>ApiShipment</code> <strong>Status 9</strong> (giữ chỗ <code>reference</code>) → ghi <code>MaVanDon</code> (+ cấp bill) → cập nhật <code>ApiShipment</code> sang 0 / 1 kèm <code>MaVanDonId</code> + <code>ApiShipmentBill</code>. Đứt giữa chừng: lần gửi lại cùng <code>reference</code> gặp Status 9 thì tìm <code>MaVanDon</code> theo <code>CustomerID</code> + <code>CustomerBill</code> — có thì hoàn tất dòng <code>ApiShipment</code>, không có thì ghi lại <code>MaVanDon</code>. Tác vụ nền 15 phút xử lý dòng Status 9 quá 5 phút theo cùng cách.</li><li><code>ContentHash</code>: chuẩn hóa (bỏ khoảng trắng đầu / cuối, chữ in hoa, số cân / kích thước 2 số lẻ, kiện xếp theo thứ tự gửi) rồi SHA-256 — cùng hàm cho lúc tạo và lúc so.</li><li>Ước lượng: 1.000 đơn / ngày ≈ 365k dòng <code>ApiShipment</code> / năm (~40 MB), <code>ApiRequestLog</code> ~5–10 request / đơn → giữ 180 ngày ≈ 1–2 triệu dòng (~100 MB sau nén) — SQL Express (giới hạn 10 GB / database) dư.</li></ul>
+
+</main>
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>{navigator.clipboard.writeText(b.closest('.code').querySelector('code').innerText);b.textContent='Đã chép';setTimeout(()=>b.textContent='Chép',1200)}));
+const links=[...document.querySelectorAll('nav a')];
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+document.querySelector('nav input').addEventListener('input',e=>{const q=fold(e.target.value);links.forEach(a=>a.style.display=fold(a.textContent).includes(q)?'':'none')});
+const heads=links.map(a=>document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+const obs=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+en.target.id))}})},{rootMargin:'0px 0px -75% 0px'});
+heads.forEach(h=>obs.observe(h));
+</script>
+</body>
+</html>

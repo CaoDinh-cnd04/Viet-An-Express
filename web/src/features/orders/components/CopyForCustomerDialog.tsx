@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
+import { formatIsoDateTime } from '@/shared/lib/format';
 import { Button, Modal } from '@/shared/ui';
 import { useActAsCustomer, useCreateNewCustomer, useSession } from '@/features/auth';
 import type { Order } from '../types';
@@ -21,6 +22,7 @@ export function CopyForCustomerDialog({ order, onClose }: { order: Order | null;
   // Sale (không phải quản trị / CS) thấy "Tạo bill mới" như nút ở trang Chọn khách — cùng chức năng (26/11/2026)
   const session = useSession();
   const sales = session.data?.status === 'authenticated' && session.data.user.canAssignManager !== true;
+  const pausedUntil = session.data?.status === 'authenticated' ? session.data.user.newCustomerPausedUntil : null;
 
   const open = (newSender: boolean) => {
     if (!order) return;
@@ -43,10 +45,14 @@ export function CopyForCustomerDialog({ order, onClose }: { order: Order | null;
           <span>{customer ? `${customer.code ? `${customer.code} · ` : ''}${customer.name}` : '—'}</span>
           <small>{t('Giữ nguyên người gửi của đơn gốc.')}</small>
         </button>
-        <button type="button" className={styles.choice} disabled={busy} onClick={newCustomer}>
+        <button type="button" className={styles.choice} disabled={busy || !!pausedUntil} onClick={newCustomer}>
           <strong>{t(sales ? 'Tạo bill mới' : 'Tạo bill khách mới')}</strong>
           <span>{t('Khách lần đầu gửi, chưa có hồ sơ')}</span>
-          <small>{t('Chỉ chép invoice của đơn gốc; người gửi, người nhận, dịch vụ để trống để nhập.')}</small>
+          <small>
+            {pausedUntil
+              ? t('Sale tạm dừng tạo khách mới, mở lại lúc {date}. Cần gấp thì nhờ CS tạo giúp.', { date: formatIsoDateTime(pausedUntil) })
+              : t('Chỉ chép invoice của đơn gốc; người gửi, người nhận, dịch vụ để trống để nhập.')}
+          </small>
         </button>
       </div>
     </Modal>

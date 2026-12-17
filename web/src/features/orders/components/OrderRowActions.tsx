@@ -4,6 +4,7 @@ import { useI18n } from '@/shared/i18n';
 import { cx } from '@/shared/lib/cx';
 import { Icon, type IconName } from '@/shared/ui';
 import { PERMISSIONS, useCan } from '@/features/auth';
+import { PodDialog } from '@/features/pod';
 import { canDeleteOrder } from '../lib/order-utils';
 import { usePrintDocuments, type PrintDoc } from '../mutations';
 import { useOrdersDeleted, useOrdersSource } from '../source';
@@ -53,6 +54,7 @@ type ToolTone = 'brand' | 'info' | 'warning' | 'danger';
  * xem chi tiết · copy đơn · báo sự cố · xóa đơn (chỉ đơn chưa đi — nhân viên Việt An xóa, khách gửi yêu cầu xóa cho CS).
  * (12/11/2026 bỏ nút xem ảnh kiện hàng — backend chưa có ảnh.) Trang "Tất cả đơn hàng" (nhân viên Việt An): xem · copy · xóa — copy hỏi
  * tiếp tục khách của đơn hay tạo khách mới (CopyForCustomerDialog, 19/11/2026).
+ * CS / quản trị ở "Tất cả đơn hàng" thêm icon tải POD (PodDialog, 09/12/2026).
  * Mục "Đơn đã xóa": xem · copy · khôi phục (nhân viên Việt An) / hỗ trợ (khách).
  */
 export function RowTools({ order, actions }: { order: Order; actions: OrderActions }) {
@@ -60,7 +62,11 @@ export function RowTools({ order, actions }: { order: Order; actions: OrderActio
   const navigate = useNavigate();
   const managed = useOrdersSource() === 'managed';
   const deleted = useOrdersDeleted();
-  const staff = useCan()(PERMISSIONS.managedOrders);
+  const can = useCan();
+  const staff = can(PERMISSIONS.managedOrders);
+  // CS / quản trị: icon tải POD trên dòng đơn ở "Tất cả đơn hàng" (09/12/2026).
+  const canPod = managed && can(PERMISSIONS.pod);
+  const [podOpen, setPodOpen] = useState(false);
   // Trang "Tất cả đơn hàng": copy phải chọn khách — hỏi tiếp tục khách của đơn hay tạo khách mới (19/11/2026).
   const [copying, setCopying] = useState(false);
   const copy = {
@@ -82,6 +88,7 @@ export function RowTools({ order, actions }: { order: Order; actions: OrderActio
         view,
         copy,
         ...(managed ? [] : [{ icon: 'messageAlert', tone: 'warning', label: t('Báo sự cố'), onClick: () => actions.onReportIssue(order) } as const]),
+        ...(canPod ? [{ icon: 'upload', tone: 'brand', label: t('Cập nhật POD'), onClick: () => setPodOpen(true) } as const] : []),
         ...(canDeleteOrder(order) && (staff || !managed)
           ? [{ icon: 'trash', tone: 'danger', label: t(staff ? 'Xóa đơn' : 'Yêu cầu xóa đơn'), onClick: () => actions.onDelete(order) } as const]
           : [])
@@ -94,6 +101,7 @@ export function RowTools({ order, actions }: { order: Order; actions: OrderActio
         </button>
       ))}
       {copying && <CopyForCustomerDialog order={order} onClose={() => setCopying(false)} />}
+      {podOpen && <PodDialog bill={order.bill} onClose={() => setPodOpen(false)} />}
     </div>
   );
 }

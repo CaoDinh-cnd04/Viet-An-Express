@@ -71,6 +71,16 @@
   margin-bottom: var(--space-2);
 }
 
+.moit {
+  align-self: flex-start;
+}
+
+.moit img {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
 @media (max-width: 960px) {
   .inner {
     grid-template-columns: 1fr 1fr;

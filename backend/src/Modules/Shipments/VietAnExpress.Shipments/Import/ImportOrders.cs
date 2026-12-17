@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using VietAnExpress.Customers.Contracts;
 using VietAnExpress.SharedKernel.Application;
 using VietAnExpress.SharedKernel.Results;
 using VietAnExpress.Shipments.Drafts;
@@ -29,7 +30,7 @@ internal sealed record ImportOrdersCommand(
 internal sealed class ImportOrdersHandler(
     ShipmentsDbContext db, OrderAccess access, ILegacyOrderNumberAllocator numbers, IGeoLookup geo, IRemoteAreaLookup remoteAreas,
     Services.IServiceHubCatalog serviceCatalog,
-    TimeProvider clock)
+    TimeProvider clock, ICustomersApi customers)
     : IRequestHandler<ImportOrdersCommand, Result<ImportResultDto>>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -42,7 +43,7 @@ internal sealed class ImportOrdersHandler(
         var hub = cmd.Hub?.Trim() ?? "";
         if (service.Length > 0 && hub.Length == 0) return ImportErrors.HubRequired;
 
-        var writer = await access.WriterAsync(ct);
+        var writer = cmd.Commit ? await access.WriterAsync(ct) : await access.PreviewWriterAsync(ct);
         if (writer.IsFailure) return writer.Error;
 
         SheetData sheet;
@@ -59,6 +60,7 @@ internal sealed class ImportOrdersHandler(
         var countries = ImportCountries.Build(await geo.GetCountriesAsync(ct));
         var ctx = new ImportContext(writer.Value, service, hub, cmd.Branch?.Trim() ?? "", countries, await serviceCatalog.GetAsync(ct));
         var rows = orderRows.Select(r => ExcelOrderParser.Parse(r, ctx)).ToList();
+        if (writer.Value.IsNew) rows = await MarkOtherSendersAsync(rows, writer.Value, ct);
         var warnings = await DuplicateRefWarningsAsync(rows, writer.Value.LegacyCustomerId, ct);
 
         var bills = new Dictionary<int, string>();
@@ -66,6 +68,8 @@ internal sealed class ImportOrdersHandler(
         {
             var valid = rows.Where(r => r.IsValid).ToList();
             if (valid.Count == 0) return ImportErrors.NothingValid;
+            // Khách mới: cấp bill phải qua In đơn nháp (ghi hồ sơ, tách khách theo người gửi, kiểm tra trùng SĐT / NV kinh doanh).
+            if (!cmd.AsDraft && writer.Value.IsNew) return ImportErrors.NewCustomerDraftOnly;
             if (cmd.AsDraft)
             {
                 var draftIds = await SaveDraftsAsync(valid, writer.Value, ct);
@@ -78,6 +82,28 @@ internal sealed class ImportOrdersHandler(
         var dtos = rows.Select(r => ToDto(r, warnings.GetValueOrDefault(r.Line), bills.GetValueOrDefault(r.Line))).ToList();
         var validCount = rows.Count(r => r.IsValid);
         return new ImportResultDto(rows.Count, validCount, rows.Count - validCount, bills.Count, dtos);
+    }
+
+    /// <summary>
+    /// Khách mới: 1 khách mới = 1 người gửi (09/12/2026) — dòng có người gửi khác người đang giữ khách (hồ sơ / nháp đã lưu,
+    /// chưa có thì dòng đầu tiên có SĐT) thành dòng lỗi.
+    /// </summary>
+    private async Task<List<ImportedRow>> MarkOtherSendersAsync(List<ImportedRow> rows, LegacyCustomerRef customer, CancellationToken ct)
+    {
+        var holder = await NewCustomerSender.HolderAsync(db, customer, null, ct);
+        var result = new List<ImportedRow>(rows.Count);
+        foreach (var row in rows)
+        {
+            var sender = NewCustomerSender.Of(row.Payload.Shipper);
+            if (row.IsValid && holder is not null && customers.IsOtherSender(holder, sender))
+            {
+                result.Add(row with { Errors = [.. row.Errors, NewCustomerSender.Message(holder)] });
+                continue;
+            }
+            if (row.IsValid && holder is null && !string.IsNullOrWhiteSpace(sender.Phone)) holder = sender;
+            result.Add(row);
+        }
+        return result;
     }
 
     /// <summary>Ref_No trùng trong file hoặc đã có đơn trước đó → cảnh báo (không chặn, tránh nhập 1 file 2 lần).</summary>
@@ -96,7 +122,7 @@ internal sealed class ImportOrdersHandler(
                 Add(line, $"Ref_No \"{group.Key}\" bị trùng ở các dòng {string.Join(", ", group.Select(g => g.Line))}");
 
         var distinct = refs.Select(x => x.Ref).Distinct().ToList();
-        if (distinct.Count > 0)
+        if (distinct.Count > 0 && legacyCustomerId > 0)
         {
             var existing = await db.LegacyOrders.AsNoTracking()
                 .Where(o => o.CustomerId == legacyCustomerId && o.CustomerBill != null && distinct.Contains(o.CustomerBill))

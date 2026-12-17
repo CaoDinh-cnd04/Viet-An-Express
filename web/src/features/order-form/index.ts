@@ -7,4 +7,5 @@ export { copyPreviousPackage, invoicePackageCount, packageGroups, syncPackageIte
 export { applyDocWeightRule, buildDraftPayload, invoiceTotal, lineTotal, packageChargeableWeight, summarizePackages, toNumber, volumetricWeight } from './lib/shipment';
 export { OTHER_UNIT, PRESET_UNITS, UNIT_MAX, normalizeUnit, qtyError, unitChoice } from './lib/units';
 export { STEP_FIELDS, createOrderSchema, defaultValues, emptyInvoiceItem, emptyPackage } from './schema';
+export { sanitizeShipperTaxId } from './lib/shipper-tax-id';
 export type { CreateOrderValues, InvoiceItemValues, PackageValues } from './schema';

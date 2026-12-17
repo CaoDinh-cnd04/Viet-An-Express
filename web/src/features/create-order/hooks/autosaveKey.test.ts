@@ -22,10 +22,17 @@ describe('autosaveKey', () => {
     expect(agentSgb).not.toBe(autosaveKey({ customerCode: 'SGB', userName: 'vo.hanh', accountType: 'staff' }));
   });
 
-  it('khách mới chưa có mã: khóa theo ID khách, 2 khách mới không dùng chung', () => {
-    const a = autosaveKey({ customerCode: '', customerId: 101, userName: 'cs', accountType: 'vietan' });
-    expect(a).toBe('va.createOrder.autosave:id101:va:cs');
-    expect(a).not.toBe(autosaveKey({ customerCode: '', customerId: 102, userName: 'cs', accountType: 'vietan' }));
+  it('khách mới: khóa chung theo nhân viên, không đổi khi có CustomerID / mã khách (08/12/2026)', () => {
+    const pending = autosaveKey({ customerCode: '', customerId: 0, userName: 'cs', accountType: 'vietan', newCustomer: true });
+    expect(pending).toBe('va.createOrder.autosave:new:va:cs');
+    // Lưu nháp đầu tiên cấp CustomerID, in bill đầu tiên có mã khách: khóa giữ nguyên, đơn đang điền không mất
+    expect(autosaveKey({ customerCode: '', customerId: 101, userName: 'cs', accountType: 'vietan', newCustomer: true })).toBe(pending);
+    expect(autosaveKey({ customerCode: 'NGUYENVANA', customerId: 101, userName: 'cs', accountType: 'vietan', newCustomer: true })).toBe(pending);
+    // CS lưu hồ sơ ở CMS (hết khách mới) → khóa theo mã khách như khách thường
+    expect(autosaveKey({ customerCode: 'NGUYENVANA', customerId: 101, userName: 'cs', accountType: 'vietan' })).toBe('va.createOrder.autosave:id101:va:cs');
+    // Mã CMS trùng giữa 2 khách khác nhau (LEHAIDANG 289829 / 290315) → khóa khác nhau theo ID.
+    expect(autosaveKey({ customerCode: 'LEHAIDANG', customerId: 289829, userName: 'cs', accountType: 'vietan' }))
+      .not.toBe(autosaveKey({ customerCode: 'LEHAIDANG', customerId: 290315, userName: 'cs', accountType: 'vietan' }));
   });
 
   it('chưa có phiên (backend chưa bật đăng nhập) dùng khóa chung', () => {

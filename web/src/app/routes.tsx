@@ -45,6 +45,7 @@ const pages = {
   orders: lazy(() => import('@/features/orders/pages/OrdersPage')),
   managedOrders: lazy(() => import('@/features/orders/pages/ManagedOrdersPage')),
   deletedOrders: lazy(() => import('@/features/orders/pages/DeletedOrdersPage')),
+  pod: lazy(() => import('@/features/pod/pages/PodPage')),
   drafts: lazy(() => import('@/features/drafts/pages/DraftsPage')),
   pricing: lazy(() => import('@/features/pricing/pages/PricingPage')),
   ecommerce: lazy(() => import('@/features/ecommerce/pages/EcommercePage')),
@@ -122,6 +123,7 @@ const routes: RouteObject[] = [
       page(MANAGED_ORDERS_PATH.slice(1), 'Tất cả đơn hàng', pages.managedOrders, PERMISSIONS.managedOrders),
       // Đơn đã xóa (12/11/2026, MaVanDon.Status = 2): khách — đơn của mình; nhân viên Việt An — đơn mọi khách phụ trách (1 trang).
       page('orders/deleted', 'Đơn đã xóa', pages.deletedOrders),
+      page('pod', 'Cập nhật POD', pages.pod, PERMISSIONS.pod),
       page('drafts', 'Đơn nháp & chưa in', pages.drafts, PERMISSIONS.shipmentsView),
       page('pricing', 'Giá & gợi ý dịch vụ', pages.pricing),
       page('ecommerce', 'E-commerce', pages.ecommerce, PERMISSIONS.ecommerceView),

@@ -91,6 +91,8 @@ export function goodsName(v: Pick<CreateOrderValues, 'goods' | 'packages'>): str
 export function buildDraftPayload(v: CreateOrderValues, status: 'draft' | 'ready') {
   const isPack = v.shipment.type === 'PACK';
   const weight = isPack ? summarizePackages(v.packages, v.service).chargeableWeight || toNumber(v.shipment.grossWeight) : toNumber(v.shipment.grossWeight);
+  // profileTaxId chỉ để kiểm tra form (MST hồ sơ cũ), không gửi backend (16/12/2026).
+  const { profileTaxId: _profileTaxId, ...shipper } = v.shipper;
   return {
     stt: status,
     cnee: v.receiver.company || '(Chưa đặt tên)',
@@ -103,6 +105,7 @@ export function buildDraftPayload(v: CreateOrderValues, status: 'draft' | 'ready
     // Hình thức xuất khẩu "khác": gửi nội dung khách nhập thay cho "OTHER" (MaVanDon.Ly_Do_Xuat_Hang, in lên invoice).
     payload: {
       ...v,
+      shipper,
       invoice: {
         ...v.invoice,
         exportType: exportTypeToSave(v.invoice.exportType, v.invoice.exportOther),

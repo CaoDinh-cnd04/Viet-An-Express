@@ -69,15 +69,34 @@ public interface ICustomersApi
 
     /// <summary>
     /// Nhân viên Việt An tạo khách mới (khách lần đầu gửi): dòng dbo.TCustomer tạm, chưa có mã khách (CustomerCode trống),
-    /// Staff_ID = <paramref name="staffId"/>. Dòng khách mới chưa điền tên của chính nhân viên đó được dùng lại. Trả CustomerID.
+    /// Staff_ID = <paramref name="staffId"/>. Luôn tạo dòng mới (08/12/2026 bỏ dùng lại dòng trống). Trả CustomerID.
     /// </summary>
     Task<long> CreateNewCustomerAsync(int staffId, CancellationToken cancellationToken = default);
 
-    /// <summary>Ghi thông tin người gửi vào hồ sơ khách mới (ô trống giữ giá trị cũ); khách không còn là khách mới → bỏ qua, trả false.</summary>
-    Task<bool> FillNewCustomerAsync(long customerId, NewCustomerInfo info, int modifiedBy, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Bill của khách mới <paramref name="current"/> có người gửi là người khác (khác SĐT hồ sơ, không trùng cả tên lẫn địa chỉ) → CustomerID dòng khách mới riêng
+    /// (tạo mới, hoặc dòng đã có của cùng người phụ trách). Cùng người / hồ sơ chưa ghi / trùng SĐT khách khác → null.
+    /// 0 = phải tạo dòng mới nhưng nhân viên đang bị tạm dừng tạo khách mới.
+    /// </summary>
+    Task<long?> SplitNewCustomerAsync(CustomerSummary current, NewCustomerInfo sender, int staffId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// <paramref name="sender"/> là người khác với người gửi đang giữ khách mới <paramref name="holder"/> (khác SĐT, trừ khi trùng cả tên lẫn
+    /// địa chỉ — khách đổi số). Thiếu SĐT bên nào → false. 1 khách mới = 1 người gửi (09/12/2026).
+    /// </summary>
+    bool IsOtherSender(NewCustomerInfo holder, NewCustomerInfo sender);
+
+    /// <summary>Ghi thông tin người gửi vào hồ sơ khách mới (ô trống giữ giá trị cũ); khách không còn là khách mới → bỏ qua, trả null. Trả tên khách (CustomerName) đã ghi.</summary>
+    Task<string?> FillNewCustomerAsync(long customerId, NewCustomerInfo info, int modifiedBy, CancellationToken cancellationToken = default);
 
     /// <summary>Gán nhân viên phụ trách (TCustomer.Staff_ID) cho khách mới; false = không phải khách mới / nhân viên không thuộc sales, CS.</summary>
     Task<bool> AssignNewCustomerManagerAsync(long customerId, int managerId, int modifiedBy, CancellationToken cancellationToken = default);
+
+    /// <summary>Loại khách của hệ thống cũ (Shop, CN, FWD…) — danh mục nhóm "LoaiKhachHang".</summary>
+    Task<IReadOnlyList<CustomerTypeOption>> GetCustomerTypesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Gán loại khách cho khách mới, chỉ 1 lần; false = đã có loại / không còn là khách mới / loại không có trong danh mục.</summary>
+    Task<bool> SetNewCustomerTypeAsync(long customerId, int typeId, int modifiedBy, CancellationToken cancellationToken = default);
 
     /// <summary>Nhân viên còn hoạt động có vai trò Sale / CS (dbo.ACL_ROLES) — danh sách chọn người phụ trách khách mới.</summary>
     Task<IReadOnlyList<AccountManager>> GetSupportStaffAsync(CancellationToken cancellationToken = default);
@@ -97,18 +116,36 @@ public sealed record AccountManager(int Id, string UserName, string FullName, st
 /// <param name="Email">USERS.EMAIL1 — nhận mã OTP khi đăng nhập portal; null = chưa có email.</param>
 /// <param name="CanAssignManager">vai trò Administrator / CS — được gán nhân viên phụ trách cho khách mới.</param>
 /// <param name="IsAdministrator">vai trò Administrator — xem đơn không giới hạn thời gian (nhân viên khác 3 năm gần nhất).</param>
+/// <param name="NewCustomerPausedUntil">sale đang bị tạm dừng tạo khách mới, giờ Việt Nam này mở lại; null = tạo được.</param>
+/// <param name="IsSales">Có vai trò Sale / Sales — tự tạo khách mới thì tự là NV kinh doanh (không phải chờ gán).</param>
 public sealed record VietAnUserLogin(int Id, string UserName, string FullName, bool ViewAllCustomers, string Password, string? Email = null,
-    bool CanAssignManager = false, bool IsAdministrator = false);
+    bool CanAssignManager = false, bool IsAdministrator = false, DateTime? NewCustomerPausedUntil = null, bool IsSales = false);
+
+/// <summary>1 loại khách: <paramref name="Id"/> = giá trị lưu ở TCustomer.CustomerTypeID.</summary>
+public sealed record CustomerTypeOption(int Id, string Name);
 
 /// <summary>Khách đã có trùng số điện thoại với khách mới (<see cref="ICustomersApi.FindDuplicateCustomerAsync"/>) + tên đăng nhập CMS người phụ trách.</summary>
 public sealed record DuplicateCustomer(CustomerSummary Customer, string? ManagerName);
 
+/// <summary>Lỗi trùng khách đã có theo SĐT người gửi — dùng chung lúc lưu nháp / in (Shipments) và lúc tạo khách mới (Identity).</summary>
+public static class DuplicateCustomerErrors
+{
+    public static VietAnExpress.SharedKernel.Results.Error Exists(DuplicateCustomer dup) => Exists(dup.Customer.Code, dup.Customer.CompanyName, dup.ManagerName);
+
+    public static VietAnExpress.SharedKernel.Results.Error Exists(string? code, string name, string? manager) =>
+        VietAnExpress.SharedKernel.Results.Error.BusinessRule("CUSTOMER_EXISTS",
+            $"Số điện thoại người gửi đã có ở khách \"{name}\"{(string.IsNullOrWhiteSpace(code) ? "" : $" ({code})")}" +
+            $"{(string.IsNullOrWhiteSpace(manager) ? "" : $", phụ trách: {manager}")} — không tạo khách mới trùng. " +
+            "Khách của bạn thì chọn \"Tiếp tục khách này\"; khách do sale khác phụ trách thì nhờ sale đó hoặc CS tạo đơn");
+}
+
 /// <summary>
 /// Thông tin khách đủ dùng cho module khác. <see cref="IsNew"/> = khách mới nhân viên Việt An tạo trên portal, CS chưa hoàn thiện
-/// (TCustomer.CustomerCode trống, 26/11/2026) — người gửi sửa được, in bill thì ghi tên + SĐT người gửi vào hồ sơ.
+/// (TCustomer.Status trống) — người gửi sửa được, in bill thì ghi tên + SĐT người gửi vào hồ sơ.
 /// <see cref="ManagerPending"/> = khách mới chưa được quản trị / CS gán người phụ trách (Staff_ID còn là người tạo).
 /// <see cref="SalesPending"/> = chưa gán và người tạo không phải sale → phải gán NV kinh doanh trước khi cấp bill;
 /// <see cref="ManagerId"/> / <see cref="ManagerName"/> = người đã được gán phụ trách khách mới (chỉ <c>GetByIdAsync</c> tính 3 trường này).
+/// <see cref="NeedsInfo"/> = CMS đang gắn nhãn "Khách mới · Cần bổ sung" (in ô "Khách mới" trên bill A4 liên 2).
 /// <see cref="Id"/> = CustomerID, cũng là CustomerID trong dbo.MaVanDon.</summary>
 public sealed record CustomerSummary(
     long Id,
@@ -125,7 +162,9 @@ public sealed record CustomerSummary(
     bool ManagerPending = false,
     bool SalesPending = false,
     int? ManagerId = null,
-    string? ManagerName = null)
+    string? ManagerName = null,
+    bool NeedsInfo = false,
+    int? CustomerTypeId = null)
 {
     /// <summary>Tên công ty trên trang MyTracking: TCustomer.InvoiceCustomerName, trống thì dùng CustomerName.</summary>
     public string TrackingName => string.IsNullOrWhiteSpace(InvoiceName) ? CompanyName : InvoiceName.Trim();

@@ -2,12 +2,15 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using VietAnExpress.SharedKernel.Results;
 using VietAnExpress.SharedKernel.Web;
 using VietAnExpress.Shipments.Drafts;
 using VietAnExpress.Shipments.Import;
+using VietAnExpress.Shipments.OrderData;
 using VietAnExpress.Shipments.Orders;
 using VietAnExpress.Shipments.Printing;
+using VietAnExpress.Shipments.Shared;
 using VietAnExpress.Shipments.Tracking;
 
 namespace VietAnExpress.Shipments.Geo;
@@ -17,13 +20,25 @@ namespace VietAnExpress.Shipments.Geo;
 [Route("api/v{version:apiVersion}/geo")]
 [Tags("Địa lý")]
 [Authorize]
-internal sealed class GeoController(IGeoLookup geo, IRemoteAreaLookup remoteAreas) : ApiControllerBase
+internal sealed class GeoController(IGeoLookup geo, IRemoteAreaLookup remoteAreas, ShipmentsDbContext db, ILogger<GeoController> logger) : ApiControllerBase
 {
-    /// <summary>Danh sách quốc gia (tên tiếng Anh, mã ISO, mã điện thoại).</summary>
+    /// <summary>Danh sách quốc gia (tên theo dbo.Countries của hệ thống cũ, thiếu thì tên tiếng Anh; mã ISO, mã điện thoại).</summary>
     [HttpGet("countries")]
     [ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Client)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<CountryInfo>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Countries(CancellationToken ct) => OkData(await geo.GetCountriesAsync(ct));
+    public async Task<IActionResult> Countries(CancellationToken ct)
+    {
+        var countries = await geo.GetCountriesAsync(ct);
+        try
+        {
+            return OkData(LegacyCountryLookup.WithLegacyNames(countries, await LegacyCountryLookup.LoadAsync(db, ct)));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogWarning(e, "Không đọc được dbo.Countries — danh sách nước giữ tên quốc tế");
+            return OkData(countries);
+        }
+    }
 
     /// <summary>Mã bưu chính → thành phố, tỉnh / bang. 404 khi không tìm thấy hoặc nước chưa hỗ trợ.</summary>
     [HttpGet("postal/{countryCode}/{postalCode}")]

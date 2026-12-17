@@ -25,7 +25,8 @@ internal sealed record PrintOrdersQuery(IReadOnlyList<string> Bills, string Doc,
 }
 
 internal sealed class PrintOrdersHandler(
-    ShipmentsDbContext db, OrderAccess access, IOptions<CompanyInfo> company, TimeProvider clock, ICustomersApi customers, IShippingMarkLogos logos)
+    ShipmentsDbContext db, OrderAccess access, IOptions<CompanyInfo> company, TimeProvider clock, ICustomersApi customers, IShippingMarkLogos logos,
+    ICmsAssignedBills cmsBills)
     : IRequestHandler<PrintOrdersQuery, Result<string>>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -51,12 +52,22 @@ internal sealed class PrintOrdersHandler(
         // Mã dịch vụ dưới số bill: đúng câu SQL của proc in bill cũ (Dich_Vu LIKE nhóm|hub → TBaseCode.Option2).
         var serviceCodes = await LegacyServiceCodeReader.LoadAsync(db, orders, ct);
         // NV kinh doanh: nhân viên phụ trách khách tại lúc in, như proc in bill cũ.
-        var salesNames = await customers.GetSalesNamesAsync([.. orders.Select(o => o.CustomerId).OfType<long>().Distinct()], ct);
+        long[] customerIds = [.. orders.Select(o => o.CustomerId).OfType<long>().Distinct()];
+        var salesNames = await customers.GetSalesNamesAsync(customerIds, ct);
+        var newCustomers = (await customers.GetByIdsAsync(customerIds, ct))
+            .Where(c => c.NeedsInfo && !SalesBookingAccount.Is(c.CompanyName)).Select(c => c.Id).ToHashSet();
+        // Ô "Khách mới" theo nhãn của CMS: mất khi CS điền đủ hồ sơ, hoặc gán bill sang khách đã đủ hồ sơ (04/12/2026);
+        // người gửi là tài khoản book bill "===" của sale thì là khách cũ (10/12/2026).
+        bool OfNewCustomer(LegacyOrder o) => o.CustomerId is { } id && newCustomers.Contains(id) && !SalesBookingAccount.Is(o.SenderName);
+        var cmsCustomers = await cmsBills.CustomerIdsAsync([.. orders.Where(OfNewCustomer).Select(o => o.OrderNumber).OfType<long>()], ct);
+        HashSet<long> completed = cmsCustomers.Count == 0 ? []
+            : [.. (await customers.GetByIdsAsync([.. cmsCustomers.Values], ct)).Where(c => !c.NeedsInfo).Select(c => c.Id)];
+        bool Completed(LegacyOrder o) => o.OrderNumber is { } n && cmsCustomers.TryGetValue(n, out var id) && completed.Contains(id);
         CustomerSalesName? Sale(LegacyOrder o) => o.CustomerId is { } id ? salesNames.GetValueOrDefault(id) : null;
         // Logo riêng của khách chỉ cần cho chứng từ có shipping mark.
         var docs = PrintDocs.Parse(q.Doc);
         var markLogos = docs.Contains(PrintDocs.LabelA6)
-            ? await logos.GetDataUrisAsync([.. orders.Select(o => o.CustomerId).OfType<long>().Distinct()], ct)
+            ? await logos.GetDataUrisAsync(customerIds, ct)
             : new Dictionary<long, string>();
         // Giữ đúng thứ tự khách chọn.
         var models = bills
@@ -70,6 +81,7 @@ internal sealed class PrintOrdersHandler(
                     ServiceCode = serviceCodes.GetValueOrDefault(o.Id),
                     SalesName = Sale(o)?.FullName,
                     SalesShortName = Sale(o)?.LastName,
+                    NewCustomer = OfNewCustomer(o) && !Completed(o),
                     ShippingMarkLogo = o.CustomerId is { } customerId ? markLogos.GetValueOrDefault(customerId) : null
                 })
             .ToList();

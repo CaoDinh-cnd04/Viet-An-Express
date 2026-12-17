@@ -1,3 +1,4 @@
+import { useSession } from '@/features/auth';
 import { usePrintDocuments } from '@/features/orders';
 import { usePrintDraft, usePrintDrafts } from '../api';
 import { ISSUE_PRINT_DOCS, type IssueDoc } from '../lib/issue-docs';
@@ -10,6 +11,9 @@ export function useIssueAndPrint() {
   const issue = usePrintDraft();
   const issueMany = usePrintDrafts();
   const printDocuments = usePrintDocuments();
+  // Khách mới: bill có người gửi khác được backend tách thành khách mới riêng → in trong phạm vi nhân viên, không theo khách đang làm.
+  const session = useSession();
+  const managed = session.data?.status === 'authenticated' && session.data.user.newCustomer === true;
 
   /**
    * <paramref>getId</paramref>: id đơn có sẵn, hoặc hàm lưu đơn trước rồi trả id (Tạo đơn & in bill) — chạy sau khi đã mở tab in.
@@ -25,21 +29,22 @@ export function useIssueAndPrint() {
           .then(id => issue.mutateAsync(id))
           .then(res => {
             onDone?.();
-            return res.billCode ? [res.billCode] : [];
+            return res.billCodes;
           })
           .catch(() => {
             onFail?.();
             return [];
           }),
       docs,
-      { duty }
+      { duty, managed }
     );
 
   /** In & cấp bill nhiều nháp 1 lần: cấp lần lượt rồi mở 1 bản in gộp (docs: lib/issue-docs issueDocsMany). */
   const runMany = (ids: readonly string[], docs: readonly IssueDoc[], onDone?: () => void) =>
     void printDocuments(
       () => issueMany.mutateAsync(ids).then(r => { onDone?.(); return r.bills; }).catch(() => [] as string[]),
-      docs
+      docs,
+      { managed }
     );
 
   return {

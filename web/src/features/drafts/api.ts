@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getErrorMessage, http } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { useToast } from '@/shared/ui';
+import { useEnsureCustomer, useSession } from '@/features/auth';
 import { orderKeys } from '@/features/orders';
 import { TERMS, termsVersion } from '@/features/terms';
 import { markFreshDrafts } from './lib/fresh-drafts';
@@ -28,16 +29,26 @@ export type NewDraft = Omit<Draft, 'id' | 'date'>;
 export const draftKeys = { all: ['drafts'] as const };
 
 export function useDrafts() {
+  // Khách mới chưa lưu (08/12/2026) chưa có nháp — chưa có CustomerID, API từ chối.
+  const session = useSession();
+  const pending = session.data?.status === 'authenticated' && session.data.user.pendingNewCustomer === true;
   return useQuery({
     queryKey: draftKeys.all,
-    queryFn: () => http.get<{ data: Draft[] }>('/drafts').then(r => r.data)
+    queryFn: () => http.get<{ data: Draft[] }>('/drafts').then(r => r.data),
+    enabled: !pending,
+    placeholderData: pending ? [] : undefined
   });
 }
 
 export function useSaveDraft() {
   const qc = useQueryClient();
+  const ensureCustomer = useEnsureCustomer();
   return useMutation({
-    mutationFn: (draft: NewDraft) => http.post<{ data: Draft }>('/drafts', draft).then(r => r.data),
+    // Khách mới chưa lưu: lưu nháp đầu tiên thì tạo khách (cấp CustomerID) rồi mới lưu.
+    mutationFn: async (draft: NewDraft) => {
+      await ensureCustomer((draft.payload?.shipper as { tel?: string } | undefined)?.tel);
+      return http.post<{ data: Draft }>('/drafts', draft).then(r => r.data);
+    },
     onSuccess: res => {
       markFreshDrafts([res.id]);
       void qc.invalidateQueries({ queryKey: draftKeys.all });
@@ -81,11 +92,11 @@ export function usePrintDrafts() {
       const errors: string[] = [];
       for (const id of ids) {
         try {
-          const res = await http.post<{ message: string; billCode: string }>(`/drafts/${encodeURIComponent(id)}/print`, {
+          const res = await http.post<{ message: string; billCodes: string[] }>(`/drafts/${encodeURIComponent(id)}/print`, {
             acceptTerms: true,
             termsVersion: termsVersion(TERMS)
           });
-          if (res.billCode) bills.push(res.billCode);
+          bills.push(...res.billCodes);
         } catch (e) {
           errors.push(getErrorMessage(e));
         }
@@ -109,7 +120,7 @@ export function usePrintDraft() {
   const toast = useToast();
   return useMutation({
     mutationFn: (id: string) =>
-      http.post<{ message: string; billCode: string }>(`/drafts/${encodeURIComponent(id)}/print`, {
+      http.post<{ message: string; billCodes: string[] }>(`/drafts/${encodeURIComponent(id)}/print`, {
         acceptTerms: true,
         termsVersion: termsVersion(TERMS)
       }),

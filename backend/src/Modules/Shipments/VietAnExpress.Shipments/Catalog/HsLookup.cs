@@ -24,7 +24,21 @@ internal sealed class HsLookupHandler(
         var search = q.Search!.Trim();
 
         IReadOnlyList<HsLookupItemDto>? rows = null;
-        if (!f.VerifiedOnly && official.Supports(country, f))
+        // Quốc tế: chỉ có ở dbo.Catalog_HsCode (website / biểu thuế chính thức không có) — đọc bảng dù Source = website.
+        if (f.Countries.Contains(HsLookupRules.InternationalCountry))
+        {
+            try
+            {
+                rows = await HsLookupRules.Build(db.Set<HsCodeEntry>().AsNoTracking(), f).ToListAsync(ct);
+            }
+            catch (Microsoft.Data.SqlClient.SqlException e)
+            {
+                // Máy chủ chưa nạp bảng mã HS → không có kết quả thay vì lỗi 500.
+                logger.LogWarning(e, "Không đọc được dbo.Catalog_HsCode cho mã HS quốc tế");
+                return [];
+            }
+        }
+        else if (!f.VerifiedOnly && official.Supports(country, f))
         {
             try
             {

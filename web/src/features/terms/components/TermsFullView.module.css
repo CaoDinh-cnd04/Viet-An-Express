@@ -145,6 +145,27 @@
   text-align: justify;
 }
 
+/* Mục nhỏ "- …" tách từng dòng (16/12/2026); "- a) …" thay chấm tròn bằng nhãn a), b)… */
+.list {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-5);
+}
+
+.list li {
+  margin: 0 0 var(--space-1);
+}
+
+.list li.labeled {
+  list-style: none;
+  margin-left: calc(-1 * var(--space-4));
+}
+
+.label {
+  display: inline-block;
+  min-width: var(--space-4);
+  margin-right: var(--space-1);
+}
+
 .footer {
   margin: var(--space-4) 0 0;
   font-size: var(--text-sm);

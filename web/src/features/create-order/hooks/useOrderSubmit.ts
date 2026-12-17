@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { FieldErrors, UseFormReturn } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getErrorMessage } from '@/shared/api/http';
+import { ApiError, getErrorMessage } from '@/shared/api/http';
 import { useI18n } from '@/shared/i18n';
 import { useToast } from '@/shared/ui';
 import { useSession } from '@/features/auth';
@@ -42,12 +42,22 @@ export function useOrderSubmit({ form, draftId, finishAutosave }: Options) {
   const [termsFor, setTermsFor] = useState<CreateOrderValues | null>(null);
   const saving = saveDraft.isPending || updateDraft.isPending;
 
+  /** Lỗi lưu đơn: khách mới đang làm cho người gửi khác (1 khách mới = 1 người gửi, 09/12/2026) thì báo thêm dưới ô Điện thoại người gửi. */
+  const showSaveError = (e: unknown) => {
+    if (e instanceof ApiError && e.code === 'NEW_CUSTOMER_OTHER_SENDER') {
+      form.setError('shipper.tel', { type: 'server', message: e.message });
+      form.setFocus('shipper.tel');
+    }
+    toast.show(getErrorMessage(e, 'Không lưu được đơn, vui lòng thử lại'), 'error');
+  };
+
   const persist = (values: CreateOrderValues, status: 'draft' | 'ready') => {
     if (persisting.current) return;
     persisting.current = true;
     const payload = buildDraftPayload(values, status);
     // Lưu nháp (27/11/2026): nháp nằm ở "Đơn nháp & chưa in", form về trống (giữ người gửi) để tạo tiếp bill khác.
     const onSuccess = () => {
+      // Giữ người gửi cả với khách mới: 1 khách mới = 1 người gửi (09/12/2026), người gửi khác thì bấm Tạo khách mới.
       finishAutosave(status === 'ready' ? undefined : { startNew: { ...defaultValues(), shipper: values.shipper } });
       setConfirm(null);
       toast.show(status === 'ready' ? 'Đã tạo đơn. Bấm "In & cấp bill" để cấp mã bill và in vận đơn A4, invoice, nhãn A6.' : 'Đã lưu nháp — mở lại ở bảng Đơn nháp. Form đã làm mới để tạo đơn tiếp.', 'success');
@@ -57,7 +67,7 @@ export function useOrderSubmit({ form, draftId, finishAutosave }: Options) {
         window.scrollTo({ top: 0 });
       }
     };
-    const onError = (e: unknown) => toast.show(getErrorMessage(e, 'Không lưu được đơn, vui lòng thử lại'), 'error');
+    const onError = showSaveError;
     const onSettled = () => { persisting.current = false; };
     if (draftId) updateDraft.mutate({ id: draftId, draft: payload }, { onSuccess, onError, onSettled });
     else saveDraft.mutate(payload, { onSuccess, onError, onSettled });
@@ -80,7 +90,7 @@ export function useOrderSubmit({ form, draftId, finishAutosave }: Options) {
           finishAutosave(undefined);
           return res.id;
         } catch (e) {
-          toast.show(getErrorMessage(e, 'Không lưu được đơn, vui lòng thử lại'), 'error');
+          showSaveError(e);
           throw e;
         }
       },

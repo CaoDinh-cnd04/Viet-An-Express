@@ -34,8 +34,9 @@ internal sealed class GetProductLibraryHandler(ShipmentsDbContext db, OrderAcces
 {
     public async Task<IReadOnlyList<SavedProductDto>> Handle(GetProductLibraryQuery q, CancellationToken ct)
     {
-        var shared = user.VietAnUserId is not null && user.CustomerId is { } current
-            && (await customers.GetByIdAsync(current, ct))?.IsNew == true;
+        // Khách mới chưa lưu (08/12/2026): phiên nhân viên chưa có CustomerID — cũng là khách mới.
+        var shared = user.VietAnUserId is not null
+            && (user.CustomerId is not { } current || (await customers.GetByIdAsync(current, ct))?.IsNew == true);
         var orders = access.Apply(db.LegacyOrders.AsNoTracking(), await access.ScopeAsync(shared, ct));
         var lines = db.LegacyInvoiceLines.AsNoTracking().Where(l => l.OrderId != null && orders.Any(o => o.Id == l.OrderId));
         if (shared && q.Q?.Trim() is { Length: > 0 } text)

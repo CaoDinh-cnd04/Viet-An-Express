@@ -7,7 +7,8 @@ namespace VietAnExpress.Identity.Auth;
 
 /// <summary>
 /// Tài khoản đăng nhập của khách — cột Login_UserName / Login_Password trong <c>dbo.TCustomer</c> (dùng chung với hệ thống cũ).
-/// Hệ thống cũ so khớp mật khẩu dạng chữ thường, nên portal cũng lưu y như vậy để 2 bên cùng đăng nhập được.
+/// Mật khẩu đặt từ hệ thống mới (CMS mới / portal đổi mật khẩu) lưu dạng BCrypt (16/12/2026); mật khẩu cũ còn chữ thường vẫn đăng nhập được.
+/// Hệ thống cũ chỉ so chữ thường ⇒ khách đã có mật khẩu BCrypt không vào được hệ cũ.
 /// </summary>
 internal sealed class CustomerLogin
 {
@@ -40,7 +41,13 @@ internal sealed class CustomerLogin
 
     public bool HasPassword => !string.IsNullOrEmpty(Password);
 
-    public void ChangePassword(string newPassword) => Password = newPassword;
+    public bool PasswordMatches(string password) =>
+        IsHashed(Password) ? BCrypt.Net.BCrypt.Verify(password, Password) : JwtTokenService.FixedTimeEquals(Password ?? "", password);
+
+    public void ChangePassword(string newPassword) => Password = BCrypt.Net.BCrypt.HashPassword(newPassword);
+
+    private static bool IsHashed(string? stored) =>
+        stored is { Length: 60 } && (stored.StartsWith("$2a$") || stored.StartsWith("$2b$") || stored.StartsWith("$2y$"));
 }
 
 internal sealed class CustomerLoginConfiguration : IEntityTypeConfiguration<CustomerLogin>

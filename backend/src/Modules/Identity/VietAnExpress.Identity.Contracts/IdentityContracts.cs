@@ -30,3 +30,23 @@ public interface IShippingMarkLogos
     /// <summary>CustomerID → ảnh dạng data URL. Khách không có logo hoặc không tải được ảnh thì không có trong kết quả.</summary>
     Task<IReadOnlyDictionary<long, string>> GetDataUrisAsync(IReadOnlyCollection<long> customerIds, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Yêu cầu hủy đơn đã cấp bill (TContact "Portal - Hỗ trợ", chủ đề "Yêu cầu xóa đơn") — Open API tạo / đọc lại.</summary>
+/// <param name="Done">CS đã xử lý xong (TContact.Status 3).</param>
+/// <param name="LastCsReply">Phản hồi cuối của CS trong luồng trao đổi (lý do từ chối).</param>
+public sealed record OrderCancelRequestInfo(int Id, string RequestNo, bool Done, DateTime CreatedAt, string? LastCsReply);
+
+public interface IOrderCancelRequests
+{
+    /// <summary>Tạo yêu cầu cho khách đang đăng nhập (người dùng hiện tại) với vận đơn <paramref name="bill"/>; null khi không tạo được (bill không thuộc khách…).</summary>
+    Task<OrderCancelRequestInfo?> CreateAsync(string bill, string reason, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<int, OrderCancelRequestInfo>> GetAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Trang dev Open API: khách (người dùng hiện tại) gửi yêu cầu mở môi trường thật — vào Hỗ trợ &amp; góp ý (TContact) như yêu cầu thường.</summary>
+public interface IOpenApiSupportRequests
+{
+    /// <summary>Trả mã yêu cầu (vd TRB-191); null khi không tạo được.</summary>
+    Task<string?> RequestLiveAsync(string account, string? note, CancellationToken cancellationToken = default);
+}

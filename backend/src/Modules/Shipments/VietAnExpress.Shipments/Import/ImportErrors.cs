@@ -18,6 +18,7 @@ internal static class ImportErrors
     public static readonly Error HubRequired = Error.Validation("IMPORT_HUB_REQUIRED", "Đã chọn dịch vụ thì cần chọn Hub.");
     public static readonly Error Empty = Error.Validation("IMPORT_EMPTY", "File không có dòng dữ liệu nào (dữ liệu bắt đầu từ dòng 3 của sheet DATA).");
     public static readonly Error NothingValid = Error.BusinessRule("IMPORT_NOTHING_VALID", "Không có dòng hợp lệ nào để tạo đơn — sửa lỗi trong file rồi tải lên lại.");
+    public static readonly Error NewCustomerDraftOnly = Error.BusinessRule("IMPORT_NEW_CUSTOMER", "Đang làm khách mới — bấm \"Lưu nháp\" rồi in ở Đơn nháp & chưa in để lưu đúng thông tin từng khách.");
     public static Error Unreadable(string message) => Error.Validation("IMPORT_UNREADABLE", message);
     public static Error MissingColumns(IEnumerable<string> columns) =>
         Error.Validation("IMPORT_MISSING_COLUMNS", $"File thiếu cột: {string.Join(", ", columns)}. Vui lòng dùng đúng file mẫu.");

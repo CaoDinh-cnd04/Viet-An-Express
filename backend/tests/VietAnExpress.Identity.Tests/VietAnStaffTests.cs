@@ -1,4 +1,4 @@
-using Microsoft.IdentityModel.JsonWebTokens;
+﻿using Microsoft.IdentityModel.JsonWebTokens;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -54,7 +54,7 @@ public class VietAnStaffTests
     private static VerifyVietAnOtpHandler Verify(IdentityFixture f) => new(f.Customers.Object, f.Sessions, f.LoginGuard, f.VietAnOtps, DayPass(f), NullLogger<VerifyVietAnOtpHandler>.Instance);
 
     /// <summary>Mã OTP trong email vừa gửi (dòng "...là: 123456").</summary>
-    private static string SentCode(IdentityFixture f) => Regex.Match(f.Email.Sent[^1].Body, @"bạn: (\d{6})").Groups[1].Value;
+    private static string SentCode(IdentityFixture f) => Regex.Match(f.Email.Sent[^1].Body, @"bạn:\s+(\d{6})").Groups[1].Value;
 
     /// <summary>Đăng nhập đủ 2 bước: mật khẩu → mã OTP trong email.</summary>
     private static async Task<Result<AuthSession>> SignIn(IdentityFixture f, bool remember = false)
@@ -84,6 +84,81 @@ public class VietAnStaffTests
         Assert.Equal("7", jwt.GetClaim(VaClaimTypes.VietAnUserId).Value);
         // Chưa chọn khách → không có claim mã khách, không chạm dữ liệu khách nào.
         Assert.False(jwt.TryGetClaim(VaClaimTypes.CustomerId, out _));
+    }
+
+    private static CreateNewCustomerHandler CreateNew(IdentityFixture f, AuthSession session)
+    {
+        ActAs(f, session); // đặt VietAnUserId của request theo token phiên
+        return new CreateNewCustomerHandler(f.Customers.Object, f.Sessions, f.Tokens, f.CurrentUser.Object);
+    }
+
+    [Fact]
+    public async Task Tao_khach_moi_chua_luu_khong_tao_dong_TCustomer_den_khi_luu_lan_dau()
+    {
+        // 08/12/2026: bấm "Tạo khách mới" chỉ cấp phiên "khách mới chưa lưu"; CustomerID cấp lúc lưu nháp / in đầu tiên (đúng thứ tự tạo khách).
+        await using var f = Fixture();
+        var login = (await SignIn(f, remember: true)).Value;
+        var pending = await CreateNew(f, login).Handle(new CreateNewCustomerCommand(login.RefreshToken, Deferred: true), Ct);
+        Assert.True(pending.IsSuccess);
+        var user = pending.Value.User;
+        Assert.Equal((0L, true, true, true), (user.CustomerId, user.PendingNewCustomer, user.NewCustomer, user.SalesPending));
+        Assert.Contains("shipments.create", user.Permissions);
+        Assert.Contains("shipments.issue-bill", user.Permissions);
+        Assert.All(IdentityPermissions.AdminOnly, p => Assert.DoesNotContain(p, user.Permissions)); // không vào nhóm Tài khoản
+        // Không có claim mã khách → mọi API dữ liệu khách từ chối, không ghi nhầm khách 0.
+        Assert.False(new JsonWebToken(pending.Value.AccessToken).TryGetClaim(VaClaimTypes.CustomerId, out _));
+        f.Customers.Verify(c => c.CreateNewCustomerAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.True(pending.Value.IsPersistent);
+
+        // Làm mới phiên (5 phút / lần) giữ trạng thái chưa lưu.
+        var renewed = await f.Refresh.Handle(new RefreshSessionCommand(pending.Value.RefreshToken), Ct);
+        Assert.True(renewed.Value.User.PendingNewCustomer);
+        Assert.Contains("shipments.create", renewed.Value.User.Permissions);
+
+        // Lưu lần đầu: web gọi không deferred → tạo dòng, phiên làm thay khách đó; làm mới không còn "chưa lưu".
+        f.Customers.Setup(c => c.CreateNewCustomerAsync(AgentId, It.IsAny<CancellationToken>())).ReturnsAsync(IdentityFixture.CustomerId);
+        var created = await CreateNew(f, renewed.Value).Handle(new CreateNewCustomerCommand(renewed.Value.RefreshToken), Ct);
+        Assert.Equal((IdentityFixture.CustomerId, false), (created.Value.User.CustomerId, created.Value.User.PendingNewCustomer));
+        f.Customers.Verify(c => c.CreateNewCustomerAsync(AgentId, It.IsAny<CancellationToken>()), Times.Once);
+        var after = await f.Refresh.Handle(new RefreshSessionCommand(created.Value.RefreshToken), Ct);
+        Assert.Equal((IdentityFixture.CustomerId, false), (after.Value.User.CustomerId, after.Value.User.PendingNewCustomer));
+    }
+
+    [Fact]
+    public async Task Luu_lan_dau_ma_SDT_trung_khach_da_co_thi_khong_tao_dong()
+    {
+        await using var f = Fixture();
+        var login = (await SignIn(f)).Value;
+        var pending = (await CreateNew(f, login).Handle(new CreateNewCustomerCommand(login.RefreshToken, Deferred: true), Ct)).Value;
+        f.Customers.Setup(c => c.FindDuplicateCustomerAsync(0, "0977714964", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DuplicateCustomer(new CustomerSummary(OtherCustomerId, "SCS", "SCS CO., LTD", null, null, null, null, null), "sale.a"));
+        var result = await CreateNew(f, pending).Handle(new CreateNewCustomerCommand(pending.RefreshToken, Phone: "0977714964"), Ct);
+        Assert.Equal("CUSTOMER_EXISTS", result.Error.Code);
+        f.Customers.Verify(c => c.CreateNewCustomerAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Sale_tao_khach_moi_chua_luu_thi_tu_la_NV_kinh_doanh()
+    {
+        await using var f = Fixture();
+        var sale = new VietAnUserLogin(AgentId, "vo.hanh", "Võ Hạnh", false, AgentPassword, "vo.hanh@vietanexpress.com.vn", IsSales: true);
+        f.Customers.Setup(c => c.FindVietAnUsersAsync("vo.hanh", It.IsAny<CancellationToken>())).ReturnsAsync([sale]);
+        f.Customers.Setup(c => c.GetVietAnUserAsync(AgentId, It.IsAny<CancellationToken>())).ReturnsAsync(sale);
+        var login = (await SignIn(f)).Value;
+        var user = (await CreateNew(f, login).Handle(new CreateNewCustomerCommand(login.RefreshToken, Deferred: true), Ct)).Value.User;
+        Assert.Equal((false, false, AgentId, "Võ Hạnh"), (user.SalesPending, user.ManagerPending, user.ManagerId, user.ManagerName));
+    }
+
+    [Fact]
+    public async Task Phien_lam_thay_khach_thuong_khong_bao_gio_la_khach_moi_chua_luu()
+    {
+        await using var f = Fixture();
+        var login = (await SignIn(f)).Value;
+        var acted = (await ActAs(f, login).Handle(new ActAsCustomerCommand(IdentityFixture.CustomerId, login.RefreshToken), Ct)).Value;
+        Assert.False(acted.User.PendingNewCustomer);
+        Assert.False((await f.Refresh.Handle(new RefreshSessionCommand(acted.RefreshToken), Ct)).Value.User.PendingNewCustomer);
+        // Phiên nhân viên chưa chọn khách cũng vậy.
+        Assert.False((await f.Refresh.Handle(new RefreshSessionCommand(login.RefreshToken), Ct)).Value.User.PendingNewCustomer);
     }
 
     [Fact]
@@ -296,6 +371,16 @@ public class VietAnStaffTests
         Assert.True(VietAnOtp.PasswordMatches("123456", "123456"));
         Assert.False(VietAnOtp.PasswordMatches("123456", "12345"));
         Assert.False(VietAnOtp.PasswordMatches("", ""));
+    }
+
+    [Fact]
+    public void Mat_khau_md5_do_NET_Framework_sinh_ra_van_khop()
+    {
+        // Encoding.UTF8.GetString(MD5("pw12")) trên .NET Framework 4.x (phần mềm cũ ghi USERS): ít hơn .NET mới 1 ký tự "�" ở giữa.
+        const string framework = "uSjO��-��d�\u000E�W�";
+        Assert.NotEqual(framework, VietAnOtp.LegacyMd5("pw12"));
+        Assert.True(VietAnOtp.PasswordMatches(framework, "pw12"));
+        Assert.False(VietAnOtp.PasswordMatches(framework, "pw13"));
     }
 
     [Fact]

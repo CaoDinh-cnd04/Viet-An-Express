@@ -18,25 +18,79 @@ public class DraftConcurrencySqlServerTests(DraftSqlServerFixture fixture) : ICl
     public static bool SqlServerAvailable => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VIETAN_TEST_SQLSERVER"));
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static OrderAccess Access()
+    private static OrderAccess Access(ICustomersApi? customers = null, int? agentId = null)
     {
         var user = new Mock<ICurrentUser>();
         user.SetupGet(u => u.CustomerId).Returns(DraftSqlServerFixture.CustomerId);
-        return new OrderAccess(user.Object, Mock.Of<ICustomersApi>());
+        user.SetupGet(u => u.VietAnUserId).Returns(agentId);
+        return new OrderAccess(user.Object, customers ?? Mock.Of<ICustomersApi>());
     }
 
-    private static PrintDraftHandler Print(ShipmentsDbContext db)
+    private static PrintDraftHandler Print(ShipmentsDbContext db, ICustomersApi? customers = null, int? agentId = null)
     {
         var geo = new Mock<IGeoLookup>();
         geo.Setup(g => g.GetCountriesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         var remote = new Mock<IRemoteAreaLookup>();
         remote.Setup(r => r.FindAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
-        return new PrintDraftHandler(db, Access(), Numbers(db), remote.Object, geo.Object, TimeProvider.System, Mock.Of<ICustomersApi>());
+        return new PrintDraftHandler(db, Access(customers, agentId), Numbers(db), remote.Object, geo.Object, TimeProvider.System, customers ?? Mock.Of<ICustomersApi>());
     }
 
     private static LegacyOrderNumberAllocator Numbers(ShipmentsDbContext db) =>
         new(db, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<LegacyOrderNumberAllocator>.Instance);
+
+    [Fact(Skip = "Set VIETAN_TEST_SQLSERVER to run disposable SQL Server integration tests", SkipUnless = nameof(SqlServerAvailable))]
+    public async Task Khach_moi_in_bill_nguoi_gui_khac_thi_don_va_ho_so_sang_khach_moi_rieng()
+    {
+        const long other = 4300;
+        var current = new CustomerSummary(DraftSqlServerFixture.CustomerId, "42", "Người khác", null, null, "0911111111", null, null, IsNew: true, ManagerId: 7);
+        var customers = new Mock<ICustomersApi>();
+        customers.Setup(c => c.GetByIdAsync(current.Id, It.IsAny<CancellationToken>())).ReturnsAsync(current);
+        customers.Setup(c => c.SplitNewCustomerAsync(current, It.Is<NewCustomerInfo>(i => i.CompanyName == "Shop A" && i.Phone == "0900000000" && i.Address == "1 Sender St"), 7, It.IsAny<CancellationToken>())).ReturnsAsync(other);
+        var id = await fixture.AddReadyDraftAsync();
+        await using (var db = fixture.CreateDb())
+            Assert.True((await Print(db, customers.Object, 7).Handle(new PrintDraftCommand(id), Ct)).IsSuccess);
+
+        await using var check = fixture.CreateDb();
+        Assert.Equal(other, (await check.LegacyOrders.AsNoTracking().SingleAsync(o => o.Id == id, Ct)).CustomerId);
+        customers.Verify(c => c.FillNewCustomerAsync(other, It.Is<NewCustomerInfo>(i => i.CompanyName == "Shop A"), 7, It.IsAny<CancellationToken>()), Times.Once);
+        customers.Verify(c => c.FillNewCustomerAsync(current.Id, It.IsAny<NewCustomerInfo>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        customers.Verify(c => c.AssignNewCustomerManagerAsync(other, 7, 7, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact(Skip = "Set VIETAN_TEST_SQLSERVER to run disposable SQL Server integration tests", SkipUnless = nameof(SqlServerAvailable))]
+    public async Task Nhap_luu_luc_khach_moi_ma_CS_da_hoan_thien_thanh_khach_khac_thi_van_tach_khach_moi()
+    {
+        const long other = 4301;
+        var finished = new CustomerSummary(DraftSqlServerFixture.CustomerId, "NGUYENTHIB", "Nguyễn Thị B 091****111", null, null, "0911111111", null, null);
+        var customers = new Mock<ICustomersApi>();
+        customers.Setup(c => c.GetByIdAsync(finished.Id, It.IsAny<CancellationToken>())).ReturnsAsync(finished);
+        customers.Setup(c => c.GetAccountManagerAsync(finished.Id, It.IsAny<CancellationToken>())).ReturnsAsync(new AccountManager(9, "sale", "Sale", null, null, null, true));
+        customers.Setup(c => c.SplitNewCustomerAsync(It.Is<CustomerSummary>(s => s.IsNew && s.ManagerId == 9), It.IsAny<NewCustomerInfo>(), 7, It.IsAny<CancellationToken>())).ReturnsAsync(other);
+        customers.Setup(c => c.FillNewCustomerAsync(other, It.IsAny<NewCustomerInfo>(), 7, It.IsAny<CancellationToken>())).ReturnsAsync("Shop A 090****000");
+        var id = await fixture.AddReadyDraftAsync();
+        await using (var db = fixture.CreateDb())
+        {
+            await db.Database.ExecuteSqlAsync($"UPDATE dbo.MaVanDon SET CustomerName = SenderName, CreateUser = 7 WHERE ID = {id}", Ct);
+            Assert.True((await Print(db, customers.Object, 7).Handle(new PrintDraftCommand(id), Ct)).IsSuccess);
+        }
+
+        await using var check = fixture.CreateDb();
+        var order = await check.LegacyOrders.AsNoTracking().SingleAsync(o => o.Id == id, Ct);
+        Assert.Equal(other, order.CustomerId);
+        Assert.Equal("Shop A 090****000", order.CustomerName); // khớp tên hồ sơ — PM gán bill theo tên
+        customers.Verify(c => c.AssignNewCustomerManagerAsync(other, 9, 7, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false, "Shop A", "Shop A", 7, true)]
+    [InlineData(true, "Shop A", "Shop A", 7, false)] // vẫn là khách mới
+    [InlineData(false, "Nguyễn Thị B", "Nguyễn Thị B", 7, false)] // CS chỉ thêm đuôi SĐT vào tên
+    [InlineData(false, "Công ty X", "Shop A", 7, false)] // đơn của khách đã có, gửi hộ người khác
+    [InlineData(false, "Shop A", "Shop A", 0, false)] // khách tự tạo
+    public void Nhan_ra_nhap_luu_luc_khach_con_la_khach_moi(bool isNew, string orderName, string sender, int createdBy, bool expected) =>
+        Assert.Equal(expected, OrderAccess.DraftedAsNewCustomer(
+            new CustomerSummary(1, "B", "Nguyễn Thị B 091****111", null, null, null, null, null, IsNew: isNew), orderName, sender, createdBy));
 
     [Fact(Skip = "Set VIETAN_TEST_SQLSERVER to run disposable SQL Server integration tests", SkipUnless = nameof(SqlServerAvailable))]
     public async Task He_thong_cu_chen_trung_so_vua_in_thi_portal_cap_lai_so_khac()
@@ -71,6 +125,38 @@ public class DraftConcurrencySqlServerTests(DraftSqlServerFixture fixture) : ICl
         Assert.Equal(number, old.OrderNumber); // đơn của hệ thống cũ giữ nguyên
         Assert.NotEqual(number, portal.OrderNumber);
         Assert.False(await check.LegacyOrders.AnyAsync(o => o.OrderNumber == portal.OrderNumber && o.Id != id, Ct));
+    }
+
+    [Fact(Skip = "Set VIETAN_TEST_SQLSERVER to run disposable SQL Server integration tests", SkipUnless = nameof(SqlServerAvailable))]
+    public async Task Tuyen_moi_kien_1_bill_in_don_2_kien_ra_2_van_don()
+    {
+        var id = await fixture.AddReadyDraftAsync();
+        await using (var db = fixture.CreateDb())
+        {
+            await db.Drafts().Where(o => o.Id == id).ExecuteUpdateAsync(s => s.SetProperty(o => o.ServiceName, "Chuyên tuyến|UK").SetProperty(o => o.Pieces, 2), Ct);
+            await db.LegacyPackageLines.Where(p => p.OrderId == (int)id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Quantity, 2), Ct);
+            await db.LegacyInvoiceLines.Where(i => i.OrderId == (int)id).ExecuteUpdateAsync(s => s.SetProperty(i => i.Package, 1), Ct);
+            db.LegacyInvoiceLines.Add(new LegacyInvoiceLine { OrderId = (int)id, DescriptionEn = "Shoes", DescriptionVi = "Giày", Quantity = 1, Unit = "PCS", UnitPrice = 20, Amount = 20, Package = 2 });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        IReadOnlyList<string> codes;
+        await using (var db = fixture.CreateDb())
+        {
+            var result = await Print(db).Handle(new PrintDraftCommand(id), Ct);
+            Assert.True(result.IsSuccess);
+            codes = result.Value.BillCodes;
+        }
+
+        Assert.Equal(2, codes.Distinct().Count());
+        await using var check = fixture.CreateDb();
+        var numbers = codes.Select(long.Parse).ToList();
+        var orders = await check.LegacyOrders.AsNoTracking().Where(o => numbers.Contains(o.OrderNumber!.Value)).OrderBy(o => o.OrderNumber).ToListAsync(Ct);
+        Assert.Equal([10m, 20m], orders.Select(o => o.GoodsValue ?? 0));
+        Assert.All(orders, o => Assert.Equal((1, 1.5m, "Receiver"), (o.Pieces, o.WeightKg, o.ConsigneeName)));
+        var (packages, items) = await DraftStore.LinesAsync(check, [.. orders.Select(o => o.Id)], Ct);
+        Assert.All(orders, o => Assert.Equal(1, Assert.Single(packages[(int)o.Id]).Quantity));
+        Assert.Equal(["Clothes", "Shoes"], orders.Select(o => Assert.Single(items[(int)o.Id]).DescriptionEn));
     }
 
     private static async Task<long> CounterAsync(ShipmentsDbContext db) =>
@@ -145,7 +231,8 @@ public class DraftConcurrencySqlServerTests(DraftSqlServerFixture fixture) : ICl
 
         var ok = Assert.Single(results, r => r.IsSuccess);
         var failed = Assert.Single(results, r => r.IsFailure);
-        Assert.Equal("DRAFT_CHANGED", failed.Error.Code);
+        // Người sau chờ khóa rồi thấy đơn đã in (DRAFT_CHANGED), hoặc tới sau khi người trước in xong — đơn không còn ở nháp (DRAFT_NOT_FOUND).
+        Assert.Contains(failed.Error.Code, new[] { "DRAFT_CHANGED", "DRAFT_NOT_FOUND" });
 
         await using var check = fixture.CreateDb();
         var order = await check.LegacyOrders.IgnoreQueryFilters().AsNoTracking().SingleAsync(o => o.Id == id, Ct);
@@ -277,6 +364,7 @@ public sealed class DraftSqlServerFixture : IAsyncLifetime
         await schema.Database.ExecuteSqlRawAsync("CREATE TRIGGER [dbo].[TR_Test_ChiTietHang] ON [dbo].[MaVanDon_ChiTietHang] AFTER INSERT, UPDATE, DELETE AS SET NOCOUNT ON;");
         // Bảng lô hàng của phần mềm cũ (dùng chung dãy số bill, OrderNumber kiểu chữ) — chỉ các cột portal đọc.
         await schema.Database.ExecuteSqlRawAsync("CREATE TABLE [dbo].[Orders] ([OrderID] int IDENTITY PRIMARY KEY, [OrderNumber] nvarchar(50) NULL, [CustomerID] int NULL);");
+        await schema.Database.ExecuteSqlRawAsync("CREATE TABLE [dbo].[Countries] ([CountryID] int NOT NULL PRIMARY KEY, [CountryCode] nvarchar(50) NULL, [CountryName] nvarchar(250) NULL); INSERT [dbo].[Countries] VALUES (1, N'SG', N'Singapore');");
         // Bộ đếm số bill của hệ thống cũ (thủ tục p_MVD_Print_Bill tăng dòng này).
         await schema.Database.ExecuteSqlRawAsync("CREATE TABLE [dbo].[TConfig] ([ConfigName] nvarchar(100) NOT NULL PRIMARY KEY, [ConfigValue_Int] int NULL); INSERT [dbo].[TConfig] VALUES (N'MaxOrderNumber', 6180000);");
     }

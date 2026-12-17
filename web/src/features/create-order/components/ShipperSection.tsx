@@ -9,13 +9,14 @@ import { useDebouncedCallback } from '@/shared/lib/useDebouncedCallback';
 import { cx } from '@/shared/lib/cx';
 import { Button, Card, FormGrid, Icon, SelectField, TextField } from '@/shared/ui';
 import { useRecentSenders } from '../api';
-import { BRANCH_ENABLED, RULES } from '@/features/order-form';
+import { BRANCH_ENABLED, RULES, sanitizeShipperTaxId } from '@/features/order-form';
 import { useCombobox } from '../hooks/useCombobox';
 import { useFieldBinder } from '../hooks/useFieldBinder';
 import { duplicatePhoneQuery, existingCustomerMatches, existingCustomerQuery, existingCustomerSubtitle } from '../lib/existing-customers';
 import { ExistingCustomerDialog } from './ExistingCustomerDialog';
 import { recentSenderQuery,recentSenderSubtitle, senderFields, type RecentSender } from '../lib/recent-senders';
-import { shipperFromProfile } from '../lib/shipper-profile';
+import { leftoverFields, shipperFromProfile } from '../lib/shipper-profile';
+import { PRIVACY_PATH } from '@/features/terms';
 import { ResetButton } from './ResetButton';
 import { SectionTitle } from './SectionTitle';
 import { SuggestionList } from './SuggestionList';
@@ -91,8 +92,13 @@ export function ShipperSection() {
   useEffect(() => {
     if (matchExisting) schedulePhone(duplicatePhoneQuery(tel));
   }, [matchExisting, tel, schedulePhone]);
+  // MST / CCCD hồ sơ khách cũ tạm để nguyên, không báo sai định dạng (16/12/2026, schema `profileTaxId`).
+  const profileTaxId = profile?.taxCode ?? '';
+  useEffect(() => setValue('shipper.profileTaxId', profileTaxId), [profileTaxId, setValue]);
   useEffect(() => {
     if (!profile) return;
+    // Khách mới: đang nhập người gửi dở thì không điền thêm từ hồ sơ (có thể là người khác).
+    if (profile.newCustomer && (getValues('shipper.company') || getValues('shipper.tel'))) return;
     const fill = shipperFromProfile(getValues('shipper'), profile);
     for (const [key, value] of Object.entries(fill) as Array<[keyof typeof fill, string]>) setValue(`shipper.${key}`, value);
   }, [profile, getValues, setValue]);
@@ -132,7 +138,7 @@ export function ShipperSection() {
       {/* Khách mới: 1 dòng ghi chú ngắn + nút gán nhân viên phụ trách (chỉ quản trị / CS thấy) cùng hàng (26/11/2026 — trước câu dài 2 dòng, nút nằm cạnh Quốc gia gửi) */}
       {newCustomer && (
         <div className={styles.newCustomerHint}>
-          <AssignManagerButton />
+          <AssignManagerButton senderPhone={shipper?.tel} />
         </div>
       )}
       <FormGrid>
@@ -173,13 +179,18 @@ export function ShipperSection() {
         </div>
         <TextField
           label="Shipper gốc (nếu gửi hộ)"
-          placeholder="Nhập shipper gốc"
+          placeholder="Shipper gốc"
           maxLength={RULES.originalShipperMax}
           {...bind('shipper.originalShipper')}
         />
-        <TextField label="Người liên hệ" required placeholder="Nhập họ và tên" {...bind('shipper.contact')} />
+        <TextField label="Người liên hệ" required placeholder="Người liên hệ" {...bind('shipper.contact')} />
         <div>
-          <TextField label="Điện thoại" required type="tel" {...bind('shipper.tel', { onChange: e => keepPhone('shipper.tel', e.target.value) })} />
+          <TextField label="Điện thoại" required type="tel" {...bind('shipper.tel', {
+              onChange: e => keepPhone('shipper.tel', e.target.value),
+              onBlur: () => {
+                if (newCustomer && profile) for (const k of leftoverFields(getValues('shipper'), profile)) setValue(`shipper.${k}`, '', { shouldDirty: true });
+              }
+            })} />
           {duplicate && (
             <p className={styles.sameNameError} role="alert">
               {t('Số điện thoại này đã có ở khách {name} — không tạo khách mới trùng.', { name: duplicate.code ? `${duplicate.companyName} (${duplicate.code})` : duplicate.companyName })}{' '}
@@ -192,15 +203,29 @@ export function ShipperSection() {
         <TextField
           label="Địa chỉ lấy hàng"
           required
-          placeholder="Số nhà, tên đường, phường / xã…"
+          placeholder="Địa chỉ lấy hàng"
           wide
           maxLength={RULES.shipperAddressMax}
           // Bộ đếm chỉ hiện khi gần hết (26/11/2026)
           aside={address.length < RULES.shipperAddressMax - 10 ? undefined : `${address.length}/${RULES.shipperAddressMax}`}
           {...bind('shipper.address')}
         />
-        <TextField label="MST / CCCD" placeholder="Nhập mã số" {...bind('shipper.taxId')} />
-        <TextField label="Email" type="email" placeholder="email@example.com" {...bind('shipper.email')} />
+        <TextField label="MST / CCCD" placeholder="MST, CCCD hoặc NN-số hộ chiếu"
+          {...bind('shipper.taxId', {
+            onChange: e => {
+              const clean = sanitizeShipperTaxId(e.target.value);
+              if (clean !== e.target.value) setValue('shipper.taxId', clean, { shouldDirty: true });
+            }
+          })} />
+        <TextField label="Email" type="email" placeholder="Email" {...bind('shipper.email')} />
+        {/* Điền MST / CCCD hoặc email mới hiện lý do thu + link Chính sách bảo mật (16/12/2026) */}
+        {(shipper?.taxId?.trim() || shipper?.email?.trim()) && (
+          <p className={styles.privacyNotice}>
+            {shipper?.taxId?.trim() && <>{t('MST / CCCD dùng để khai báo hải quan xuất khẩu theo quy định.')}{' '}</>}
+            {shipper?.email?.trim() && <>{t('Email dùng để gửi thông báo về đơn hàng.')}{' '}</>}
+            {t('Xem')}{' '}<a href={PRIVACY_PATH} target="_blank" rel="noreferrer">{t('Chính sách bảo mật')}</a>
+          </p>
+        )}
         {/* Quốc gia gửi luôn là Vietnam (mặc định) → ẩn ô (26/11/2026); nháp cũ ghi nước khác / trống thì hiện để sửa */}
         {shipper?.country !== 'Vietnam' && <TextField label="Quốc gia gửi" required {...bind('shipper.country')} />}
       </FormGrid>
