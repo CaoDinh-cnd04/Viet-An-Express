@@ -785,7 +785,7 @@ Kết quả theo trạng thái đơn:
 | Trạng thái đơn | Kết quả | `data.result` |
 |---|---|---|
 | `DRAFT` | Hủy ngay. Đơn **vẫn tra được** bằng `GET /shipments?id=` / `?reference=` với `status` = `CANCELLED` (không trả 404) | `CANCELLED` |
-| `ISSUED`, Việt An **chưa nhận hàng** | Tạo **yêu cầu hủy** gửi CS. CS xác nhận thì đơn chuyển `CANCELLED` (xem bằng [6.7](#67-xem-vận-đơn)); CS từ chối (ví dụ hàng đã lên xe) thì đơn giữ `ISSUED`, `cancelRequest.status` = `REJECTED` kèm lý do. Theo dõi kết quả bằng [6.7](#67-xem-vận-đơn), không dày hơn 15 phút / lần | `CANCEL_REQUESTED` |
+| `ISSUED`, Việt An **chưa nhận hàng** (chưa gửi, chưa POD, kho chưa nhận) | Hủy ngay, không qua CS. Mọi bill của đơn chuyển `CANCELLED`, không dùng lại được | `CANCELLED` |
 | Đã nhận hàng / đang vận chuyển / đã giao | Không hủy được qua API — `409 ALREADY_SHIPPED`, liên hệ CS | — |
 | Đã có yêu cầu hủy đang chờ (`cancelRequest.status` = `PENDING`) | `409 CANCEL_PENDING` | — |
 | Đơn đã `CANCELLED` | `409 ALREADY_CANCELLED` | — |
@@ -793,7 +793,7 @@ Kết quả theo trạng thái đơn:
 `reference` của đơn đã hủy **không dùng lại được** (xem [5.4](#54-chống-tạo-trùng)).
 
 ```json
-{ "id": 884512, "billCodes": ["6156980"], "result": "CANCEL_REQUESTED", "requestNo": "TRB-1024" }
+{ "id": 884512, "billCodes": ["6156980"], "result": "CANCELLED" }
 ```
 
 `billCodes` = mọi bill của đơn bị ảnh hưởng (đơn `DRAFT`: `[]`).
@@ -890,7 +890,7 @@ Mã lỗi từng trường (`errors[].code`): `REQUIRED` · `TOO_LONG` · `INVAL
 | `RECEIVED` | Kho Việt An đã nhận hàng |
 | `IN_TRANSIT` | Đã rời kho, đang vận chuyển |
 | `DELIVERED` | Đã giao |
-| `CANCEL_REQUESTED` | Đã gửi yêu cầu hủy, chờ CS |
+| `CANCEL_REQUESTED` | Yêu cầu hủy gửi trước 18/12/2026 đang chờ CS (đơn mới hủy ngay, không còn trạng thái này) |
 | `CANCELLED` | Đã hủy |
 
 ### 8.6 Hub mỗi kiện 1 bill
@@ -915,7 +915,7 @@ Chạy bằng **khóa thử**, gửi danh sách số bill thử / `requestId` ch
 8. Batch 3 đơn trong đó 1 đơn lỗi → 2 thành công, 1 lỗi.
 9. Lấy nhãn `LABEL_A6`, `BILL_A4`, `INVOICE`; in thử trên máy in thực tế.
 10. Giả lập `IN_TRANSIT`, `DELIVERED` ([6.11](#611-giả-lập-hành-trình-chỉ-khóa-thử)) → tra hành trình thấy đúng.
-11. Hủy 1 đơn → `CANCEL_REQUESTED`, giả lập `CANCELLED` → xem đơn thấy `CANCELLED`; giả lập `CANCEL_REJECTED` → `cancelRequest.status` = `REJECTED`; đơn hub mỗi kiện 1 bill hủy bằng bill thứ 2 → cả 2 bill `CANCELLED`.
+11. Hủy 1 đơn chưa nhận hàng → `CANCELLED` ngay, xem đơn thấy `CANCELLED`; giả lập `RECEIVED` rồi hủy đơn khác → `409 ALREADY_SHIPPED`; đơn hub mỗi kiện 1 bill hủy bằng bill thứ 2 → cả 2 bill `CANCELLED`.
 12. Tra hành trình batch gồm 1 bill đúng và 1 bill không có → ghép đúng kết quả theo `billCode`.
 13. Xử lý `429 RATE_LIMITED` (đợi `Retry-After`).
 

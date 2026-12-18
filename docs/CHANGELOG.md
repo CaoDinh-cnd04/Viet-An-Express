@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 18/12/2026 — Open API: hủy bill chưa đi ngay, không qua CS (chưa build)
+- `POST /open/v1/shipments/{billCode}/cancel`: bill chưa gửi / chưa POD / kho chưa nhận → `MaVanDon.Status 2` mọi bill của đơn, lý do vào nhật ký "Đơn đã xóa" (người xóa "Open API"), trả `CANCELLED` (`OpenApi/CancelOpenApiShipment.cs`). Trước tạo yêu cầu hủy `TContact` chờ CS.
+- Bill đã đi vẫn `409 ALREADY_SHIPPED`. Yêu cầu hủy cũ đang chờ CS giữ luồng cũ. Sandbox hủy ngay như vậy. Đã sửa `web/docs/OPEN_API.md`; `OPEN_API.html` chưa cập nhật.
+
 ## 17/12/2026 — Trang dev Open API cho khách (dev.vietanexpress.com.vn, chưa build)
 - App riêng `web/dev-portal/` (đăng nhập kiểu ShipElevator, Tổng quan, Khóa API, IP, Đơn hàng + ngăn chi tiết, Nhật ký, Tài khoản); backend `Shipments/DeveloperPortal/`, `/api/v1/developer/*` — API_CONTRACT §9.1.
 - Mật khẩu trang dev ở 2 cột mới `vietan_openapi.ApiClient` (`update-2026-12-17-openapi-dev-portal.sql`); quản trị cấp mật khẩu tạm ở CRM, khách bắt đổi lần đầu. Xem secret phải nhập lại mật khẩu, ghi nhật ký. Khóa Sandbox khách tự cấp lại, khóa thật chỉ quản trị.

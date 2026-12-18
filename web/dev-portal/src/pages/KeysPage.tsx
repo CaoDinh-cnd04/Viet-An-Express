@@ -14,7 +14,7 @@ export function KeysPage({ account, env, reloadAccount }: PageProps) {
 
   return (
     <section>
-      <div className="ph"><div><h1>Khóa API</h1><p>Dùng để ký mọi request. Giữ bí mật như mật khẩu — không đưa vào code phía trình duyệt / app.</p></div></div>
+      <div className="ph"><div><h1>Khóa API</h1><p>Dùng khóa API để ký request. Không đưa secret vào mã phía trình duyệt hoặc ứng dụng.</p></div></div>
       {!info.enabled || !active ? (
         <div className="card"><div className="empty">
           {test ? 'Chưa có khóa Sandbox đang dùng — liên hệ Việt An Express.' : 'Môi trường thật chưa mở. Thử xong trong Sandbox rồi gửi yêu cầu ở trang Tổng quan.'}
@@ -36,11 +36,11 @@ export function KeysPage({ account, env, reloadAccount }: PageProps) {
               </dd>
               <dt>Địa chỉ API</dt><dd><div className="val mono">{OPEN_API_URL}</div></dd><dd className="acts"><CopyButton text={OPEN_API_URL} /></dd>
             </dl>
-            <div className="row-between" style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--line2)' }}>
+            <div className="row-between card-foot">
               <span className="hint">{test ? 'Cấp lại thì khóa cũ ngừng hoạt động ngay.' : 'Mất hoặc lộ khóa thật: liên hệ Việt An Express để cấp lại.'}</span>
               {test && <button className="btn" onClick={() => setDialog('rotate')}>Cấp lại khóa Sandbox</button>}
             </div>
-            <p className="hint" style={{ margin: '12px 0 0' }}>Xem secret phải nhập lại mật khẩu đăng nhập; mỗi lần xem được ghi vào nhật ký.</p>
+            <p className="hint" style={{ margin: '8px 0 0' }}>Xem secret phải nhập lại mật khẩu đăng nhập; mỗi lần xem được ghi vào nhật ký.</p>
           </div>
         </div>
       )}
@@ -49,7 +49,7 @@ export function KeysPage({ account, env, reloadAccount }: PageProps) {
         <div className="tblwrap"><table>
           <thead><tr><th>Khóa</th><th>Cấp ngày</th><th>Thu hồi</th><th>Dùng lần cuối</th><th>Trạng thái</th></tr></thead>
           <tbody>
-            {info.credentials.length === 0 && <tr><td colSpan={5} className="empty">Chưa có khóa</td></tr>}
+            {info.credentials.length === 0 && <tr><td colSpan={5} className="muted-row">Chưa có dữ liệu lịch sử để hiển thị.</td></tr>}
             {info.credentials.map(c => (
               <tr key={c.id}>
                 <td className="mono">••••{c.last4}</td><td>{date(c.createdAt)}</td><td>{c.revokedAt ? date(c.revokedAt) : '—'}</td>

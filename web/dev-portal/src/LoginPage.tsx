@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorText, type Session } from './api';
-import { Dialog, Notice, PasswordInput } from './ui';
+import { Notice, PasswordInput } from './ui';
 
 const SLIDES = [
   { title: 'Tạo vận đơn bằng một lệnh gọi', text: 'Gửi đơn từ phần mềm bán hàng, kho hay website — nhận số bill, in nhãn A6 / bill A4 / invoice ngay, không phải nhập tay.' },
@@ -8,13 +8,41 @@ const SLIDES = [
   { title: 'Theo dõi mọi đơn ở một nơi', text: 'Đơn tạo qua API, hành trình, yêu cầu hủy và nhật ký từng request — tự tìm lỗi kết nối mà không cần chờ hỗ trợ.' }
 ];
 
+type View = 'login' | 'register' | 'forgot';
+
+/** Khung chung các màn chưa đăng nhập: giới thiệu bên trái, thẻ bên phải. */
+export function AuthLayout({ children, below }: { children: ReactNode; below?: ReactNode }) {
+  return (
+    <div className="login">
+      <Showcase />
+      <div className="login-main">
+        <div className="auth-col">
+          {children}
+          {below && <div className="under">{below}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function LoginPage({ onLogin, expired }: { onLogin: (s: Session, remember: boolean) => void; expired: boolean }) {
+  const [view, setView] = useState<View>('login');
+  const back = <button type="button" className="linkbtn" onClick={() => setView('login')}>← Quay lại đăng nhập</button>;
+  if (view === 'register') return <AuthLayout below={back}><RegisterCard onBack={() => setView('login')} /></AuthLayout>;
+  if (view === 'forgot') return <AuthLayout below={back}><ForgotCard /></AuthLayout>;
+  return (
+    <AuthLayout below={<>Chưa có tài khoản? <button type="button" className="linkbtn" onClick={() => setView('register')}>Đăng ký kết nối API</button></>}>
+      <LoginCard onLogin={onLogin} expired={expired} onForgot={() => setView('forgot')} />
+    </AuthLayout>
+  );
+}
+
+function LoginCard({ onLogin, expired, onForgot }: { onLogin: (s: Session, remember: boolean) => void; expired: boolean; onForgot: () => void }) {
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [dialog, setDialog] = useState<'register' | 'forgot' | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -30,39 +58,37 @@ export function LoginPage({ onLogin, expired }: { onLogin: (s: Session, remember
   }
 
   return (
-    <div className="login">
-      <Showcase />
-      <div className="login-main">
-        <div style={{ width: '100%', maxWidth: 460 }}>
-          <form className="login-card" onSubmit={submit}>
-            <h2>Chào mừng trở lại</h2>
-            <p className="sub">Đăng nhập bằng tài khoản Việt An Express cấp cho bạn.</p>
-            {expired && !error && <Notice tone="err">Phiên đăng nhập đã hết hạn — đăng nhập lại.</Notice>}
-            {error && <Notice tone="err">{error}</Notice>}
-            <label className="field"><span>Tài khoản</span>
-              <input className="input" value={account} onChange={e => setAccount(e.target.value)} placeholder="Ví dụ: VA290774" autoComplete="username" required autoFocus />
-            </label>
-            <div className="field"><label htmlFor="pw"><span>Mật khẩu</span></label>
-              <PasswordInput id="pw" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Nhập mật khẩu" />
-            </div>
-            <div className="row-between" style={{ margin: '2px 0 24px', fontSize: 14 }}>
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} style={{ width: 17, height: 17 }} /> Ghi nhớ đăng nhập
-              </label>
-              <button type="button" className="linkbtn" style={{ textDecoration: 'underline' }} onClick={() => setDialog('forgot')}>Quên mật khẩu?</button>
-            </div>
-            <button className="btn primary lg" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
-          </form>
-          <div className="under"><button type="button" className="linkbtn" style={{ textDecoration: 'underline' }} onClick={() => setDialog('register')}>Chưa có tài khoản? Đăng ký kết nối API</button></div>
-        </div>
+    <form className="login-card" onSubmit={submit}>
+      <h2>Chào mừng trở lại</h2>
+      <p className="sub">Đăng nhập bằng tài khoản Việt An Express cấp cho bạn.</p>
+      {expired && !error && <Notice tone="err">Phiên đăng nhập đã hết hạn — đăng nhập lại.</Notice>}
+      {error && <Notice tone="err">{error}</Notice>}
+      <label className="field"><span>Tài khoản</span>
+        <input className="input" value={account} onChange={e => setAccount(e.target.value)} placeholder="Ví dụ: VA290774" autoComplete="username" required autoFocus />
+      </label>
+      <div className="field"><label htmlFor="pw"><span>Mật khẩu</span></label>
+        <PasswordInput id="pw" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Nhập mật khẩu" />
       </div>
-      {dialog === 'forgot' && (
-        <Dialog title="Quên mật khẩu" onClose={() => setDialog(null)} footer={<button className="btn primary" onClick={() => setDialog(null)}>Đã hiểu</button>}>
-          <p style={{ marginTop: 0 }}>Liên hệ nhân viên Việt An Express phụ trách bạn hoặc gọi tổng đài để được cấp lại mật khẩu tạm.</p>
-          <p className="hint">Mật khẩu trang này khác secret key — hệ thống đang gọi API vẫn chạy bình thường.</p>
-        </Dialog>
-      )}
-      {dialog === 'register' && <RegisterDialog onClose={() => setDialog(null)} />}
+      <div className="row-between remember">
+        <label><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Ghi nhớ đăng nhập</label>
+        <button type="button" className="linkbtn" onClick={onForgot}>Quên mật khẩu?</button>
+      </div>
+      <button className="btn primary lg" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+    </form>
+  );
+}
+
+function ForgotCard() {
+  return (
+    <div className="login-card">
+      <h2>Quên mật khẩu</h2>
+      <p className="sub">Trang dev chưa tự gửi lại mật khẩu qua email.</p>
+      <ol className="auth-steps">
+        <li>Liên hệ nhân viên Việt An Express phụ trách bạn, hoặc email <a href="mailto:support@vietanexpress.com">support@vietanexpress.com</a>.</li>
+        <li>Việt An cấp lại mật khẩu tạm cho tài khoản của bạn.</li>
+        <li>Đăng nhập bằng mật khẩu tạm rồi đặt mật khẩu mới.</li>
+      </ol>
+      <p className="auth-note">Mật khẩu trang này khác secret key — hệ thống đang gọi API vẫn chạy bình thường.</p>
     </div>
   );
 }
@@ -79,7 +105,7 @@ function Showcase() {
   const slide = SLIDES[index]!;
   return (
     <div className="login-side">
-      <div className="logo"><span className="logo-mark">VA</span><span>Việt An <span className="acc2">Developers</span></span></div>
+      <div className="brand"><span className="logo-mark">VA</span><div>Việt An Express<small>Developers</small></div></div>
       <div className="slides" aria-live="polite">
         <div className="slide on" key={index}>
           <Illustration index={index} />
@@ -136,7 +162,7 @@ function Illustration({ index }: { index: number }) {
 }
 
 /** Đăng ký kết nối: gửi form liên hệ công khai (/public/contact) → Hỗ trợ & góp ý; tài khoản do quản trị tạo ở CRM. */
-function RegisterDialog({ onClose }: { onClose: () => void }) {
+function RegisterCard({ onBack }: { onBack: () => void }) {
   const [f, setF] = useState({ company: '', name: '', phone: '', email: '', system: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -160,21 +186,25 @@ function RegisterDialog({ onClose }: { onClose: () => void }) {
 
   if (done)
     return (
-      <Dialog title="Đã gửi đăng ký" onClose={onClose} footer={<button className="btn primary" onClick={onClose}>Đóng</button>}>
-        <p style={{ marginTop: 0 }}>Việt An Express sẽ liên hệ để ký thỏa thuận và cấp tài khoản Sandbox cho bạn.</p>
-      </Dialog>
+      <div className="login-card">
+        <h2>Đã gửi đăng ký</h2>
+        <p className="sub">Việt An Express sẽ liên hệ để ký thỏa thuận và cấp tài khoản Sandbox cho bạn.</p>
+        <button className="btn primary lg" type="button" onClick={onBack}>Về trang đăng nhập</button>
+      </div>
     );
   return (
-    <Dialog title="Đăng ký kết nối API" onClose={onClose}
-      footer={<><button className="btn" type="button" onClick={onClose}>Hủy</button><button className="btn primary" form="register" disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi đăng ký'}</button></>}>
-      <form id="register" onSubmit={send}>
-        {error && <Notice tone="err">{error}</Notice>}
-        <label className="field"><span>Tên công ty</span><input className="input" value={f.company} onChange={set('company')} required maxLength={150} autoFocus /></label>
+    <form className="login-card wide" onSubmit={send}>
+      <h2>Đăng ký kết nối API</h2>
+      <p className="sub">Để lại thông tin, Việt An Express sẽ liên hệ ký thỏa thuận và cấp tài khoản Sandbox.</p>
+      {error && <Notice tone="err">{error}</Notice>}
+      <div className="form-grid">
+        <label className="field full"><span>Tên công ty</span><input className="input" value={f.company} onChange={set('company')} required maxLength={150} autoFocus /></label>
         <label className="field"><span>Người liên hệ</span><input className="input" value={f.name} onChange={set('name')} required maxLength={100} autoComplete="name" /></label>
         <label className="field"><span>Số điện thoại</span><input className="input" value={f.phone} onChange={set('phone')} required minLength={9} maxLength={15} inputMode="tel" autoComplete="tel" /></label>
-        <label className="field"><span>Email</span><input className="input" type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
-        <label className="field"><span>Hệ thống đang dùng (không bắt buộc)</span><input className="input" value={f.system} onChange={set('system')} placeholder="Ví dụ: phần mềm kho tự viết, Haravan…" maxLength={200} /></label>
-      </form>
-    </Dialog>
+        <label className="field full"><span>Email</span><input className="input" type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
+        <label className="field full"><span>Hệ thống đang dùng (không bắt buộc)</span><input className="input" value={f.system} onChange={set('system')} placeholder="Ví dụ: phần mềm kho tự viết, Haravan…" maxLength={200} /></label>
+      </div>
+      <button className="btn primary lg" disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi đăng ký'}</button>
+    </form>
   );
 }

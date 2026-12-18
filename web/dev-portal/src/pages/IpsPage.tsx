@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { api, errorText } from '../api';
 import { date } from '../format';
-import { Dialog, Notice } from '../ui';
+import { Icon } from '../icons';
+import { Chip, Dialog, Notice } from '../ui';
 import type { PageProps } from './props';
 
 export function IpsPage({ account, reloadAccount }: PageProps) {
@@ -23,14 +24,24 @@ export function IpsPage({ account, reloadAccount }: PageProps) {
   return (
     <section>
       <div className="ph">
-        <div><h1>IP được phép</h1><p>Chỉ nhận request từ các IP này. Để trống = mọi IP. Áp dụng cho cả Sandbox và Thật.</p></div>
-        <button className="btn primary" onClick={() => setAdding(true)} disabled={account.ips.length >= 20}>Thêm IP</button>
+        <div><h1>IP được phép</h1><p>Quản lý địa chỉ IP được phép gửi yêu cầu API. Áp dụng cho cả Sandbox và Thật.</p></div>
+        <button className="btn primary" onClick={() => setAdding(true)} disabled={account.ips.length >= 20}><Icon name="plus" />Thêm IP</button>
       </div>
       {error && <Notice tone="err">{error}</Notice>}
-      <div className="card"><div className="tblwrap"><table>
-        <thead><tr><th>IP / dải IP</th><th>Ghi chú</th><th>Thêm ngày</th><th /></tr></thead>
+      <div className="card">
+        <div className="card-h"><h2>Danh sách IP</h2><Chip tone={account.ips.length ? 'ok' : ''}>{account.ips.length ? `${account.ips.length} / 20 IP` : 'Chưa giới hạn'}</Chip></div>
+        <div className="tblwrap"><table>
+        <thead><tr><th>IP / dải IP</th><th>Ghi chú</th><th>Ngày thêm</th><th /></tr></thead>
         <tbody>
-          {account.ips.length === 0 && <tr><td colSpan={4} className="empty">Chưa giới hạn IP — mọi IP gọi được (vẫn phải đúng chữ ký).</td></tr>}
+          {account.ips.length === 0 && (
+            <tr><td colSpan={4}>
+              <div className="empty-state">
+                <span className="empty-ic"><Icon name="shieldCheck" size={20} /></span>
+                <b>Chưa thêm địa chỉ IP</b>
+                <p>Mọi địa chỉ IP đều có thể gửi yêu cầu API nếu chữ ký hợp lệ.</p>
+              </div>
+            </td></tr>
+          )}
           {account.ips.map(ip => (
             <tr key={ip.cidr}>
               <td className="mono">{ip.cidr}</td><td>{ip.note}</td><td>{date(ip.createdAt)}</td>
